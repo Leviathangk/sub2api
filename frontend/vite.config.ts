@@ -99,6 +99,10 @@ export default defineConfig(({ mode }) => {
         replacement: resolve(__dirname, 'src/custom/layout/AppLayout.vue')
       },
       {
+        find: /^@\/components\/layout\/AppSidebar\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/AppSidebar.vue')
+      },
+      {
         find: /^@\/components\/layout\/TablePageLayout\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/TablePageLayout.vue')
       },
