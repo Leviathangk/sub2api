@@ -102,6 +102,10 @@ export default defineConfig(({ mode }) => {
         find: /^@\/components\/layout\/TablePageLayout\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/TablePageLayout.vue')
       },
+      {
+        find: /^@\/components\/common\/Pagination\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/Pagination.vue')
+      },
       // 首页定制入口：只重定向视图模块，不改上游页面文件
       {
         find: '@/views/HomeView.vue',
