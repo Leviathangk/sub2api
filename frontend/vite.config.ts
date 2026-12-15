@@ -92,12 +92,17 @@ export default defineConfig(({ mode }) => {
       injectPublicSettings(backendUrl)
     ],
   resolve: {
-    alias: {
-      '@': resolve(__dirname, 'src'),
+    alias: [
+      // 模型广场定制入口：只重定向视图模块，不改上游页面文件
+      {
+        find: /^@\/views\/ModelPlazaView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/modelPlaza/ModelPlazaView.vue')
+      },
+      { find: '@', replacement: resolve(__dirname, 'src') },
       // 使用 vue-i18n 运行时版本，避免 CSP unsafe-eval 问题；
       // v10 起 JIT 编译恒开启，消息编译为 AST 对象而非 JS 代码，无需 unsafe-eval
-      'vue-i18n': 'vue-i18n/dist/vue-i18n.runtime.esm-bundler.js'
-    }
+      { find: 'vue-i18n', replacement: 'vue-i18n/dist/vue-i18n.runtime.esm-bundler.js' }
+    ]
   },
   build: {
     outDir: '../backend/internal/web/dist',
