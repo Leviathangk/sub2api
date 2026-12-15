@@ -584,6 +584,7 @@ onBeforeUnmount(() => {
 /* 嵌入后台主区域时透明承载，避免出现嵌套背景块、顶部贴边和双重内边距 */
 .mplaza-root.mplaza-embedded {
   min-height: 0;
+  overflow-x: clip;
   background-color: transparent;
 }
 
