@@ -2,7 +2,7 @@
   <component :is="isEmbedded ? AppLayout : 'div'">
     <div
       class="mplaza-root bg-background text-foreground relative min-h-svh overflow-x-clip"
-      :class="{ dark: isDark }"
+      :class="{ dark: isDark, 'mplaza-embedded': isEmbedded }"
     >
       <PlazaHeader
         v-if="!isEmbedded"
@@ -16,6 +16,7 @@
 
       <div class="relative">
         <div
+          v-if="!isEmbedded"
           aria-hidden="true"
           class="pointer-events-none absolute inset-x-0 top-0 h-[600px] opacity-20 dark:opacity-[0.10]"
           :style="backgroundStyle"
@@ -23,8 +24,8 @@
         <main
           :class="
             cn(
-              'relative mx-auto w-full max-w-[1800px] px-3 pb-8 sm:px-6 sm:pb-10 xl:px-8',
-              isEmbedded ? 'pt-0' : 'pt-16 sm:pt-20'
+              'relative mx-auto w-full max-w-[1800px]',
+              isEmbedded ? 'pt-0' : 'px-3 pb-8 pt-16 sm:px-6 sm:pb-10 sm:pt-20 xl:px-8'
             )
           "
         >
@@ -355,13 +356,21 @@ function readInitialTheme(): PlazaTheme {
 
 const theme = ref<PlazaTheme>(readInitialTheme())
 const systemDark = ref(false)
+const documentDark = ref(document.documentElement.classList.contains('dark'))
 let mediaQuery: MediaQueryList | null = null
+let themeObserver: MutationObserver | null = null
 
-const isDark = computed(
-  () => theme.value === 'dark' || (theme.value === 'system' && systemDark.value)
-)
+const isDark = computed(() => {
+  // 嵌入后台时直接跟随主站主题，避免与侧边栏主题切换不同步
+  if (isEmbedded.value) return documentDark.value
+  return theme.value === 'dark' || (theme.value === 'system' && systemDark.value)
+})
 
 function syncTheme() {
+  if (isEmbedded.value) {
+    documentDark.value = document.documentElement.classList.contains('dark')
+    return
+  }
   const dark = isDark.value
   document.documentElement.classList.toggle('dark', dark)
   document.documentElement.classList.toggle('light', !dark)
@@ -534,6 +543,14 @@ const backgroundStyle = {
 onMounted(() => {
   mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
   systemDark.value = mediaQuery.matches
+  documentDark.value = document.documentElement.classList.contains('dark')
+  themeObserver = new MutationObserver(() => {
+    documentDark.value = document.documentElement.classList.contains('dark')
+  })
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class']
+  })
   syncTheme()
   mediaQuery.addEventListener('change', onSystemThemeChange)
   void appStore.fetchPublicSettings()
@@ -542,5 +559,15 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   mediaQuery?.removeEventListener('change', onSystemThemeChange)
+  themeObserver?.disconnect()
+  themeObserver = null
 })
 </script>
+
+<style>
+/* 嵌入后台主区域时透明承载，避免出现嵌套背景块、顶部贴边和双重内边距 */
+.mplaza-root.mplaza-embedded {
+  min-height: 0;
+  background-color: transparent;
+}
+</style>
