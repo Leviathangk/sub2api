@@ -1,48 +1,18 @@
-/* 后台基调：暖白/黑极简配色、细边框、自托管字体；仅作用于 .app-shell 子树 */
-@font-face {
-  font-family: 'Instrument Sans';
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url('../../home/assets/fonts/instrument-sans-latin.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Instrument Serif';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('../../home/assets/fonts/instrument-serif-latin.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'JetBrains Mono';
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url('../../home/assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
-}
-
+/* 后台基调：干净白底、轻量卡片与紧凑布局；仅作用于 .app-shell 子树 */
 .app-shell {
-  --app-bg: #fafaf9;
-  --app-fg: #080503;
+  --app-bg: #f8f9fa;
+  --app-fg: #111827;
   --app-surface: #ffffff;
-  --app-surface-2: #f3f2ee;
-  --app-surface-3: #ecebe7;
-  --app-border: #e2dfd8;
-  --app-border-strong: #d0ccc3;
-  --app-muted: #5e534a;
-  --app-faint: #8f857b;
-  --app-active-bg: #080503;
-  --app-active-fg: #fafaf9;
-  --app-font: 'Instrument Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
-  --app-display: 'Instrument Serif', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --app-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+  --app-surface-2: #f3f4f6;
+  --app-surface-3: #e5e7eb;
+  --app-border: #e5e7eb;
+  --app-border-strong: #d1d5db;
+  --app-muted: #6b7280;
+  --app-faint: #9ca3af;
+  --app-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   min-height: 100vh;
   background-color: var(--app-bg);
-  background-image: linear-gradient(to right, color-mix(in oklab, var(--app-fg) 3.5%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--app-fg) 3.5%, transparent) 1px, transparent 1px);
-  background-size: 72px 72px;
   color: var(--app-fg);
   font-family: var(--app-font);
   -webkit-font-smoothing: antialiased;
@@ -50,46 +20,21 @@
 }
 
 html.dark .app-shell {
-  --app-bg: #0f0d0b;
-  --app-fg: #efeeec;
-  --app-surface: #181513;
-  --app-surface-2: #211f1c;
-  --app-surface-3: #2c2825;
-  --app-border: #312d2a;
-  --app-border-strong: #443d38;
-  --app-muted: #968d86;
-  --app-faint: #756d67;
-  --app-active-bg: #efeeec;
-  --app-active-fg: #0f0d0b;
-}
-
-.app-shell-bg {
-  background-image: radial-gradient(900px circle at 88% -12%, rgba(255, 47, 160, 0.055), transparent 55%),
-    radial-gradient(760px circle at 8% 105%, rgba(22, 216, 224, 0.05), transparent 55%);
+  --app-bg: #0f172a;
+  --app-fg: #f1f5f9;
+  --app-surface: #1e293b;
+  --app-surface-2: #273449;
+  --app-surface-3: #334155;
+  --app-border: #334155;
+  --app-border-strong: #475569;
+  --app-muted: #94a3b8;
+  --app-faint: #64748b;
 }
 
 /* ============ 顶栏 ============ */
 .app-shell .glass {
-  background-color: color-mix(in oklab, var(--app-bg) 84%, transparent);
+  background-color: color-mix(in oklab, var(--app-bg) 86%, transparent);
   border-color: var(--app-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-.app-shell header h1 {
-  font-family: var(--app-display);
-  font-size: 1.35rem;
-  font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-  color: var(--app-fg);
-}
-
-.app-shell header p {
-  color: var(--app-muted);
-  font-family: var(--app-mono);
-  font-size: 11px;
-  letter-spacing: 0.01em;
 }
 
 /* ============ 侧边栏 ============ */
@@ -104,63 +49,14 @@ html.dark .app-shell {
 
 .app-shell .sidebar-logo {
   background: #fff url('../../home/assets/zhuanfan-zf-graffiti.png') center / cover no-repeat;
-  border-radius: 0.8rem;
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--app-fg) 12%, transparent),
-    0 6px 18px color-mix(in oklab, var(--app-fg) 10%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--app-fg) 10%, transparent);
 }
 
 .app-shell .sidebar-logo img {
   opacity: 0;
 }
 
-.app-shell .sidebar-brand-title {
-  font-family: var(--app-display);
-  font-size: 1.25rem;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--app-fg);
-}
-
-.app-shell .sidebar-brand-title:hover {
-  color: var(--app-fg);
-  opacity: 0.75;
-}
-
-.app-shell .sidebar-brand button {
-  background-color: var(--app-surface-2);
-  border-color: var(--app-border);
-  color: var(--app-muted);
-}
-
-.app-shell .sidebar-section-title {
-  color: var(--app-faint);
-  font-family: var(--app-mono);
-  letter-spacing: 0.12em;
-}
-
-.app-shell .sidebar-link {
-  border-radius: 0.75rem;
-  color: var(--app-muted);
-  font-weight: 500;
-}
-
-.app-shell .sidebar-link:hover {
-  background-color: var(--app-surface-2);
-  color: var(--app-fg);
-}
-
-.app-shell .sidebar-link-active {
-  background-color: var(--app-active-bg);
-  color: var(--app-active-fg);
-}
-
-.app-shell .sidebar-link-active:hover {
-  background-color: var(--app-active-bg);
-  color: var(--app-active-fg);
-  opacity: 0.9;
-}
-
-/* ============ 卡片与表格 ============ */
+/* ============ 卡片 ============ */
 .app-shell.app-shell .card {
   background-color: var(--app-surface);
   border-color: var(--app-border);
@@ -168,142 +64,12 @@ html.dark .app-shell {
   box-shadow: 0 1px 2px color-mix(in oklab, var(--app-fg) 4%, transparent);
 }
 
-.app-shell.app-shell .card-hover:hover {
-  border-color: var(--app-border-strong);
-  box-shadow: 0 8px 24px color-mix(in oklab, var(--app-fg) 7%, transparent);
-}
-
 .app-shell.app-shell .card-header,
 .app-shell.app-shell .card-footer {
   border-color: var(--app-border);
 }
 
-.app-shell .page-title {
-  font-family: var(--app-display);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--app-fg);
-}
-
-.app-shell .page-description {
-  color: var(--app-muted);
-}
-
-.app-shell.app-shell .stat-value {
-  color: var(--app-fg);
-}
-
-.app-shell.app-shell .stat-label {
-  color: var(--app-muted);
-}
-
-.app-shell.app-shell .table-container {
-  border-color: var(--app-border);
-  border-radius: 0.75rem;
-}
-
-.app-shell.app-shell .table th {
-  background-color: var(--app-surface-2);
-  border-color: var(--app-border);
-  color: var(--app-muted);
-  font-family: var(--app-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-}
-
-.app-shell.app-shell .table td {
-  border-color: var(--app-border);
-  color: var(--app-fg);
-}
-
-.app-shell.app-shell .table tbody tr:hover {
-  background-color: var(--app-surface-2);
-}
-
-/* ============ 按钮 ============ */
-.app-shell.app-shell .btn {
-  border-radius: 9999px;
-  font-family: var(--app-font);
-  font-weight: 500;
-}
-
-.app-shell.app-shell .btn-primary {
-  background-color: var(--app-fg);
-  background-image: none;
-  color: var(--app-bg);
-  box-shadow: none;
-}
-
-.app-shell.app-shell .btn-primary:hover {
-  background-color: color-mix(in oklab, var(--app-fg) 88%, transparent);
-  color: var(--app-bg);
-  box-shadow: none;
-}
-
-.app-shell.app-shell .btn-secondary {
-  background-color: var(--app-surface);
-  border-color: var(--app-border);
-  color: var(--app-fg);
-  box-shadow: none;
-}
-
-.app-shell.app-shell .btn-secondary:hover {
-  background-color: var(--app-surface-2);
-  border-color: var(--app-border-strong);
-  color: var(--app-fg);
-}
-
-.app-shell.app-shell .btn-ghost {
-  color: var(--app-muted);
-}
-
-.app-shell.app-shell .btn-ghost:hover {
-  background-color: var(--app-surface-2);
-  color: var(--app-fg);
-}
-
-/* ============ 输入框与下拉 ============ */
-.app-shell.app-shell .input {
-  background-color: var(--app-surface);
-  border-color: var(--app-border);
-  color: var(--app-fg);
-  border-radius: 0.65rem;
-}
-
-.app-shell.app-shell .input::placeholder {
-  color: var(--app-faint);
-}
-
-.app-shell.app-shell .input:focus {
-  border-color: var(--app-fg);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--app-fg) 8%, transparent);
-}
-
-.app-shell.app-shell .input-label {
-  color: var(--app-muted);
-}
-
-.app-shell.app-shell .input-hint {
-  color: var(--app-faint);
-}
-
-.app-shell.app-shell .dropdown {
-  background-color: var(--app-surface);
-  border-color: var(--app-border);
-  border-radius: 0.75rem;
-  box-shadow: 0 16px 40px color-mix(in oklab, var(--app-fg) 12%, transparent);
-}
-
-.app-shell.app-shell .dropdown-item {
-  color: var(--app-muted);
-}
-
-.app-shell.app-shell .dropdown-item:hover {
-  background-color: var(--app-surface-2);
-  color: var(--app-fg);
-}
-
-/* ============ 常用中性色工具类映射到主题变量 ============ */
+/* ============ 中性色工具类映射到主题变量 ============ */
 .app-shell.app-shell :is(
     [class~='text-gray-900'],
     [class~='text-gray-800'],
@@ -335,10 +101,6 @@ html.dark
     [class~='dark:text-dark-500']
   ) {
   color: var(--app-muted);
-}
-
-.app-shell.app-shell [class~='text-gray-300'] {
-  color: var(--app-faint);
 }
 
 .app-shell.app-shell [class~='bg-white'] {
@@ -423,84 +185,4 @@ html.dark
     [class~='dark:hover:bg-dark-600']
   ):hover {
   background-color: var(--app-surface-2);
-}
-
-/* 主色（原青色系）收敛到黑白暖色基调 */
-.app-shell.app-shell :is(
-    [class~='text-primary-900'],
-    [class~='text-primary-700'],
-    [class~='text-primary-600'],
-    [class~='text-primary-500'],
-    [class~='text-primary-400'],
-    [class~='text-primary-300']
-  ) {
-  color: var(--app-fg);
-}
-
-html.dark
-  .app-shell.app-shell
-  :is(
-    [class~='dark:text-primary-400'],
-    [class~='dark:text-primary-300'],
-    [class~='dark:text-primary-200']
-  ) {
-  color: var(--app-fg);
-}
-
-.app-shell.app-shell :is(
-    [class~='bg-primary-50'],
-    [class~='bg-primary-100'],
-    [class~='bg-primary-50/50']
-  ) {
-  background-color: var(--app-surface-2);
-}
-
-html.dark
-  .app-shell.app-shell
-  :is(
-    [class~='dark:bg-primary-900/20'],
-    [class~='dark:bg-primary-900/30'],
-    [class~='dark:bg-primary-900/40']
-  ) {
-  background-color: var(--app-surface-2);
-}
-
-.app-shell.app-shell :is([class~='bg-primary-500'], [class~='bg-primary-600'], [class~='bg-primary-700']) {
-  background-color: var(--app-fg);
-}
-
-.app-shell.app-shell :is(
-    [class~='hover:bg-primary-50'],
-    [class~='hover:bg-primary-100']
-  ):hover {
-  background-color: var(--app-surface-2);
-}
-
-.app-shell.app-shell :is(
-    [class~='hover:bg-primary-500'],
-    [class~='hover:bg-primary-600'],
-    [class~='hover:bg-primary-700']
-  ):hover {
-  background-color: color-mix(in oklab, var(--app-fg) 88%, transparent);
-}
-
-.app-shell.app-shell :is(
-    [class~='from-primary-500'][class~='to-primary-600'],
-    [class~='from-primary-500'][class~='to-primary-500']
-  ) {
-  background-image: none;
-  background-color: var(--app-fg);
-  color: var(--app-bg);
-}
-
-.app-shell header :is([class~='bg-primary-50'], [class~='dark:bg-primary-900/20']) {
-  background-color: var(--app-surface-2);
-}
-
-.app-shell header :is([class~='text-primary-700'], [class~='dark:text-primary-300']) {
-  color: var(--app-fg);
-}
-
-.app-shell header [class~='text-primary-600'] {
-  color: var(--app-muted);
 }
