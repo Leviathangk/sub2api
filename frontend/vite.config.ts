@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
+import { readFileSync } from 'fs'
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -77,6 +78,28 @@ function injectPublicSettings(backendUrl: string): Plugin {
   }
 }
 
+/**
+ * 账号管理页专属组件替换：
+ * 只把 AccountsView 里的 DataTable 指向卡片/表格显示组件，其他页面继续用原 DataTable。
+ * 采用 pre load 改写，避免 Vite 内置 @ alias 先于 resolveId 解析。
+ */
+function accountsDataDisplayPlugin(): Plugin {
+  return {
+    name: 'accounts-data-display',
+    enforce: 'pre',
+    load(id) {
+      if (id.includes('?')) return null
+      const normalizedId = id.replace(/\\/g, '/')
+      if (!normalizedId.endsWith('/src/views/admin/AccountsView.vue')) return null
+      const source = readFileSync(normalizedId, 'utf-8')
+      return source.replace(
+        "import DataTable from '@/components/common/DataTable.vue'",
+        "import DataTable from '@/custom/accounts/AccountsDataDisplay.vue'"
+      )
+    }
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // 加载环境变量
   const env = loadEnv(mode, process.cwd(), '')
@@ -85,6 +108,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      accountsDataDisplayPlugin(),
       vue(),
       checker({
         vueTsc: true
@@ -109,6 +133,19 @@ export default defineConfig(({ mode }) => {
       {
         find: /^@\/components\/common\/Pagination\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/Pagination.vue')
+      },
+      // 账号管理页工具栏与批量操作条定制入口
+      {
+        find: /^@\/components\/admin\/account\/AccountTableFilters\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/accounts/AccountTableFilters.vue')
+      },
+      {
+        find: /^@\/components\/admin\/account\/AccountTableActions\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/accounts/AccountTableActions.vue')
+      },
+      {
+        find: /^@\/components\/admin\/account\/AccountBulkActionsBar\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/accounts/AccountBulkActionsBar.vue')
       },
       // 首页定制入口：只重定向视图模块，不改上游页面文件
       {
