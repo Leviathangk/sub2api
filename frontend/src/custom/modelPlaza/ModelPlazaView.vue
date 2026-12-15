@@ -70,7 +70,7 @@
                 <PlazaSearchBar
                   v-model="searchInput"
                   placeholder="搜索模型名称、厂商、能力或标签..."
-                  class-name="mx-auto mt-4 max-w-2xl sm:mt-6"
+                  class-name="mplaza-searchbar mx-auto mt-4 max-w-2xl sm:mt-6"
                 />
               </template>
             </header>
@@ -78,7 +78,7 @@
               <PlazaSearchBar
                 v-model="searchInput"
                 placeholder="搜索模型名称、厂商、能力..."
-                class-name="mplaza-topbar-search"
+                class-name="mplaza-searchbar mplaza-topbar-search"
               />
               <div class="mplaza-topbar-toolbar">
                 <PlazaToolbar
@@ -602,6 +602,12 @@ onBeforeUnmount(() => {
   padding-right: 3rem;
 }
 
+/* 避免主站 Tailwind 3 的 transform 与模型广场 Tailwind 4 的 translate 叠加导致图标上下跑偏 */
+.mplaza-root .mplaza-searchbar > svg,
+.mplaza-root .mplaza-searchbar > div {
+  transform: none;
+}
+
 @media (min-width: 1280px) {
   .mplaza-topbar {
     flex-direction: row;
@@ -617,6 +623,20 @@ onBeforeUnmount(() => {
   .mplaza-topbar-toolbar {
     min-width: 0;
     flex: 1 1 0%;
+  }
+
+  /* 工具栏与搜索框统一高度为 40px，内部控件保持单行居中 */
+  .mplaza-root .mplaza-topbar-toolbar > .bg-card {
+    display: flex;
+    align-items: center;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+  }
+
+  .mplaza-root .mplaza-topbar-toolbar > .bg-card > div {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 }
 </style>
