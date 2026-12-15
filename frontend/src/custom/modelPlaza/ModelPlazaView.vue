@@ -74,11 +74,26 @@
                 />
               </template>
             </header>
-            <div v-else-if="!status.authRequired" class="mb-4 max-w-2xl">
+            <div v-else-if="!status.authRequired" class="mplaza-topbar mb-4">
               <PlazaSearchBar
                 v-model="searchInput"
-                placeholder="搜索模型名称、厂商、能力或标签..."
+                placeholder="搜索模型名称、厂商、能力..."
+                class-name="mplaza-topbar-search"
               />
+              <div class="mplaza-topbar-toolbar">
+                <PlazaToolbar
+                  :filtered-count="filteredModels.length"
+                  :total-count="models.length"
+                  :sort-by="sortBy"
+                  :token-unit="tokenUnit"
+                  :view-mode="viewMode"
+                  :active-filter-count="activeFilterCount"
+                  @update:sort-by="sortBy = $event"
+                  @update:token-unit="tokenUnit = $event"
+                  @update:view-mode="viewMode = $event"
+                  @open-filters="mobileFiltersOpen = true"
+                />
+              </div>
             </div>
 
             <PlazaAuthGate
@@ -101,6 +116,7 @@
 
                 <div class="min-w-0 space-y-4">
                   <PlazaToolbar
+                    v-if="!isEmbedded"
                     :filtered-count="filteredModels.length"
                     :total-count="models.length"
                     :sort-by="sortBy"
@@ -569,5 +585,38 @@ onBeforeUnmount(() => {
 .mplaza-root.mplaza-embedded {
   min-height: 0;
   background-color: transparent;
+}
+
+/* 嵌入模式：搜索框与工具栏同排单行显示，桌面端搜索框不再占满整行 */
+.mplaza-topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mplaza-topbar-search {
+  width: 100%;
+}
+
+.mplaza-root .mplaza-topbar-search input {
+  padding-right: 3rem;
+}
+
+@media (min-width: 1280px) {
+  .mplaza-topbar {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .mplaza-topbar-search {
+    width: 280px;
+    flex-shrink: 0;
+  }
+
+  .mplaza-topbar-toolbar {
+    min-width: 0;
+    flex: 1 1 0%;
+  }
 }
 </style>
