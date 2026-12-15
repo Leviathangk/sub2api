@@ -20,11 +20,11 @@
       >
         <div class="@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-36">
           <RouterLink to="/" class="group flex min-w-0 items-center gap-2.5">
-            <div
-              class="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold transition-all duration-300 group-hover:scale-105"
-            >
-              {{ logoLetter }}
-            </div>
+            <img
+              src="/brand-logo.png"
+              :alt="siteName || 'ZhuanFan API'"
+              class="size-7 shrink-0 rounded-lg bg-white object-contain transition-all duration-300 group-hover:scale-105"
+            />
             <span
               class="max-w-48 truncate text-sm font-semibold tracking-tight"
               :title="siteName"
@@ -174,7 +174,6 @@ const mobileOpen = ref(false)
 const MOBILE_MENU_BUTTON =
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 size-9"
 
-const logoLetter = computed(() => String(props.siteName || 'Z').charAt(0).toUpperCase())
 const primaryTarget = computed(() => {
   if (props.isLoggedIn) return props.dashboardPath
   return { path: '/login', query: { redirect: route.fullPath } }
