@@ -93,6 +93,11 @@ export default defineConfig(({ mode }) => {
     ],
   resolve: {
     alias: [
+      // 后台布局定制入口：只重定向共享布局，不改上游页面文件
+      {
+        find: /^@\/components\/layout\/AppLayout\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/AppLayout.vue')
+      },
       // 首页定制入口：只重定向视图模块，不改上游页面文件
       {
         find: '@/views/HomeView.vue',
