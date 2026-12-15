@@ -13,6 +13,7 @@ import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
+import { transparentPoolRoute } from '@/custom/pool/route'
 
 /**
  * Route definitions with lazy loading
@@ -548,6 +549,8 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'admin.accounts.description'
     }
   },
+  // 定制入口：透明号池（仅管理员可见，路由 meta 由全局守卫校验）
+  transparentPoolRoute,
   {
     path: '/admin/plugins',
     name: 'AdminPlugins',
