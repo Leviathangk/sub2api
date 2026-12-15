@@ -93,6 +93,11 @@ export default defineConfig(({ mode }) => {
     ],
   resolve: {
     alias: [
+      // 首页定制入口：只重定向视图模块，不改上游页面文件
+      {
+        find: '@/views/HomeView.vue',
+        replacement: resolve(__dirname, 'src/custom/home/HomeView.vue')
+      },
       // 模型广场定制入口：只重定向视图模块，不改上游页面文件
       {
         find: /^@\/views\/ModelPlazaView\.vue$/,
