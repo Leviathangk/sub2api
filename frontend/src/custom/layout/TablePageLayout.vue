@@ -10,16 +10,14 @@
       </div>
     </div>
 
-    <!-- 滚动区域：表格 -->
+    <!-- 滚动区域：表格与分页栏合并为同一张卡片 -->
     <div class="layout-section-scrollable">
       <div class="card table-scroll-container">
         <slot name="table" />
+        <div v-if="$slots.pagination" class="table-pagination-footer">
+          <slot name="pagination" />
+        </div>
       </div>
-    </div>
-
-    <!-- 固定区域：分页器 -->
-    <div v-if="$slots.pagination" class="layout-section-pagination">
-      <slot name="pagination" />
     </div>
   </div>
 </template>
@@ -62,17 +60,15 @@ onUnmounted(() => {
   @apply w-full flex-shrink-0 lg:ml-auto lg:w-auto;
 }
 
-.layout-section-pagination {
-  @apply flex-shrink-0;
-}
-
 .layout-section-scrollable {
   @apply min-h-0 flex-1 flex flex-col;
 }
 
 /* 表格滚动容器 - 增强版表体滚动方案 */
 .table-scroll-container {
-  @apply flex flex-col overflow-hidden h-full bg-white dark:bg-dark-800 rounded-2xl border border-gray-200 dark:border-dark-700 shadow-sm;
+  @apply flex flex-col overflow-hidden h-full rounded-2xl border shadow-sm;
+  background-color: var(--app-surface, #fff);
+  border-color: var(--app-border, #e5e7eb);
 }
 
 .table-scroll-container :deep(.table-wrapper) {
@@ -88,7 +84,7 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(thead) {
-  @apply bg-gray-50/80 dark:bg-dark-800/80 backdrop-blur-sm;
+  @apply bg-gray-50/80 backdrop-blur-sm;
 }
 
 .table-scroll-container :deep(tbody) {
@@ -96,11 +92,30 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(th) {
-  @apply px-4 py-2 text-left text-xs leading-4 font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
+  @apply px-4 py-2 text-left text-xs leading-4 font-medium text-gray-600 dark:text-dark-300;
+  border-bottom: 1px solid var(--app-border, #e5e7eb);
 }
 
 .table-scroll-container :deep(td) {
-  @apply px-4 py-3 text-sm leading-5 text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
+  @apply px-4 py-3 text-sm leading-5 text-gray-700 dark:text-gray-300;
+  border-bottom: 1px solid var(--app-border, #f3f4f6);
+}
+
+/* 分页栏贴合表格卡片底部，沿用参考页的浅灰底和圆角底边 */
+.table-pagination-footer {
+  @apply flex-shrink-0 border-t;
+  border-top-color: var(--app-border, #e5e7eb);
+  background-color: rgba(249, 250, 251, 0.8);
+}
+
+html.dark .table-pagination-footer {
+  background-color: var(--app-surface);
+  border-top-color: var(--app-border);
+}
+
+.table-scroll-container .table-pagination-footer :deep(.pagination-root) {
+  border-top-width: 0;
+  background-color: transparent;
 }
 
 /* 移动端：操作按钮排最前，筛选在下方，恢复正常滚动 */
@@ -120,5 +135,11 @@ onUnmounted(() => {
   @apply flex-none;
   display: table;
   min-width: 100%;
+}
+
+.table-page-layout.mobile-mode .table-pagination-footer {
+  @apply mt-3 overflow-hidden rounded-xl border;
+  border-color: var(--app-border, #e5e7eb);
+  background-color: var(--app-surface, #fff);
 }
 </style>

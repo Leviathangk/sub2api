@@ -19,16 +19,61 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* 深色模式采用中性炭黑，避免原 slate 蓝灰色调 */
 html.dark .app-shell {
-  --app-bg: #0f172a;
-  --app-fg: #f1f5f9;
-  --app-surface: #1e293b;
-  --app-surface-2: #273449;
-  --app-surface-3: #334155;
-  --app-border: #334155;
-  --app-border-strong: #475569;
-  --app-muted: #94a3b8;
-  --app-faint: #64748b;
+  --app-bg: #0a0a0b;
+  --app-fg: #dee0e2;
+  --app-surface: #0f0f10;
+  --app-surface-2: #17171a;
+  --app-surface-3: #27272a;
+  --app-border: rgba(252, 252, 254, 0.08);
+  --app-border-strong: rgba(252, 252, 254, 0.14);
+  --app-muted: #8b8b94;
+  --app-faint: #5f5f67;
+}
+
+/* 表格固定列和表头使用主题中性色，覆盖 DataTable 内置的蓝灰硬编码 */
+html.dark .app-shell .table-wrapper .table-header,
+html.dark .app-shell .table-wrapper .sticky-header-cell,
+html.dark .app-shell tbody .sticky-col {
+  background-color: var(--app-surface);
+}
+
+html.dark .app-shell tbody tr:hover .sticky-col {
+  background-color: var(--app-surface-2);
+}
+
+/* 通用控件在深色下也使用中性炭黑，避免组件内 @apply 带入的蓝灰底色 */
+html.dark .app-shell .input,
+html.dark .app-shell .select-trigger,
+html.dark .app-shell .btn-secondary {
+  background-color: var(--app-surface);
+  color: var(--app-fg);
+}
+
+html.dark .app-shell .input:not(:focus),
+html.dark .app-shell .select-trigger:not(.select-trigger-open) {
+  border-color: var(--app-border);
+}
+
+html.dark .app-shell .btn-secondary {
+  border-color: var(--app-border);
+}
+
+html.dark .app-shell .input:hover,
+html.dark .app-shell .select-trigger:not(.select-trigger-open):hover,
+html.dark .app-shell .btn-secondary:hover {
+  border-color: var(--app-border-strong);
+}
+
+html.dark .app-shell .btn-secondary:hover,
+html.dark .app-shell .btn-ghost:hover,
+html.dark .app-shell .sidebar-link:not(.sidebar-link-active):hover {
+  background-color: var(--app-surface-2);
+}
+
+html.dark .app-shell .code {
+  background-color: var(--app-surface-2);
 }
 
 /* ============ 顶栏 ============ */
