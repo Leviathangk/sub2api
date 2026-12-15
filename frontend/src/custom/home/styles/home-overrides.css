@@ -1,0 +1,204 @@
+/* 首页自托管字体与局部样式补充；仅作用于 .mhome-root 子树 */
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/instrument-sans-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/instrument-serif-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
+}
+
+.mhome-root {
+  --font-instrument: 'Instrument Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-instrument-serif: 'Instrument Serif', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-jetbrains: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+  position: relative;
+  min-height: 100vh;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--default-font-family, 'Instrument Sans', 'PingFang SC', system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.mhome-root ::selection {
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+
+/* 品牌图标：白底圆角贴纸，适配明暗主题 */
+.hm-logo {
+  display: block;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.85rem;
+  object-fit: cover;
+  background: #fff;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 12%, transparent), 0 8px 24px color-mix(in oklab, var(--foreground) 10%, transparent);
+  transition: width 0.5s ease, height 0.5s ease, transform 0.5s ease;
+}
+
+.hm-logo-lg {
+  width: 3rem;
+  height: 3rem;
+}
+
+.hm-logo:hover {
+  transform: rotate(-3deg) scale(1.03);
+}
+
+/* 导航滚动状态 */
+.hm-nav-scrolled {
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+.hm-nav-scrolled .hm-logo {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+/* 移动端菜单 */
+.hm-mobile-link {
+  transform: translateY(1rem);
+  opacity: 0;
+  transition: transform 0.45s ease, opacity 0.45s ease, color 0.3s ease;
+}
+
+.hm-mobile-open .hm-mobile-link {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.hm-mobile-panel {
+  transition: opacity 0.35s ease;
+}
+
+.hm-menu-enter-active,
+.hm-menu-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.hm-menu-enter-from,
+.hm-menu-leave-to {
+  opacity: 0;
+}
+
+/* 首屏与 CTA 的粒子画布容器 */
+.hm-orbit {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 大标题逐字入场 */
+.hm-char {
+  display: inline-block;
+  animation: mhome-char-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 接入步骤代码区 */
+.hm-code-line {
+  display: flex;
+  gap: 1rem;
+  min-height: 1.75rem;
+  animation: mhome-line-reveal 0.45s ease both;
+}
+
+.hm-code-line-no {
+  width: 1.25rem;
+  flex: none;
+  text-align: right;
+  color: color-mix(in oklab, var(--background) 22%, transparent);
+  user-select: none;
+}
+
+.hm-code-text {
+  white-space: pre;
+  color: color-mix(in oklab, var(--background) 76%, transparent);
+}
+
+.hm-step-progress {
+  transform-origin: left center;
+  animation: hm-step-progress 7s linear both;
+}
+
+@keyframes hm-step-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* 模型跑马灯悬停暂停；宽度按内容撑开保证 -50% 无缝衔接 */
+.hm-marquee .marquee,
+.hm-marquee .marquee-reverse {
+  width: max-content;
+}
+
+.hm-marquee:hover .marquee {
+  animation-play-state: paused;
+}
+
+.hm-marquee:hover .marquee-reverse {
+  animation-play-state: paused;
+}
+
+/* 卡片悬浮微动效 */
+.hm-lift {
+  transition: transform 0.35s ease, border-color 0.35s ease, background-color 0.35s ease;
+}
+
+.hm-lift:hover {
+  transform: translateY(-2px);
+}
+
+/* 页脚装饰 */
+.hm-footer-grid {
+  background-image: linear-gradient(to right, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, black, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+/* 滚动到可视区时的柔和淡入 */
+.hm-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.hm-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mhome-root *,
+  .mhome-root *::before,
+  .mhome-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
