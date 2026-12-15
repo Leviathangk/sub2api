@@ -1,8 +1,5 @@
 <template>
   <div class="app-shell min-h-screen">
-    <!-- 背景装饰：暖色网格与轻光晕 -->
-    <div class="pointer-events-none fixed inset-0 app-shell-bg" aria-hidden="true" />
-
     <!-- Sidebar -->
     <AppSidebar />
 
