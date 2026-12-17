@@ -445,13 +445,16 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'billed_rev',
-      label: `${mult.toFixed(1)}x实收`,
-      sublabel: `净赚¥${netMargin.toFixed(2)}`,
+      label: '折算合同价',
+      sublabel:
+        netMargin >= 0
+          ? `预估赚¥${netMargin.toFixed(2)}`
+          : `倒贴¥${Math.abs(netMargin).toFixed(2)}`,
       kind: 'revenue',
       startCny: 0,
-      endCny: unitRevenue,
+      endCny: Math.max(0.01, unitRevenue),
       deltaCny: unitRevenue,
-      tone: 'emerald',
+      tone: netMargin >= 0 ? 'emerald' : 'rose',
     },
   ]
 }
@@ -583,6 +586,7 @@ export interface PhaseMatrixCell {
   monthlyRevenueCny: number
   monthlyProfitCny: number
   marginPct: number
+  paybackDays: number | null
   zone: 'loss' | 'breakeven' | 'healthy' | 'prime'
 }
 
@@ -671,6 +675,12 @@ export function buildProfitabilityPhaseMatrix(
               ? 'healthy'
               : 'prime'
 
+      const dailyRev = revenueCny / 30
+      const paybackDays =
+        profitCny > 0 && dailyRev > 0
+          ? Number((Math.max(1272.41, effectiveCostCny) / dailyRev).toFixed(1))
+          : null
+
       return {
         cacheHitPct: cachePct,
         priceKey: col.key,
@@ -680,6 +690,7 @@ export function buildProfitabilityPhaseMatrix(
         monthlyRevenueCny: Number(revenueCny.toFixed(0)),
         monthlyProfitCny: profitCny,
         marginPct,
+        paybackDays,
         zone,
       }
     })
@@ -752,3 +763,422 @@ export function buildCohortEfficiencyFrontier(
 }
 
 export { BASE_COST_PER_REQ_AT_95_CACHE_USD, MAX_ACCOUNTS_PER_PROXY }
+
+// ==================== ToB 线下签约 · 变量驱动回本与预期盈利推演引擎 ====================
+
+export type ToBContractMode = 'seat_monthly' | 'enterprise_retainer' | 'usage_discount'
+
+export interface ToBScenarioConfig {
+  contractMode: ToBContractMode
+  /** 签约或服务总席位数（人） */
+  seats: number
+  /** 按席位包月报价（¥/人/月） */
+  seatMonthlyPriceCny: number
+  /** 按企业整包买断月费（¥/月） */
+  retainerMonthlyCny: number
+  /** 按官方等价美金线下折扣结算倍率（如 0.15 = 官方 1.5 折） */
+  settlementMultiplier: number
+  /** 每人每天平均请求次数 */
+  dailyReqsPerSeat: number
+  /** 客户端缓存命中率 (%) */
+  cacheHitPct: number
+  /** >272K 超长对话占比 (%) */
+  longContextPct: number
+  /** 每月 401 掉线需补号比例 (%) */
+  attritionPct: number
+  /** Plus 补号采购单价 (¥/个) */
+  plusUnitCostCny: number
+  /** 静态住宅代理 IP 单价 (¥/个/月) */
+  proxyUnitCostCny: number
+}
+
+export const TOB_SCENARIO_STORAGE_KEY = 'inverge_tob_scenario_v1'
+
+export function createDefaultToBScenario(): ToBScenarioConfig {
+  return {
+    contractMode: 'seat_monthly',
+    seats: 30,
+    seatMonthlyPriceCny: 199,
+    retainerMonthlyCny: 6000,
+    settlementMultiplier: 0.15,
+    dailyReqsPerSeat: 180,
+    cacheHitPct: 93,
+    longContextPct: 10,
+    attritionPct: 12,
+    plusUnitCostCny: 10.1,
+    proxyUnitCostCny: 19.8,
+  }
+}
+
+export function loadToBScenarioFromStorage(): ToBScenarioConfig {
+  const fallback = createDefaultToBScenario()
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = window.localStorage.getItem(TOB_SCENARIO_STORAGE_KEY)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw) as Partial<ToBScenarioConfig>
+    return {
+      ...fallback,
+      ...parsed,
+    }
+  } catch {
+    return fallback
+  }
+}
+
+export function saveToBScenarioToStorage(cfg: ToBScenarioConfig): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(TOB_SCENARIO_STORAGE_KEY, JSON.stringify(cfg))
+  } catch {
+    // 忽略存储限制
+  }
+}
+
+export interface ToBPaybackCurvePoint {
+  day: number
+  label: string
+  /** 首月实际现金总投入阶梯（已录成本 + 扩容差额 + 月中掉线补号） */
+  cumulativeCashOutlayCny: number
+  /** 稳态按日均摊运营成本线 */
+  cumulativeSteadyCostCny: number
+  /** 按当前签约变量推算的累计合同收入 */
+  cumulativeContractRevCny: number
+  /** ±20% 签约/用量波动带 */
+  revUpperCny: number
+  revLowerCny: number
+  /** 现金净结余 */
+  netCashCny: number
+}
+
+export interface ToBPaybackSimulation {
+  /** 已录入真实总付现成本 (¥) */
+  recordedCashCny: number
+  /** 为承接该负载相比现有号池需立即增配的扩容成本 (¥) */
+  incrementalExpansionCny: number
+  /** 月度 401 掉线预计补号现金支出 (¥) */
+  monthlyAttritionReplaceCny: number
+  /** 首月需收回的全部现金总投入 (¥) */
+  firstMonthCashTargetCny: number
+  /** 次月起稳态每月总运营成本 (¥/月) */
+  steadyMonthlyCostCny: number
+  /** 建议配置总 Plus 号数与住宅 IP 数 */
+  requiredPlusAccounts: number
+  requiredResidentialIps: number
+  deltaPlusToBuy: number
+  deltaIpsToBuy: number
+  /** 预计每月交付给客户的官方等价算力 ($) */
+  monthlyOfficialUsd: number
+  /** 当前方案下的预期月合同总收入 (¥/月) */
+  monthlyContractRevenueCny: number
+  /** 折合每 $1 官方算力的合同报价 (¥/$) 与等效官方折扣 (x) */
+  impliedCnyPerOfficialUsd: number
+  impliedOfficialMultiplier: number
+  /** 首月收回全部现款后的净结余 (¥) */
+  firstMonthNetCashCny: number
+  /** 稳态每月预期净盈利 (¥/月) 与毛利率 (%) */
+  steadyMonthlyProfitCny: number
+  steadyGrossMarginPct: number
+  /** 预计收回全部首月现金投入所需天数；若入不敷出则为 null */
+  paybackDays: number | null
+  canPaybackWithin30d: boolean
+  /** 当前成本变量下的三大保本红线（零利润底价） */
+  breakEvenSeatPriceCny: number
+  breakEvenRetainerCny: number
+  breakEvenDiscountMultiplier: number
+  /** 30 天逐日回本推演轨迹 (Day 0 .. Day 30) */
+  points: ToBPaybackCurvePoint[]
+}
+
+export function simulateToBPaybackScenario(params: {
+  config: ToBScenarioConfig
+  recordedCashCny: number
+  existingHealthyPlusEquiv?: number
+  existingProxyCount?: number
+  serverMonthlyCny?: number
+  fxCnyPerUsd?: number
+}): ToBPaybackSimulation {
+  const { config } = params
+  const fx = params.fxCnyPerUsd || DEFAULT_FX_CNY_PER_USD
+  const serverMonthlyCny = params.serverMonthlyCny ?? 117
+  const recordedCashCny = Math.max(0, params.recordedCashCny)
+  // 现有 36 个 Plus + 1 个 Pro 5x 约等价 42 个标准 Plus 的持续承载力，10 个住宅 IP
+  const existingPlusCap = params.existingHealthyPlusEquiv ?? 40
+  const existingIps = params.existingProxyCount ?? 10
+
+  const pod = simulatePodSizing({
+    seats: config.seats,
+    dailyReqsPerSeat: config.dailyReqsPerSeat,
+    cacheHitPct: config.cacheHitPct,
+    longContextPct: config.longContextPct,
+    attritionPct: config.attritionPct,
+    sellMultiplier: config.settlementMultiplier,
+    plusUnitCostCny: config.plusUnitCostCny,
+    proxyUnitCostCny: config.proxyUnitCostCny,
+    serverMonthlyCny,
+    fxCnyPerUsd: fx,
+  })
+
+  // 若目标活跃承载超过现有池子，首日需立刻补齐缺口账号与代理 IP
+  const deltaPlusToBuy = Math.max(0, pod.activePlusNeeded - existingPlusCap)
+  const requiredIpsNow = Math.ceil((existingPlusCap + deltaPlusToBuy) / MAX_ACCOUNTS_PER_PROXY)
+  const deltaIpsToBuy = Math.max(0, requiredIpsNow - existingIps)
+  const incrementalExpansionCny = Number(
+    (deltaPlusToBuy * config.plusUnitCostCny + deltaIpsToBuy * config.proxyUnitCostCny).toFixed(2),
+  )
+
+  // 月中因 401 掉线需陆续补仓的 Plus 账号支出
+  const replacedAccountsCount = Math.max(
+    0,
+    pod.recommendedPlusAccounts - pod.activePlusNeeded,
+  )
+  const monthlyAttritionReplaceCny = Number(
+    (replacedAccountsCount * config.plusUnitCostCny).toFixed(2),
+  )
+
+  const day0CashOutlay = Number((recordedCashCny + incrementalExpansionCny).toFixed(2))
+  const firstMonthCashTargetCny = Number(
+    (day0CashOutlay + monthlyAttritionReplaceCny).toFixed(2),
+  )
+  const steadyMonthlyCostCny = pod.totalMonthlyCostCny
+
+  let monthlyContractRevenueCny = 0
+  if (config.contractMode === 'seat_monthly') {
+    monthlyContractRevenueCny = Number((config.seats * config.seatMonthlyPriceCny).toFixed(2))
+  } else if (config.contractMode === 'enterprise_retainer') {
+    monthlyContractRevenueCny = Number(config.retainerMonthlyCny.toFixed(2))
+  } else {
+    monthlyContractRevenueCny = Number(
+      (pod.monthlyOfficialUsd * config.settlementMultiplier * fx).toFixed(2),
+    )
+  }
+
+  const dailyRev = monthlyContractRevenueCny / 30
+  const dailySteadyCost = steadyMonthlyCostCny / 30
+
+  // 构建 0..30 天逐日阶梯成本（第 10 / 20 / 28 天分三次体现 401 掉线补号支出）与预期合同回款轨迹
+  const points: ToBPaybackCurvePoint[] = []
+  for (let d = 0; d <= 30; d += 1) {
+    const attritionSteps = (d >= 10 ? 1 : 0) + (d >= 20 ? 1 : 0) + (d >= 28 ? 1 : 0)
+    const cumCash = Number(
+      (day0CashOutlay + (monthlyAttritionReplaceCny * attritionSteps) / 3).toFixed(2),
+    )
+    const cumSteady = Number((dailySteadyCost * d).toFixed(2))
+    const cumRev = Number((dailyRev * d).toFixed(2))
+    const spread = cumRev * 0.18
+
+    points.push({
+      day: d,
+      label: d === 0 ? '第0天' : `第${d}天`,
+      cumulativeCashOutlayCny: cumCash,
+      cumulativeSteadyCostCny: cumSteady,
+      cumulativeContractRevCny: cumRev,
+      revUpperCny: Number((cumRev + spread).toFixed(2)),
+      revLowerCny: Number(Math.max(0, cumRev - spread).toFixed(2)),
+      netCashCny: Number((cumRev - cumCash).toFixed(2)),
+    })
+  }
+
+  // 计算精确回本天数：优先在 0..30 天阶梯曲线上求最后一次转正零点，若 30 天未回本且日净现金流 > 0 则外推天数
+  let paybackDays: number | null = null
+  let lastNeg = -1
+  for (let i = 0; i < points.length; i += 1) {
+    if (points[i].netCashCny < 0) lastNeg = i
+  }
+
+  if (dailyRev <= 0) {
+    paybackDays = null
+  } else if (lastNeg >= 0 && lastNeg + 1 < points.length) {
+    const p0 = points[lastNeg]
+    const p1 = points[lastNeg + 1]
+    const dy = p1.netCashCny - p0.netCashCny
+    const frac = dy > 1e-6 ? Math.max(0, Math.min(1, -p0.netCashCny / dy)) : 0
+    paybackDays = Number((p0.day + frac).toFixed(1))
+  } else if (lastNeg === points.length - 1) {
+    // 30 天尚未覆盖首月总现款：考察扣除持续月度运营成本后是否有净正现金流可继续回本
+    const netDailyAfterOp = dailyRev - dailySteadyCost
+    if (netDailyAfterOp > 1) {
+      const deficitAt30 = Math.abs(points[30].netCashCny)
+      paybackDays = Number((30 + deficitAt30 / netDailyAfterOp).toFixed(1))
+    } else {
+      paybackDays = null
+    }
+  } else {
+    paybackDays = 0.5
+  }
+
+  const firstMonthNetCashCny = Number(
+    (monthlyContractRevenueCny - firstMonthCashTargetCny).toFixed(0),
+  )
+  const steadyMonthlyProfitCny = Number(
+    (monthlyContractRevenueCny - steadyMonthlyCostCny).toFixed(0),
+  )
+  const steadyGrossMarginPct =
+    monthlyContractRevenueCny > 0
+      ? Number(((steadyMonthlyProfitCny / monthlyContractRevenueCny) * 100).toFixed(1))
+      : -100
+
+  const impliedCnyPerOfficialUsd =
+    pod.monthlyOfficialUsd > 0
+      ? Number((monthlyContractRevenueCny / pod.monthlyOfficialUsd).toFixed(3))
+      : 0
+  const impliedOfficialMultiplier = Number((impliedCnyPerOfficialUsd / fx).toFixed(3))
+
+  const seatsSafe = Math.max(1, config.seats)
+  const breakEvenSeatPriceCny = Math.ceil(steadyMonthlyCostCny / seatsSafe)
+  const breakEvenRetainerCny = Math.ceil(steadyMonthlyCostCny)
+  const breakEvenDiscountMultiplier =
+    pod.monthlyOfficialUsd * fx > 0
+      ? Number((steadyMonthlyCostCny / (pod.monthlyOfficialUsd * fx)).toFixed(3))
+      : 0
+
+  return {
+    recordedCashCny,
+    incrementalExpansionCny,
+    monthlyAttritionReplaceCny,
+    firstMonthCashTargetCny,
+    steadyMonthlyCostCny: Number(steadyMonthlyCostCny.toFixed(2)),
+    requiredPlusAccounts: pod.recommendedPlusAccounts,
+    requiredResidentialIps: pod.recommendedResidentialIps,
+    deltaPlusToBuy,
+    deltaIpsToBuy,
+    monthlyOfficialUsd: pod.monthlyOfficialUsd,
+    monthlyContractRevenueCny,
+    impliedCnyPerOfficialUsd,
+    impliedOfficialMultiplier,
+    firstMonthNetCashCny,
+    steadyMonthlyProfitCny,
+    steadyGrossMarginPct,
+    paybackDays,
+    canPaybackWithin30d: paybackDays !== null && paybackDays <= 30,
+    breakEvenSeatPriceCny,
+    breakEvenRetainerCny,
+    breakEvenDiscountMultiplier,
+    points,
+  }
+}
+
+export interface ToBSensitivityRow {
+  key: string
+  label: string
+  badScenarioLabel: string
+  goodScenarioLabel: string
+  badProfitCny: number
+  goodProfitCny: number
+  deltaDownCny: number
+  deltaUpCny: number
+  swingCny: number
+  badPaybackText: string
+  goodPaybackText: string
+}
+
+export function buildToBVariableSensitivity(params: {
+  config: ToBScenarioConfig
+  recordedCashCny: number
+  fxCnyPerUsd?: number
+}): ToBSensitivityRow[] {
+  const { config, recordedCashCny, fxCnyPerUsd } = params
+  const base = simulateToBPaybackScenario({ config, recordedCashCny, fxCnyPerUsd })
+  const baseProfit = base.steadyMonthlyProfitCny
+
+  const evalOverride = (patch: Partial<ToBScenarioConfig>) =>
+    simulateToBPaybackScenario({
+      config: { ...config, ...patch },
+      recordedCashCny,
+      fxCnyPerUsd,
+    })
+
+  const fmtPb = (d: number | null) => (d === null ? '无法回本' : `${d}天回本`)
+
+  const pricePatchLow: Partial<ToBScenarioConfig> =
+    config.contractMode === 'seat_monthly'
+      ? { seatMonthlyPriceCny: Math.max(29, Math.round(config.seatMonthlyPriceCny * 0.65)) }
+      : config.contractMode === 'enterprise_retainer'
+        ? { retainerMonthlyCny: Math.max(500, Math.round(config.retainerMonthlyCny * 0.65)) }
+        : { settlementMultiplier: Number(Math.max(0.02, config.settlementMultiplier * 0.65).toFixed(2)) }
+
+  const pricePatchHigh: Partial<ToBScenarioConfig> =
+    config.contractMode === 'seat_monthly'
+      ? { seatMonthlyPriceCny: Math.round(config.seatMonthlyPriceCny * 1.35) }
+      : config.contractMode === 'enterprise_retainer'
+        ? { retainerMonthlyCny: Math.round(config.retainerMonthlyCny * 1.35) }
+        : { settlementMultiplier: Number((config.settlementMultiplier * 1.35).toFixed(2)) }
+
+  const specs: Array<{
+    key: string
+    label: string
+    badText: string
+    goodText: string
+    badSim: ToBPaybackSimulation
+    goodSim: ToBPaybackSimulation
+  }> = [
+    {
+      key: 'quote_price',
+      label: 'ToB 签约报价 (±35%)',
+      badText: '报价让利 -35%',
+      goodText: '溢价签约 +35%',
+      badSim: evalOverride(pricePatchLow),
+      goodSim: evalOverride(pricePatchHigh),
+    },
+    {
+      key: 'cache_hit',
+      label: '客户缓存命中率',
+      badText: '掉到 62% (费号)',
+      goodText: '升到 96% (省号)',
+      badSim: evalOverride({ cacheHitPct: 62 }),
+      goodSim: evalOverride({ cacheHitPct: 96 }),
+    },
+    {
+      key: 'daily_intensity',
+      label: '每人每天调用频次',
+      badText: `${Math.round(config.dailyReqsPerSeat * 1.7)} 次/天 (猛跑)`,
+      goodText: `${Math.round(config.dailyReqsPerSeat * 0.6)} 次/天 (常规)`,
+      badSim: evalOverride({ dailyReqsPerSeat: Math.round(config.dailyReqsPerSeat * 1.7) }),
+      goodSim: evalOverride({ dailyReqsPerSeat: Math.round(config.dailyReqsPerSeat * 0.6) }),
+    },
+    {
+      key: 'plus_cost',
+      label: 'Plus 补号拿货单价',
+      badText: '涨到 ¥22/个',
+      goodText: '降到 ¥4.5/个',
+      badSim: evalOverride({ plusUnitCostCny: 22 }),
+      goodSim: evalOverride({ plusUnitCostCny: 4.5 }),
+    },
+    {
+      key: 'attrition',
+      label: '每月 401 掉线补号率',
+      badText: '40% 频繁掉线',
+      goodText: '4% 极少掉线',
+      badSim: evalOverride({ attritionPct: 40 }),
+      goodSim: evalOverride({ attritionPct: 4 }),
+    },
+    {
+      key: 'long_ctx',
+      label: '>272K 超长对话占比',
+      badText: '占 38% (双倍扣额)',
+      goodText: '占 3% (自动压缩)',
+      badSim: evalOverride({ longContextPct: 38 }),
+      goodSim: evalOverride({ longContextPct: 3 }),
+    },
+  ]
+
+  return specs
+    .map((sp) => {
+      const badP = sp.badSim.steadyMonthlyProfitCny
+      const goodP = sp.goodSim.steadyMonthlyProfitCny
+      return {
+        key: sp.key,
+        label: sp.label,
+        badScenarioLabel: sp.badText,
+        goodScenarioLabel: sp.goodText,
+        badProfitCny: badP,
+        goodProfitCny: goodP,
+        deltaDownCny: badP - baseProfit,
+        deltaUpCny: goodP - baseProfit,
+        swingCny: Math.abs(goodP - badP),
+        badPaybackText: fmtPb(sp.badSim.paybackDays),
+        goodPaybackText: fmtPb(sp.goodSim.paybackDays),
+      }
+    })
+    .sort((a, b) => b.swingCny - a.swingCny)
+}

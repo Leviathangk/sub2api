@@ -11,8 +11,11 @@ import {
 import {
   buildBreakEvenTrajectory,
   buildProfitabilityPhaseMatrix,
+  buildToBVariableSensitivity,
   buildTornadoSensitivity,
   buildUnitCostWaterfall,
+  createDefaultToBScenario,
+  simulateToBPaybackScenario,
 } from '../costEconomics'
 import {
   DEFAULT_FX_CNY_PER_USD,
@@ -232,5 +235,32 @@ describe('单元经济学、盈亏拐点与缓存负相关耦合 (costEconomics 
     const res = buildCacheBurnCouplingSeries(pts)
     expect(res.pearsonCorrelation).toBeLessThan(-0.85)
     expect(res.anomalyBucketsCount).toBe(1)
+  })
+
+  it('ToB 线下签约推演引擎：无平台实收假设下，调节缓存率与报价实时改变回本天数与预期月盈利', () => {
+    const baseCfg = createDefaultToBScenario()
+    const simHealthy = simulateToBPaybackScenario({
+      config: baseCfg,
+      recordedCashCny: 1272.41,
+    })
+    expect(simHealthy.paybackDays).not.toBeNull()
+    expect(simHealthy.paybackDays!).toBeLessThan(15)
+    expect(simHealthy.steadyMonthlyProfitCny).toBeGreaterThan(3000)
+
+    // 当客户端缓存率暴跌至 55% 且席位包月报价压低至 ¥45/人 时，需大量增配号源导致回本周期拉长甚至亏损
+    const simBadCacheLowPrice = simulateToBPaybackScenario({
+      config: { ...baseCfg, cacheHitPct: 55, seatMonthlyPriceCny: 45 },
+      recordedCashCny: 1272.41,
+    })
+    expect(simBadCacheLowPrice.requiredPlusAccounts).toBeGreaterThan(simHealthy.requiredPlusAccounts * 2)
+    expect(simBadCacheLowPrice.steadyMonthlyProfitCny).toBeLessThan(0)
+    expect(simBadCacheLowPrice.paybackDays).toBeNull()
+
+    const sens = buildToBVariableSensitivity({
+      config: baseCfg,
+      recordedCashCny: 1272.41,
+    })
+    expect(sens).toHaveLength(6)
+    expect(sens[0].swingCny).toBeGreaterThanOrEqual(sens[1].swingCny)
   })
 })

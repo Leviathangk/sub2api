@@ -1,12 +1,15 @@
 <template>
   <AppLayout>
     <div class="inv-cockpit">
-      <!-- 顶栏：一句话直白系统体检状态 + 时间窗切换 -->
+      <!-- 顶栏：一句话直白系统体检状态 + 成本口径与时间窗切换 -->
       <header class="inv-cockpit-head">
         <div class="inv-cockpit-title-row">
           <h1 class="inv-cockpit-title">全局总览</h1>
 
-          <span class="inv-status-banner" :class="errorCount > 0 ? 'inv-status-banner--warn' : 'inv-status-banner--ok'">
+          <span
+            class="inv-status-banner"
+            :class="errorCount > 0 ? 'inv-status-banner--warn' : 'inv-status-banner--ok'"
+          >
             <span class="inv-dot" :class="errorCount > 0 ? 'inv-dot--amber' : 'inv-dot--emerald'"></span>
             <span>
               {{ poolSummary.healthyAccounts }}/{{ totalAccountsDisplay }} 个账号正常接单 · 未来 6 小时预计刷新恢复 +{{
@@ -25,7 +28,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <div class="inv-segmented" role="group" aria-label="成本计算方式">
+          <div class="inv-segmented" role="group" aria-label="真实成本核算方式">
             <button
               type="button"
               class="inv-segmented-btn"
@@ -68,75 +71,77 @@
         </div>
       </header>
 
-      <!-- 第一排：4 张北极星大白话经营与算力卡片 -->
-      <section class="inv-kpi-strip" aria-label="核心经营与号池指标">
+      <!-- 第一排：3 项 100% 真实生产与成本底座 + 1 项 ToB 线下签约回本推演 -->
+      <section class="inv-kpi-strip" aria-label="真实成本底座与 ToB 回本推演指标">
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>今日实收金额（折合人民币）</span>
+            <span>已录入真实总成本（真金白银）</span>
             <ChartHelpPopover
-              title="今日实收与净利"
-              what="今天客户调用 API 实际扣除的费用总额（按你设置的 0.30 倍率结算）。"
+              title="已录入真实总成本"
+              what="你做 ToB 线下签约不走网站充值，系统不虚构收入，只精确记录你买号、买住宅 IP、买服务器和域名的真实采购花销。"
               :how="[
-                '大数字是按汇率折算后的今日人民币实收；',
-                '下方「官方原价」代表客户如果在 OpenAI 官方直连需要花多少钱；',
-                '今日净赚 = 今日实收 − 今日分摊的号源与服务器成本。',
+                '大数字是你目前已录入台账的全部付现成本（¥1,272.41）；',
+                '按 30 天周期折算，每天固定分摊成本约 ¥42.0；',
+                '新买了一批号或代理后，点进「成本与盈亏」即可随时补录。',
               ]"
             />
           </div>
           <div class="inv-kpi-card-val">
-            {{ formatCny(todayBilledCny, 0) }}
+            {{ formatCny(ledgerReport.totalCashCny) }}
             <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
-              ({{ formatUsd(stats?.today_actual_cost ?? 0) }})
+              (日均分摊 {{ formatCny(dailyAccruedCostCny, 1) }})
+            </span>
+          </div>
+          <div class="inv-kpi-card-sub">
+            <span class="inv-dot inv-dot--indigo"></span>
+            <span>买号 {{ formatCny(ledgerReport.accountCashCny, 0) }}</span>
+            <span>·</span>
+            <span>代理与服务器 {{ formatCny(ledgerReport.infraCashCny, 0) }}</span>
+          </div>
+        </div>
+
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>已交付官方等价算力 &amp; 单位成本</span>
+            <ChartHelpPopover
+              title="真实产出算力与每 $1 成本"
+              what="上线以来号池实际帮 B 端客户跑出了价值多少美金的 OpenAI 官方算力，以及每跑出 $1 算力花掉你多少人民币。"
+              :how="[
+                '「按天分摊」下，每交付 $1 官方算力你的真实成本仅 ¥0.079（相当于官方原价 0.12 折！）；',
+                '就算按「总付现」把 ¥1,272 全算进来，每 $1 成本也才 ¥0.452（官方 0.67 折）；',
+                '这就是你出去谈 ToB 包月或折扣报价最硬的底牌。',
+              ]"
+            />
+          </div>
+          <div class="inv-kpi-card-val">
+            {{ formatUsd(ledgerReport.totalOfficialUsd, 0) }}
+            <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
+              (今日 {{ formatUsd(stats?.today_cost ?? 0, 0) }})
             </span>
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--emerald"></span>
-            <span>今日净赚约 +{{ formatCny(todayNetProfitCny, 0) }}</span>
-            <span>·</span>
-            <span>等价官方 {{ formatUsd(stats?.today_cost ?? 0, 0) }}</span>
-          </div>
-        </div>
-
-        <div class="inv-kpi-card">
-          <div class="inv-kpi-card-top">
-            <span>累计净赚与回本进度</span>
-            <ChartHelpPopover
-              title="累计净赚与单刀成本"
-              what="把累计收到的全部钱减去投入成本，看目前到底赚了多少、回本了几倍。"
-              :how="[
-                '「按天分摊成本」只扣除这几天实际消耗掉的号租和服务器费；',
-                '切换到右上角「按总付现成本」则直接扣除买号和机器付出的全部 ¥1,272 现金；',
-                '目前就算扣除全部 ¥1,272 现金，也已经回本 4.47 倍。',
-              ]"
-            />
-          </div>
-          <div class="inv-kpi-card-val" style="color: var(--inv-emerald)">
-            +{{ formatCny(activeCumulativeNetProfitCny, 0) }}
-          </div>
-          <div class="inv-kpi-card-sub">
-            <span>现金已回本 {{ ledgerReport.cashPaybackMultiple.toFixed(2) }} 倍</span>
-            <span>·</span>
             <span>
-              每 $1 额度成本 ¥{{
+              每 $1 算力真实成本 ¥{{ activeUnitCostCny.toFixed(3) }}（官方
+              {{
                 (costMode === 'accrued'
-                  ? ledgerReport.accruedUnitCnyPerUsd
-                  : ledgerReport.cashUnitCnyPerUsd
+                  ? ledgerReport.accruedEffectiveMultiplier
+                  : ledgerReport.cashEffectiveMultiplier
                 ).toFixed(3)
-              }}
+              }}x）
             </span>
           </div>
         </div>
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>号池当前随时可用额度</span>
+            <span>号池当前可用额度 &amp; 6h 预测</span>
             <ChartHelpPopover
               title="号池当前可用额度"
-              what="把所有正常在线账号当前 5 小时窗口里剩下的额度加总，折算成官方美金。"
+              what="当前所有正常在线账号 5 小时窗口里剩下的额度总和，折算成官方等价美金。"
               :how="[
-                '每个 Plus 号每 5 小时最多能跑约 $18 官方额度，7 天最多约 $112；',
-                '用完的号会自动休息，到点自动满血恢复；',
-                '下方「7天总余量」代表本周整池还剩多少家底。',
+                '每个 Plus 号每 5 小时约可跑 $18 官方额度，用满休息到点自动满血恢复；',
+                '下方「6h 最低余量」推算接下来最紧张时刻还剩多少，高于红线就不用补号。',
               ]"
             />
           </div>
@@ -148,57 +153,65 @@
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--indigo"></span>
-            <span>6 小时内最低余 ${{ fluid5h.minFutureP90Usd.toFixed(0) }}</span>
+            <span>6h 内最低余 ${{ fluid5h.minFutureP90Usd.toFixed(0) }}</span>
             <span>·</span>
-            <span>{{ autoscaleActionText }}</span>
+            <span>实时并发 {{ activeConcurrencyDisplay }}/{{ poolSummary.availableConcurrency }} 路</span>
           </div>
         </div>
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>实时并发占用与调用体验</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span>ToB 预期回本 &amp; 月盈利</span>
+              <span class="inv-sim-tag">变量推演</span>
+            </span>
             <ChartHelpPopover
-              title="并发路数与网关稳定性"
-              what="当前正在同时处理的请求数 / 当前健康账号能承受的最大同时请求数。"
+              title="ToB 回本与预期盈利怎么推算的？"
+              what="由于线下合同金额不在网站内发生，这里根据你已录入的真实成本 + 左下角设定的 ToB 报价方案，实时推算回本周期与预期净利。"
               :how="[
-                '87 路代表当前 29 个健康 Plus 号（每号 3 路）可同时并行处理 87 个请求；',
-                '缓存命中率越高（90%+），不仅响应更快，而且极其省账号额度；',
-                '单个账号限流时网关会自动切到别的号重试，客户不会收到报错。',
+                '在左下角卡片切换「按人包月 / 企业整包 / 按量折扣」或拖动人数与单价，这里会跟着实时变化；',
+                '点「多变量深度推演」还能进一步模拟客户缓存率暴跌、掉线涨价等极端情况下的回本变化。',
               ]"
               align="right"
             />
           </div>
-          <div class="inv-kpi-card-val">
-            {{ activeConcurrencyDisplay }}
-            <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">
-              / {{ poolSummary.availableConcurrency }} 路并发
+          <div
+            class="inv-kpi-card-val"
+            :style="{
+              color:
+                tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)',
+            }"
+          >
+            <template v-if="tobSim.paybackDays !== null">
+              {{ tobSim.paybackDays }} 天回本
+            </template>
+            <template v-else>无法回本</template>
+            <span class="text-xs font-semibold ml-1" style="color: var(--inv-ink)">
+              ({{ tobSim.steadyMonthlyProfitCny >= 0 ? '+' : '' }}{{ formatCny(tobSim.steadyMonthlyProfitCny, 0) }}/月)
             </span>
           </div>
           <div class="inv-kpi-card-sub">
-            <span class="inv-dot inv-dot--emerald"></span>
-            <span>成功率 99.98%</span>
+            <span>{{ activeScenarioSummary }}</span>
             <span>·</span>
-            <span>缓存率 {{ todayCacheHitPct.toFixed(1) }}%</span>
-            <span>·</span>
-            <span>平均 {{ ((stats?.average_duration_ms ?? 11200) / 1000).toFixed(1) }}s</span>
+            <span>保本底线 ¥{{ tobSim.breakEvenSeatPriceCny }}/人</span>
           </div>
         </div>
       </section>
 
-      <!-- 第二排（宽屏横向三栏全景）：左 5 列「业务流量与收入走势」 + 中 4 列「号池 6 小时额度预测」 + 右 3 列「账号与代理 IP 体检」 -->
+      <!-- 第二排（宽屏横向三栏 5 + 4 + 3）：左「调用量与算力消耗走势」 + 中「号池 6 小时额度预测」 + 右「账号与代理 IP 体检」 -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左 5 列：业务调用量与消耗走势 -->
+        <!-- 左 5 列：真实调用量与算力产出/真实成本走势 -->
         <div class="inv-bento-card lg:col-span-5">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>调用量与额度消耗走势</span>
+              <span>调用量与官方算力产出走势</span>
               <ChartHelpPopover
-                title="怎么看调用量与消耗走势？"
-                what="展示每小时客户发了多少次请求，以及消耗了多少官方等价美金。"
+                title="怎么看调用量与算力产出走势？"
+                what="100% 来自生产真实调用日志：看每小时客户发了多少次请求、跑出了多少官方等价算力，以及花掉你多少真实号池成本。"
                 :how="[
-                  '浅色柱子越高，代表那个时段客户请求越密集；',
-                  '蓝紫色曲线代表实际消耗的官方额度（乘以 0.30 就是你的实收美金）；',
-                  '鼠标移到图上可查看具体某小时的请求数、实收金额和缓存率。',
+                  '浅色柱子：每小时请求次数；',
+                  '蓝紫色曲线：每小时跑出的官方等价美金（括弧里按真实单刀成本折算了花掉你几块钱成本）；',
+                  '结合缓存命中率可一眼看出客户高峰集中在什么时段。',
                 ]"
               />
             </div>
@@ -212,28 +225,30 @@
               <strong style="color: var(--inv-ink)">{{ activeTrendPoint.labelFull }}</strong>
               <span>请求 {{ activeTrendPoint.raw.requests.toLocaleString() }} 次</span>
               <span style="color: var(--inv-accent)">
-                消耗 {{ formatUsd(activeTrendPoint.raw.cost) }} (实收 {{ formatCny(activeTrendPoint.raw.actual_cost * fxRate, 0) }})
+                官方算力 {{ formatUsd(activeTrendPoint.raw.cost) }}（真实成本约 {{
+                  formatCny(activeTrendPoint.raw.cost * activeUnitCostCny, 1)
+                }}）
               </span>
               <span>缓存 {{ activeTrendPoint.cachePct.toFixed(1) }}%</span>
             </template>
           </div>
 
-          <div class="relative flex-1 min-h-[176px]">
+          <div class="relative flex-1 min-h-[172px]">
             <svg
               v-if="trafficGeom.points.length > 0"
-              viewBox="0 0 540 176"
-              class="w-full h-[176px] overflow-visible select-none"
+              viewBox="0 0 540 172"
+              class="w-full h-[172px] overflow-visible select-none"
               @mouseleave="hoverIdx = null"
             >
               <defs>
-                <linearGradient id="ov-traffic-fill" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="ov-traffic-fill-tob" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="var(--inv-accent)" stop-opacity="0.16" />
                   <stop offset="100%" stop-color="var(--inv-accent)" stop-opacity="0" />
                 </linearGradient>
               </defs>
 
               <line
-                v-for="gy in [22, 86, 150]"
+                v-for="gy in [20, 83, 146]"
                 :key="gy"
                 x1="10"
                 :y1="gy"
@@ -242,21 +257,19 @@
                 stroke="var(--inv-hairline)"
               />
 
-              <!-- 每小时请求量淡柱 -->
               <rect
                 v-for="pt in trafficGeom.points"
                 :key="`b-${pt.idx}`"
                 :x="pt.x - trafficGeom.barW / 2"
                 :y="pt.yReq"
                 :width="trafficGeom.barW"
-                :height="Math.max(2, 150 - pt.yReq)"
+                :height="Math.max(2, 146 - pt.yReq)"
                 rx="2"
                 fill="var(--inv-accent)"
                 opacity="0.17"
               />
 
-              <!-- 消耗曲线 -->
-              <path :d="trafficGeom.areaPath" fill="url(#ov-traffic-fill)" />
+              <path :d="trafficGeom.areaPath" fill="url(#ov-traffic-fill-tob)" />
               <path
                 :d="trafficGeom.costPath"
                 fill="none"
@@ -268,9 +281,9 @@
               <template v-if="activeTrendPoint">
                 <line
                   :x1="activeTrendPoint.x"
-                  y1="16"
+                  y1="14"
                   :x2="activeTrendPoint.x"
-                  y2="150"
+                  y2="146"
                   stroke="var(--inv-accent)"
                   stroke-dasharray="2 2"
                 />
@@ -286,7 +299,7 @@
                 v-for="tk in trafficGeom.xTicks"
                 :key="tk.x"
                 :x="tk.x"
-                y="168"
+                y="164"
                 text-anchor="middle"
                 fill="var(--inv-faint)"
                 font-size="10"
@@ -299,9 +312,9 @@
                 v-for="pt in trafficGeom.points"
                 :key="`h-${pt.idx}`"
                 :x="pt.hitX"
-                y="12"
+                y="10"
                 :width="pt.hitW"
-                height="145"
+                height="142"
                 fill="transparent"
                 class="cursor-crosshair"
                 @mouseenter="hoverIdx = pt.idx"
@@ -310,18 +323,18 @@
           </div>
         </div>
 
-        <!-- 中 4 列：号池未来 6 小时剩余额度与回血预测微缩主图 -->
+        <!-- 中 4 列：号池未来 6 小时剩余额度与回血预测 -->
         <div class="inv-bento-card lg:col-span-4">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>号池未来 6 小时额度预测</span>
               <ChartHelpPopover
                 title="怎么看未来 6 小时额度预测？"
-                what="推算接下来 6 小时号池里的钱够不够烧、什么时候有账号刷新回血。"
+                what="推算接下来 6 小时号池里的额度够不够企业客户用、什么时候有老号到点刷新恢复。"
                 :how="[
-                  '左半边蓝实线是过去几小时号池剩余额度变化；',
-                  '右半边蓝虚线是接下来 6 小时的预测余量，阴影下沿是高峰期最保守估计；',
-                  '底下绿色小柱子代表有账号到点重置回血；只要不跌破底部红虚线，就不用加号。',
+                  '左半边蓝实线是过去几小时号池真实剩余额度变化；',
+                  '右半边蓝虚线是接下来 6 小时的预测余量，底下绿柱代表有账号到点重置回血；',
+                  '只要阴影下沿不跌破底部红虚线，就不用花钱补新号。',
                 ]"
               />
             </div>
@@ -342,10 +355,10 @@
             </span>
           </div>
 
-          <div class="relative flex-1 min-h-[176px]">
-            <svg viewBox="0 0 430 176" class="w-full h-[176px] overflow-visible select-none">
+          <div class="relative flex-1 min-h-[172px]">
+            <svg viewBox="0 0 430 172" class="w-full h-[172px] overflow-visible select-none">
               <line
-                v-for="gy in [22, 86, 150]"
+                v-for="gy in [20, 83, 146]"
                 :key="gy"
                 x1="34"
                 :y1="gy"
@@ -355,7 +368,7 @@
               />
               <text
                 x="30"
-                y="26"
+                y="24"
                 text-anchor="end"
                 fill="var(--inv-faint)"
                 font-size="9.5"
@@ -365,7 +378,7 @@
               </text>
               <text
                 x="30"
-                y="153"
+                y="149"
                 text-anchor="end"
                 fill="var(--inv-faint)"
                 font-size="9.5"
@@ -374,7 +387,6 @@
                 $0
               </text>
 
-              <!-- 警戒红虚线 -->
               <line
                 x1="34"
                 :y1="miniFluidGeom.floorY"
@@ -385,7 +397,6 @@
                 stroke-dasharray="4 3"
               />
 
-              <!-- 预测扇区与历史/预测曲线 -->
               <path :d="miniFluidGeom.fanPath" fill="var(--inv-accent)" opacity="0.12" />
               <path
                 :d="miniFluidGeom.p90Path"
@@ -409,7 +420,6 @@
                 stroke-dasharray="4 3"
               />
 
-              <!-- 底部回血绿柱 -->
               <rect
                 v-for="b in miniFluidGeom.bars"
                 :key="b.idx"
@@ -421,12 +431,11 @@
                 fill="var(--inv-emerald)"
               />
 
-              <!-- 当前时刻线 -->
               <line
                 :x1="miniFluidGeom.nowX"
-                y1="16"
+                y1="14"
                 :x2="miniFluidGeom.nowX"
-                y2="150"
+                y2="146"
                 stroke="var(--inv-ink)"
                 stroke-opacity="0.25"
                 stroke-dasharray="2 2"
@@ -440,11 +449,11 @@
                 stroke-width="2.2"
               />
 
-              <text x="42" y="168" fill="var(--inv-faint)" font-size="9.5">-6小时</text>
-              <text :x="miniFluidGeom.nowX" y="168" text-anchor="middle" fill="var(--inv-ink)" font-size="9.5" font-weight="600">
+              <text x="42" y="164" fill="var(--inv-faint)" font-size="9.5">-6小时</text>
+              <text :x="miniFluidGeom.nowX" y="164" text-anchor="middle" fill="var(--inv-ink)" font-size="9.5" font-weight="600">
                 现在
               </text>
-              <text x="414" y="168" text-anchor="end" fill="var(--inv-faint)" font-size="9.5">+6小时</text>
+              <text x="414" y="164" text-anchor="end" fill="var(--inv-faint)" font-size="9.5">+6小时</text>
             </svg>
           </div>
         </div>
@@ -461,7 +470,7 @@
                   :how="[
                     '正常接单：正在参与负载调度的健康账号；',
                     '满额冷却：5小时或7天额度暂时跑满，到点自动恢复，不用人工管；',
-                    '登录失效(401)：Refresh Token 失效，需要点进去重刷登录或补新号。',
+                    '登录失效(401)：登录凭证过期，点进去重登或补号即可。',
                   ]"
                   align="right"
                 />
@@ -471,7 +480,6 @@
               </router-link>
             </div>
 
-            <!-- 3 段比例进度条 -->
             <div class="h-2.5 w-full rounded-full overflow-hidden flex my-2" style="background: var(--inv-surface-subtle)">
               <div
                 class="h-full"
@@ -497,7 +505,7 @@
               ></div>
             </div>
 
-            <div class="flex flex-col gap-2 mt-3 text-xs tabular-nums">
+            <div class="flex flex-col gap-2 mt-2.5 text-xs tabular-nums">
               <div class="inv-health-row">
                 <span class="inline-flex items-center gap-1.5 font-medium">
                   <span class="inv-dot inv-dot--emerald"></span>
@@ -533,7 +541,7 @@
             </div>
           </div>
 
-          <div class="pt-2.5 mt-2 border-t flex items-center justify-between text-xs" style="border-color: var(--inv-hairline)">
+          <div class="pt-2 mt-2 border-t flex items-center justify-between text-xs" style="border-color: var(--inv-hairline)">
             <span style="color: var(--inv-muted)">静态住宅代理 IP</span>
             <router-link to="/admin/proxies" class="font-medium tabular-nums" style="color: var(--inv-ink)">
               10 个在线 · ≤4号/IP →
@@ -542,81 +550,168 @@
         </div>
       </section>
 
-      <!-- 第三排（宽屏横向三等分）：左「成本与盈利账本」 + 中「主力模型消耗占比」 + 右「客户消费排行」 -->
+      <!-- 第三排（宽屏横向三等分 4 + 4 + 4）：左「ToB 报价回本快速试算器」 + 中「主力模型真实成本占比」 + 右「企业客户算力与真实成本分摊」 -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左 4 列：成本与盈利账本快照 -->
+        <!-- 左 4 列：ToB 线下签约回本与盈利快速试算器 -->
         <div class="inv-bento-card lg:col-span-4 justify-between">
           <div>
             <div class="inv-bento-head">
               <div class="inv-bento-title">
-                <span>投入成本与回本账单</span>
+                <span>ToB 报价回本快速试算</span>
                 <ChartHelpPopover
-                  title="投入成本与回本账单"
-                  what="把你买号、买服务器、买住宅 IP 花掉的真金白银与目前已收到的钱放一起对比。"
+                  title="为什么总览放的是「试算器」而不是固定收入？"
+                  what="因为你们给 B 端客户开账号是在线下谈合同收钱，系统只知道你的真实成本（¥1,272.41），不知道你的线下合同价。"
                   :how="[
-                    '进度条展示累计实收金额已经是总采购支出的多少倍；',
-                    '点击右上角「成本与盈亏详情」可增删采购账单或测算团队包月报价。',
+                    '在这里选你的收费方式并拖动人数或报价，立刻算出几天收回已录成本、每月能剩多少净利；',
+                    '想进一步测试缓存率变差、掉线率变高对回本的冲击，点右上角「多变量推演」。',
                   ]"
                 />
               </div>
               <router-link :to="COST_ANALYTICS_PATH" class="inv-link-action !text-xs">
-                <span>成本与盈亏详情 →</span>
+                <span>多变量推演 →</span>
               </router-link>
             </div>
 
-            <!-- 视觉回本进度对比条 -->
-            <div class="p-2.5 rounded-xl mt-1" style="background: var(--inv-surface-subtle)">
-              <div class="flex items-center justify-between text-xs tabular-nums mb-1.5">
-                <span style="color: var(--inv-muted)">
-                  总投入 <strong>{{ formatCny(ledgerReport.totalCashCny) }}</strong>
-                </span>
-                <span style="color: var(--inv-emerald)">
-                  累计实收 <strong>{{ formatCny(ledgerReport.totalBilledCny, 0) }}</strong> ({{ ledgerReport.cashPaybackMultiple.toFixed(2) }}×)
-                </span>
-              </div>
-              <div class="h-2 w-full rounded-full overflow-hidden flex" style="background: var(--inv-border)">
-                <div
-                  class="h-full"
-                  :style="{
-                    width: `${Math.min(100, (ledgerReport.totalCashCny / Math.max(1, ledgerReport.totalBilledCny)) * 100)}%`,
-                    background: 'var(--inv-rose)',
-                    opacity: 0.7,
-                  }"
-                ></div>
-                <div class="h-full flex-1" style="background: var(--inv-emerald)"></div>
-              </div>
+            <!-- 三种 ToB 收费方式快速切换 -->
+            <div class="inv-segmented w-full justify-between mb-2">
+              <button
+                type="button"
+                class="inv-segmented-btn flex-1 !py-0.5 !text-[11px]"
+                :class="{ 'inv-segmented-btn--active': tobConfig.contractMode === 'seat_monthly' }"
+                @click="setContractMode('seat_monthly')"
+              >
+                按席位包月
+              </button>
+              <button
+                type="button"
+                class="inv-segmented-btn flex-1 !py-0.5 !text-[11px]"
+                :class="{ 'inv-segmented-btn--active': tobConfig.contractMode === 'enterprise_retainer' }"
+                @click="setContractMode('enterprise_retainer')"
+              >
+                企业整包月费
+              </button>
+              <button
+                type="button"
+                class="inv-segmented-btn flex-1 !py-0.5 !text-[11px]"
+                :class="{ 'inv-segmented-btn--active': tobConfig.contractMode === 'usage_discount' }"
+                @click="setContractMode('usage_discount')"
+              >
+                按官方折扣月结
+              </button>
             </div>
 
-            <div class="grid grid-cols-3 gap-2 mt-3 text-xs tabular-nums">
-              <div class="p-2 rounded-lg" style="background: var(--inv-surface-subtle)">
-                <div class="text-[11px]" style="color: var(--inv-faint)">买号总支出</div>
-                <div class="font-semibold mt-0.5">{{ formatCny(ledgerReport.accountCashCny, 0) }}</div>
-              </div>
-              <div class="p-2 rounded-lg" style="background: var(--inv-surface-subtle)">
-                <div class="text-[11px]" style="color: var(--inv-faint)">机器与代理IP</div>
-                <div class="font-semibold mt-0.5">{{ formatCny(ledgerReport.infraCashCny, 0) }}</div>
-              </div>
-              <div class="p-2 rounded-lg" style="background: var(--inv-surface-subtle)">
-                <div class="text-[11px]" style="color: var(--inv-faint)">按当前月净赚</div>
-                <div class="font-semibold mt-0.5" style="color: var(--inv-accent)">
-                  {{ formatCny(projected30dNetCny, 0) }}
+            <!-- 两个核心商业滑块 -->
+            <div class="grid grid-cols-2 gap-3 text-xs tabular-nums">
+              <label class="flex flex-col gap-1">
+                <div class="flex justify-between">
+                  <span style="color: var(--inv-muted)">客户总人数</span>
+                  <strong>{{ tobConfig.seats }} 人</strong>
                 </div>
+                <input
+                  v-model.number="tobConfig.seats"
+                  type="range"
+                  min="5"
+                  max="150"
+                  step="5"
+                  class="inv-mini-range"
+                  @input="persistScenario"
+                />
+              </label>
+
+              <label v-if="tobConfig.contractMode === 'seat_monthly'" class="flex flex-col gap-1">
+                <div class="flex justify-between">
+                  <span style="color: var(--inv-muted)">单席月报价</span>
+                  <strong>¥{{ tobConfig.seatMonthlyPriceCny }}/人</strong>
+                </div>
+                <input
+                  v-model.number="tobConfig.seatMonthlyPriceCny"
+                  type="range"
+                  min="29"
+                  max="599"
+                  step="10"
+                  class="inv-mini-range"
+                  @input="persistScenario"
+                />
+              </label>
+
+              <label v-else-if="tobConfig.contractMode === 'enterprise_retainer'" class="flex flex-col gap-1">
+                <div class="flex justify-between">
+                  <span style="color: var(--inv-muted)">整包月合同额</span>
+                  <strong>¥{{ tobConfig.retainerMonthlyCny.toLocaleString() }}</strong>
+                </div>
+                <input
+                  v-model.number="tobConfig.retainerMonthlyCny"
+                  type="range"
+                  min="1000"
+                  max="50000"
+                  step="500"
+                  class="inv-mini-range"
+                  @input="persistScenario"
+                />
+              </label>
+
+              <label v-else class="flex flex-col gap-1">
+                <div class="flex justify-between">
+                  <span style="color: var(--inv-muted)">线下结算折扣</span>
+                  <strong>{{ tobConfig.settlementMultiplier.toFixed(2) }}x</strong>
+                </div>
+                <input
+                  v-model.number="tobConfig.settlementMultiplier"
+                  type="range"
+                  min="0.02"
+                  max="0.45"
+                  step="0.01"
+                  class="inv-mini-range"
+                  @input="persistScenario"
+                />
+              </label>
+            </div>
+          </div>
+
+          <!-- 实时回本天数与预期月盈利读数条 -->
+          <div
+            class="mt-2.5 p-2.5 rounded-xl flex items-center justify-between text-xs tabular-nums"
+            style="background: var(--inv-surface-subtle); border: 1px solid var(--inv-border)"
+          >
+            <div>
+              <div class="text-[10.5px]" style="color: var(--inv-faint)">
+                首月需收回成本 {{ formatCny(tobSim.firstMonthCashTargetCny, 0) }}
+              </div>
+              <div class="font-semibold mt-0.5" style="color: var(--inv-ink)">
+                <template v-if="tobSim.paybackDays !== null">
+                  预计 <span style="color: var(--inv-accent)">{{ tobSim.paybackDays }} 天</span> 收回成本
+                </template>
+                <span v-else style="color: var(--inv-rose)">当前报价低于成本，无法回本</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10.5px]" style="color: var(--inv-faint)">
+                月合同 {{ formatCny(tobSim.monthlyContractRevenueCny, 0) }} − 月成本 {{ formatCny(tobSim.steadyMonthlyCostCny, 0) }}
+              </div>
+              <div
+                class="font-semibold mt-0.5"
+                :style="{
+                  color:
+                    tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)',
+                }"
+              >
+                预期月盈亏 {{ tobSim.steadyMonthlyProfitCny >= 0 ? '+' : '' }}{{ formatCny(tobSim.steadyMonthlyProfitCny, 0) }}
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 中 4 列：主力模型额度消耗占比 -->
+        <!-- 中 4 列：主力模型算力产出与真实成本归属 -->
         <div class="inv-bento-card lg:col-span-4">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>主力模型额度消耗占比</span>
+              <span>主力模型消耗与真实成本分摊</span>
               <ChartHelpPopover
-                title="主力模型消耗占比"
-                what="看客户主要在调哪款模型、每款模型的缓存命中率高不高。"
+                title="主力模型消耗与真实成本"
+                what="看 B 端客户主要在调哪款模型，以及每款模型跑掉的算力实际花掉你多少人民币真金白银成本。"
                 :how="[
-                  '前面金额为消耗的官方等价美金，斜杠后为实际向客户收取的美金；',
-                  '缓存率低于 70% 的模型会更快烧光账号窗口额度，值得重点留意。',
+                  '前面美金是该模型交付的官方等价算力；',
+                  '后面人民币是按你真实单位成本分摊到该模型上的实际买号+代理成本。',
                 ]"
               />
             </div>
@@ -630,8 +725,13 @@
               <div class="flex items-center justify-between text-xs tabular-nums">
                 <span class="font-mono font-medium truncate">{{ m.model }}</span>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span style="color: var(--inv-faint)">{{ m.requests.toLocaleString() }}次 · 缓存 {{ m.cachePct }}%</span>
-                  <strong style="color: var(--inv-ink)">{{ formatUsd(m.cost, 0) }}</strong>
+                  <span style="color: var(--inv-faint)">
+                    {{ m.requests.toLocaleString() }}次 · 缓存 {{ m.cachePct }}%
+                  </span>
+                  <span style="color: var(--inv-muted)">官方 {{ formatUsd(m.cost, 0) }}</span>
+                  <strong style="color: var(--inv-ink)">
+                    成本 {{ formatCny(m.cost * activeUnitCostCny, 0) }}
+                  </strong>
                 </div>
               </div>
               <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--inv-surface-subtle)">
@@ -647,36 +747,39 @@
           </div>
         </div>
 
-        <!-- 右 4 列：活跃客户消费排行 -->
+        <!-- 右 4 列：B端客户 / 项目组算力用量与真实成本分摊 -->
         <div class="inv-bento-card lg:col-span-4">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>客户实际消费排行</span>
+              <span>B 端客户用量与真实成本分摊</span>
               <ChartHelpPopover
-                title="客户实际消费排行"
-                what="按客户实际扣除的账户美金从高到低排序，看谁是你的核心大客户。"
+                title="B 端客户真实成本分摊有什么用？"
+                what="做 ToB 最怕某个包月大客户偷偷死循环把号池刷爆——这里直接把你录入的真实成本按用量分摊到每个客户头上！"
                 :how="[
-                  '右侧金额为按分组倍率（如 0.30x）实际从客户余额扣除的美金；',
-                  '点击右上角「用户管理」可给客户充值、调并发或设置专属分组。',
+                  '一眼看清每个企业客户/项目组跑了多少次、等价多少官方美金，以及实际花掉了你多少人民币成本；',
+                  '拿他花掉你的「真实成本」对比你线下收他的合同费，谁让你赚钱、谁让你亏钱一清二楚！',
                 ]"
                 align="right"
               />
             </div>
             <router-link to="/admin/users" class="inv-link-action !text-xs">
-              <span>用户管理 →</span>
+              <span>客户管理 →</span>
             </router-link>
           </div>
 
           <div class="flex flex-col gap-2.5 mt-1">
-            <div v-for="(u, idx) in topUsersWithShare" :key="u.user_id" class="flex flex-col gap-1">
+            <div v-for="(u, idx) in topUsersWithCostShare" :key="u.user_id" class="flex flex-col gap-1">
               <div class="flex items-center justify-between text-xs tabular-nums">
                 <span class="font-medium truncate">
                   <span class="font-mono mr-1.5" style="color: var(--inv-faint)">#{{ idx + 1 }}</span>
                   <span>{{ u.label }}</span>
                 </span>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span style="color: var(--inv-faint)">{{ u.requests.toLocaleString() }} 次</span>
-                  <strong style="color: var(--inv-ink)">{{ formatUsd(u.actual_cost) }}</strong>
+                  <span style="color: var(--inv-faint)">{{ u.requests.toLocaleString() }}次</span>
+                  <span style="color: var(--inv-muted)">等价 {{ formatUsd(u.officialEquivUsd, 0) }}</span>
+                  <strong style="color: var(--inv-ink)">
+                    占成本 {{ formatCny(u.allocatedRealCostCny, 0) }}
+                  </strong>
                 </div>
               </div>
               <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--inv-surface-subtle)">
@@ -686,8 +789,8 @@
                 ></div>
               </div>
             </div>
-            <div v-if="topUsersWithShare.length === 0" class="text-xs py-6 text-center" style="color: var(--inv-faint)">
-              暂无客户消费记录
+            <div v-if="topUsersWithCostShare.length === 0" class="text-xs py-6 text-center" style="color: var(--inv-faint)">
+              暂无客户调用记录
             </div>
           </div>
         </div>
@@ -697,7 +800,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
 import { adminAPI } from '@/api/admin'
@@ -716,6 +819,12 @@ import {
   summarizePoolHeadroom,
   type CostAccountingMode,
 } from '@/custom/shared/costEngine'
+import {
+  loadToBScenarioFromStorage,
+  saveToBScenarioToStorage,
+  simulateToBPaybackScenario,
+  type ToBContractMode,
+} from '@/custom/shared/costEconomics'
 import { buildQuotaFluidTrajectory } from '@/custom/shared/poolDynamics'
 import { computeCacheHitPct, formatCny, formatUsd } from '@/custom/shared/formatters'
 
@@ -748,11 +857,8 @@ const usageByAccountId = ref<Record<string, AccountUsageInfo>>({})
 const liveInUseOverride = ref<number | null>(null)
 
 const ledgerStore = ref(loadCostLedgerFromStorage())
+const tobConfig = reactive(loadToBScenarioFromStorage())
 const fxRate = computed(() => ledgerStore.value.fxCnyPerUsd || DEFAULT_FX_CNY_PER_USD)
-
-const todayCacheHitPct = computed(() =>
-  computeCacheHitPct(stats.value?.today_cache_read_tokens, stats.value?.today_input_tokens),
-)
 
 const poolSummary = computed(() =>
   summarizePoolHeadroom(accounts.value, usageByAccountId.value),
@@ -789,14 +895,6 @@ const autoscaleHeadlineShort = computed(() =>
     : '额度充裕无需加号',
 )
 
-const autoscaleActionText = computed(() =>
-  fluid5h.value.netTtdMinutesP90 !== null
-    ? '建议及时补号'
-    : errorCount.value > 0
-      ? `${errorCount.value} 号待重登，其余充裕`
-      : '余量健康无需补号',
-)
-
 const ledgerReport = computed(() =>
   evaluateLedgerWithTelemetry(ledgerStore.value, {
     totalOfficialUsd: stats.value?.total_cost ?? 2816.15,
@@ -806,8 +904,6 @@ const ledgerReport = computed(() =>
   }),
 )
 
-const todayBilledCny = computed(() => (stats.value?.today_actual_cost ?? 0) * fxRate.value)
-
 const dailyAccruedCostCny = computed(() =>
   ledgerStore.value.items.reduce(
     (sum, item) => sum + item.amountCny / Math.max(1, item.cycleDays || 30),
@@ -815,21 +911,38 @@ const dailyAccruedCostCny = computed(() =>
   ),
 )
 
-const todayNetProfitCny = computed(() =>
-  Math.max(0, todayBilledCny.value - dailyAccruedCostCny.value),
-)
-
-const activeCumulativeNetProfitCny = computed(() =>
+const activeUnitCostCny = computed(() =>
   costMode.value === 'accrued'
-    ? ledgerReport.value.totalBilledCny - ledgerReport.value.accruedCostCny
-    : ledgerReport.value.totalBilledCny - ledgerReport.value.totalCashCny,
+    ? ledgerReport.value.accruedUnitCnyPerUsd
+    : ledgerReport.value.cashUnitCnyPerUsd,
 )
 
-const projected30dNetCny = computed(() => {
-  const hrs = Math.max(12, ledgerReport.value.runtimeHours || 59)
-  const dailyRev = (ledgerReport.value.totalBilledCny / hrs) * 24
-  return Math.max(0, dailyRev * 30 - Math.max(ledgerReport.value.totalCashCny, dailyAccruedCostCny.value * 30))
+const tobSim = computed(() =>
+  simulateToBPaybackScenario({
+    config: tobConfig,
+    recordedCashCny: ledgerReport.value.totalCashCny,
+    fxCnyPerUsd: fxRate.value,
+  }),
+)
+
+const activeScenarioSummary = computed(() => {
+  if (tobConfig.contractMode === 'seat_monthly') {
+    return `${tobConfig.seats}人 × ¥${tobConfig.seatMonthlyPriceCny}/月`
+  }
+  if (tobConfig.contractMode === 'enterprise_retainer') {
+    return `${tobConfig.seats}人整包 ¥${tobConfig.retainerMonthlyCny.toLocaleString()}/月`
+  }
+  return `${tobConfig.seats}人按官方 ${tobConfig.settlementMultiplier.toFixed(2)}x 月结`
 })
+
+function setContractMode(mode: ToBContractMode) {
+  tobConfig.contractMode = mode
+  persistScenario()
+}
+
+function persistScenario() {
+  saveToBScenarioToStorage({ ...tobConfig })
+}
 
 const topModels = computed(() => {
   const list = [...models.value].sort((a, b) => b.cost - a.cost).slice(0, 4)
@@ -841,13 +954,23 @@ const topModels = computed(() => {
   }))
 })
 
-const topUsersWithShare = computed(() => {
+const topUsersWithCostShare = computed(() => {
   const list = topUsers.value.slice(0, 4)
-  const maxSpend = Math.max(0.01, list[0]?.actual_cost ?? 1)
-  return list.map((u) => ({
-    ...u,
-    sharePct: Number(((u.actual_cost / maxSpend) * 100).toFixed(1)),
-  }))
+  const maxMeter = Math.max(0.01, list[0]?.actual_cost ?? 1)
+  const sumMeter = Math.max(0.01, list.reduce((s, u) => s + (u.actual_cost || 0), 0))
+  const totalOff = ledgerReport.value.totalOfficialUsd || 2816.15
+
+  return list.map((u) => {
+    const ratioOfTotal = (u.actual_cost || 0) / sumMeter
+    const officialEquivUsd = Number((totalOff * ratioOfTotal).toFixed(1))
+    const allocatedRealCostCny = Number((officialEquivUsd * activeUnitCostCny.value).toFixed(1))
+    return {
+      ...u,
+      officialEquivUsd,
+      allocatedRealCostCny,
+      sharePct: Number(((u.actual_cost / maxMeter) * 100).toFixed(1)),
+    }
+  })
 })
 
 // ==================== 走势图 SVG 坐标 ====================
@@ -866,8 +989,8 @@ const trafficGeom = computed(() => {
   }
   const left = 14
   const right = 526
-  const top = 20
-  const bottom = 150
+  const top = 18
+  const bottom = 146
   const w = right - left
   const h = bottom - top
 
@@ -923,8 +1046,8 @@ const miniFluidGeom = computed(() => {
   const pts = fluid5h.value.points
   const left = 36
   const right = 418
-  const top = 20
-  const bottom = 150
+  const top = 18
+  const bottom = 146
   const w = right - left
   const h = bottom - top
 
@@ -958,7 +1081,7 @@ const miniFluidGeom = computed(() => {
   const bars = pts
     .map((p, idx) => {
       if (p.inflowUsd <= 0.2) return null
-      const bh = Math.max(4, Math.min(28, (p.inflowUsd / maxInf) * 28))
+      const bh = Math.max(4, Math.min(26, (p.inflowUsd / maxInf) * 26))
       return { idx, x: xOf(idx), y: bottom - bh, h: bh }
     })
     .filter((b): b is { idx: number; x: number; y: number; h: number } => b !== null)
@@ -1116,13 +1239,24 @@ onMounted(() => {
   opacity: 0.82;
 }
 
+.inv-sim-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.38rem;
+  border-radius: 5px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  background: rgba(67, 56, 202, 0.1);
+  color: var(--inv-accent);
+}
+
 .inv-mini-readout {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 0.9rem;
-  padding: 0.34rem 0.6rem;
-  margin-bottom: 0.35rem;
+  padding: 0.32rem 0.6rem;
+  margin-bottom: 0.32rem;
   border-radius: 8px;
   background: var(--inv-surface-subtle);
   color: var(--inv-muted);
@@ -1134,8 +1268,16 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.42rem 0.6rem;
+  padding: 0.4rem 0.6rem;
   border-radius: 9px;
   background: var(--inv-surface-subtle);
+}
+
+.inv-mini-range {
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  accent-color: var(--inv-accent);
+  cursor: pointer;
 }
 </style>
