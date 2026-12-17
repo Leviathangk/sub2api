@@ -5,6 +5,8 @@
 import { COST_ANALYTICS_PATH } from './costEngine'
 
 export const TRANSPARENT_POOL_ROUTE_PATH = '/admin/transparent-pool'
+export const POOL_ANALYTICS_PATH = '/admin/pool-analytics'
+export const EFFICIENCY_ANALYTICS_PATH = '/admin/efficiency-analytics'
 
 export interface DomainSubTab {
   path: string
@@ -31,7 +33,9 @@ export interface DomainPrimaryNavItem {
   label: string
   iconName:
     | 'overview'
+    | 'forecast'
     | 'cost'
+    | 'efficiency'
     | 'pool'
     | 'routing'
     | 'customers'
@@ -59,8 +63,8 @@ export type DomainFlagMap = Partial<Record<NonNullable<DomainSubTab['flagKey']>,
 
 export const ADMIN_DOMAIN_GROUPS: DomainNavGroup[] = [
   {
-    key: 'finance',
-    title: '经营',
+    key: 'insights',
+    title: '洞察',
     items: [
       {
         key: 'admin-overview',
@@ -70,10 +74,24 @@ export const ADMIN_DOMAIN_GROUPS: DomainNavGroup[] = [
         subTabs: [],
       },
       {
+        key: 'admin-pool-analytics',
+        label: '容量与扩容',
+        iconName: 'forecast',
+        defaultPath: POOL_ANALYTICS_PATH,
+        subTabs: [],
+      },
+      {
         key: 'admin-cost',
-        label: '成本与沙盘',
+        label: '成本与盈亏',
         iconName: 'cost',
         defaultPath: COST_ANALYTICS_PATH,
+        subTabs: [],
+      },
+      {
+        key: 'admin-efficiency',
+        label: '性能与缓存',
+        iconName: 'efficiency',
+        defaultPath: EFFICIENCY_ANALYTICS_PATH,
         subTabs: [],
       },
     ],

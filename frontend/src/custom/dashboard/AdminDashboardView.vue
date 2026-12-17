@@ -269,12 +269,12 @@
           </div>
         </div>
 
-        <!-- 右 34%：无框极简经营与风控洞察 -->
+        <!-- 右 34%：无框极简三大分析工作台直通洞察 -->
         <aside class="inv-insights-stage">
           <div class="inv-section-header">
-            <h2 class="inv-section-title">经营与风控洞察</h2>
+            <h2 class="inv-section-title">数据科学诊断直达</h2>
             <router-link :to="COST_ANALYTICS_PATH" class="inv-link-action">
-              <span>成本与沙盘</span>
+              <span>成本与盈亏</span>
               <span aria-hidden="true">→</span>
             </router-link>
           </div>
@@ -284,13 +284,19 @@
               <div class="flex items-start gap-2.5 min-w-0">
                 <span class="inv-dot inv-dot--indigo mt-1.5"></span>
                 <div class="min-w-0">
-                  <div class="inv-insight-name">单笔请求成本效率</div>
-                  <div class="inv-insight-desc">全站累计缓存率 {{ totalCacheHitPct.toFixed(1) }}%</div>
+                  <div class="inv-insight-name">推理性能与缓存耦合</div>
+                  <div class="inv-insight-desc">累计缓存 {{ totalCacheHitPct.toFixed(1) }}% · 平均耗时 {{ ((stats?.average_duration_ms ?? 0) / 1000).toFixed(1) }}s</div>
                 </div>
               </div>
               <div class="text-right shrink-0">
-                <div class="inv-insight-metric">${{ avgOfficialPerReq.toFixed(3) }} / 笔</div>
-                <div class="inv-insight-sub">实扣 ${{ avgActualPerReq.toFixed(3) }}</div>
+                <router-link
+                  to="/admin/efficiency-analytics"
+                  class="inv-insight-metric hover:underline"
+                  style="color: var(--inv-accent)"
+                >
+                  ${{ avgOfficialPerReq.toFixed(3) }}/笔 →
+                </router-link>
+                <div class="inv-insight-sub">实扣 ${{ avgActualPerReq.toFixed(3) }} · 性能与缓存</div>
               </div>
             </div>
 
@@ -298,13 +304,19 @@
               <div class="flex items-start gap-2.5 min-w-0">
                 <span class="inv-dot inv-dot--emerald mt-1.5"></span>
                 <div class="min-w-0">
-                  <div class="inv-insight-name">7D 算力池储备厚度</div>
-                  <div class="inv-insight-desc">5H 瞬时可吞吐 {{ formatUsd(poolSummary.remaining5hUsd) }}</div>
+                  <div class="inv-insight-name">容量水库与自动扩容预测</div>
+                  <div class="inv-insight-desc">5H 余量 {{ formatUsd(poolSummary.remaining5hUsd) }} · 7D {{ formatUsd(poolSummary.remaining7dUsd, 0) }}</div>
                 </div>
               </div>
               <div class="text-right shrink-0">
-                <div class="inv-insight-metric">{{ formatUsd(poolSummary.remaining7dUsd, 0) }}</div>
-                <div class="inv-insight-sub">可持续约 {{ runwayDaysText }}</div>
+                <router-link
+                  to="/admin/pool-analytics"
+                  class="inv-insight-metric hover:underline"
+                  style="color: var(--inv-accent)"
+                >
+                  续航 {{ runwayDaysText }} →
+                </router-link>
+                <div class="inv-insight-sub">回血脉冲与 Erlang-C</div>
               </div>
             </div>
 
@@ -312,9 +324,9 @@
               <div class="flex items-start gap-2.5 min-w-0">
                 <span class="inv-dot mt-1.5"></span>
                 <div class="min-w-0">
-                  <div class="inv-insight-name">网关可用性与速率</div>
+                  <div class="inv-insight-name">网关吞吐与流式速率</div>
                   <div class="inv-insight-desc">
-                    平均耗时 {{ ((stats?.average_duration_ms ?? 0) / 1000).toFixed(1) }}s
+                    已现金回本 {{ ledgerReport.cashPaybackMultiple.toFixed(2) }}× · 活跃密钥 {{ stats?.active_api_keys ?? 0 }} 个
                   </div>
                 </div>
               </div>
@@ -349,7 +361,7 @@
                 >
                   {{ poolSummary.errorAccounts || (stats?.error_accounts ?? 0) }} 号待处置 →
                 </router-link>
-                <div class="inv-insight-sub">活跃密钥 {{ stats?.active_api_keys ?? 0 }} 个</div>
+                <div class="inv-insight-sub">37 节点实时清单</div>
               </div>
             </div>
           </div>

@@ -15,6 +15,8 @@ import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
 import { transparentPoolRoute } from '@/custom/pool/route'
 import { costAnalyticsRoute } from '@/custom/cost/route'
+import { poolAnalyticsRoute } from '@/custom/poolAnalytics/route'
+import { efficiencyAnalyticsRoute } from '@/custom/efficiency/route'
 
 /**
  * Route definitions with lazy loading
@@ -550,9 +552,11 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'admin.accounts.description'
     }
   },
-  // 定制入口：透明号池与成本扩容沙盘（仅管理员可见，路由 meta 由全局守卫校验）
+  // 定制入口：透明号池与三大数据科学分析工作台（仅管理员可见，路由 meta 由全局守卫校验）
   transparentPoolRoute,
+  poolAnalyticsRoute,
   costAnalyticsRoute,
+  efficiencyAnalyticsRoute,
   {
     path: '/admin/plugins',
     name: 'AdminPlugins',

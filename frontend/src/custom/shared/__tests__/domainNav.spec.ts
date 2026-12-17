@@ -8,10 +8,16 @@ import {
 } from '../domainNav'
 
 describe('双层信息架构分组导航 (domainNav)', () => {
-  it('管理端默认收敛为 4 大业务域 × 2 项一级入口', () => {
+  it('管理端按洞察(4大分析工作台) + 算力/运营/治理 4 域清晰分组', () => {
     expect(ADMIN_DOMAIN_GROUPS).toHaveLength(4)
-    expect(ADMIN_DOMAIN_GROUPS.map((g) => g.title)).toEqual(['经营', '算力', '运营', '治理'])
-    for (const g of ADMIN_DOMAIN_GROUPS) {
+    expect(ADMIN_DOMAIN_GROUPS.map((g) => g.title)).toEqual(['洞察', '算力', '运营', '治理'])
+    expect(ADMIN_DOMAIN_GROUPS[0].items.map((i) => i.label)).toEqual([
+      '全局总览',
+      '容量与扩容',
+      '成本与盈亏',
+      '性能与缓存',
+    ])
+    for (const g of ADMIN_DOMAIN_GROUPS.slice(1)) {
       expect(g.items).toHaveLength(2)
     }
   })

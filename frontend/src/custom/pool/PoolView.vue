@@ -14,6 +14,13 @@
         </div>
         <div class="flex items-center gap-2.5">
           <a
+            href="/admin/pool-analytics"
+            class="inv-btn-primary"
+            @click.prevent="router.push?.('/admin/pool-analytics')"
+          >
+            <span>容量与扩容曲线 →</span>
+          </a>
+          <a
             href="/admin/accounts"
             class="inv-btn-ghost"
             @click.prevent="router.push?.('/admin/accounts')"

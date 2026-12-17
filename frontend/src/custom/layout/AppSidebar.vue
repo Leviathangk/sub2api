@@ -313,9 +313,17 @@ function resolveDataTour(item: DomainPrimaryNavItem): string | undefined {
 
 const ICON_PATHS: Record<DomainPrimaryNavItem['iconName'], string[]> = {
   overview: ['M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6h-5v6H4a1 1 0 01-1-1v-9.5z'],
+  forecast: [
+    'M3 17l5-5 4 3 9-9',
+    'M16 6h5v5',
+    'M3 20h18',
+  ],
   cost: [
     'M12 3v18',
     'M16.5 7.5c0-1.93-2.01-3.5-4.5-3.5S7.5 5.57 7.5 7.5 9.51 11 12 11s4.5 1.57 4.5 3.5S14.49 18 12 18s-4.5-1.57-4.5-3.5',
+  ],
+  efficiency: [
+    'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
   ],
   pool: [
     'M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v3A2.5 2.5 0 0117.5 12h-11A2.5 2.5 0 014 9.5v-3z',
