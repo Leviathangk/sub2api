@@ -641,4 +641,19 @@ onBeforeUnmount(() => {
     min-width: 0;
   }
 }
+
+/* 统一模型广场主色调为 Inverge AI 钴靛蓝体系，替换旧版天蓝色 */
+.mplaza-root.mplaza-root {
+  --primary: #4338ca;
+  --primary-foreground: #ffffff;
+  --ring: #4338ca;
+  --info: #4338ca;
+}
+
+.mplaza-root.mplaza-root.dark {
+  --primary: #6366f1;
+  --primary-foreground: #ffffff;
+  --ring: #6366f1;
+  --info: #818cf8;
+}
 </style>

@@ -31,9 +31,12 @@
   </span>
 </template>
 
+<script lang="ts">
+let prismInstanceSeq = 0
+</script>
+
 <script setup lang="ts">
-let seq = 0
-const uid = `inv-prism-${++seq}`
+const uid = `inv-prism-${++prismInstanceSeq}`
 
 withDefaults(
   defineProps<{

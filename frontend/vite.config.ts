@@ -173,10 +173,14 @@ export default defineConfig(({ mode }) => {
         find: '@/views/HomeView.vue',
         replacement: resolve(__dirname, 'src/custom/home/HomeView.vue')
       },
-      // 模型广场定制入口：只重定向视图模块，不改上游页面文件
+      // 模型广场与公开查额度定制入口：只重定向视图模块，不改上游页面文件
       {
         find: /^@\/views\/ModelPlazaView\.vue$/,
         replacement: resolve(__dirname, 'src/custom/modelPlaza/ModelPlazaView.vue')
+      },
+      {
+        find: /^@\/views\/KeyUsageView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/keyUsage/KeyUsageView.vue')
       },
       { find: '@', replacement: resolve(__dirname, 'src') },
       // 使用 vue-i18n 运行时版本，避免 CSP unsafe-eval 问题；
