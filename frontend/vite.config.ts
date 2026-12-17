@@ -127,12 +127,25 @@ export default defineConfig(({ mode }) => {
         replacement: resolve(__dirname, 'src/custom/layout/AppSidebar.vue')
       },
       {
+        find: /^@\/components\/layout\/AppHeader\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/AppHeader.vue')
+      },
+      {
         find: /^@\/components\/layout\/TablePageLayout\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/TablePageLayout.vue')
       },
       {
         find: /^@\/components\/common\/Pagination\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/Pagination.vue')
+      },
+      // 管理端总览与客户侧开发者工作台定制入口
+      {
+        find: /^@\/views\/admin\/DashboardView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/dashboard/AdminDashboardView.vue')
+      },
+      {
+        find: /^@\/views\/user\/DashboardView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/userDashboard/UserDashboardView.vue')
       },
       // 账号管理页工具栏与批量操作条定制入口
       {
