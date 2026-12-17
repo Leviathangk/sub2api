@@ -119,11 +119,15 @@ export default defineConfig(({ mode }) => {
     alias: [
       // 后台布局定制入口：只重定向共享布局，不改上游页面文件
       {
+        find: /^@\/components\/layout(\/index(\.ts)?)?$/,
+        replacement: resolve(__dirname, 'src/custom/layout/index.ts')
+      },
+      {
         find: /^@\/components\/layout\/AppLayout\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/AppLayout.vue')
       },
       {
-        find: /^@\/components\/layout\/AuthLayout\.vue$/,
+        find: /\/components\/layout\/AuthLayout\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/AuthLayout.vue')
       },
       {

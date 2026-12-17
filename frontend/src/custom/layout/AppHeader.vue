@@ -322,6 +322,12 @@ onBeforeUnmount(() => {
   color: var(--inv-ink-secondary);
 }
 
+@media (min-width: 1024px) {
+  .inv-mobile-trigger {
+    display: none;
+  }
+}
+
 .inv-breadcrumb {
   display: flex;
   align-items: center;

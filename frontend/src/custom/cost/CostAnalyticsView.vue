@@ -324,7 +324,7 @@
       </section>
 
       <!-- Tab 2：完整 ToB 扩容与阶梯报价压力测试沙盘 -->
-      <section v-else class="inv-cost-split">
+      <section v-else class="inv-cost-split inv-cost-split--sandbox">
         <div class="inv-panel-subtle flex flex-col gap-5">
           <h2 class="inv-section-title">团队负载与采购单价参数</h2>
 
@@ -780,9 +780,31 @@ onMounted(() => {
 
 @media (min-width: 1120px) {
   .inv-cost-split {
-    grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
-    gap: 3.25rem;
+    grid-template-columns: minmax(0, 1.62fr) minmax(310px, 0.98fr);
+    gap: 2.5rem;
   }
+
+  .inv-cost-split--sandbox {
+    grid-template-columns: minmax(320px, 0.95fr) minmax(0, 1.35fr);
+    gap: 2.5rem;
+  }
+}
+
+.inv-cost-split .inv-table th,
+.inv-cost-split .inv-table td {
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
+  font-size: 0.8125rem;
+}
+
+.inv-cost-split .inv-table th:first-child,
+.inv-cost-split .inv-table td:first-child {
+  padding-left: 0;
+}
+
+.inv-cost-split .inv-table th:last-child,
+.inv-cost-split .inv-table td:last-child {
+  padding-right: 0;
 }
 
 .inv-slider-group {
