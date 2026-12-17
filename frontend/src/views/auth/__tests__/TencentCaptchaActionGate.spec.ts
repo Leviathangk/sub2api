@@ -52,12 +52,12 @@ vi.mock('@/api/auth', async () => {
 })
 
 const CaptchaChallengeStub = defineComponent({
-  setup(_, { expose }) {
+  setup(_, { expose, emit }) {
     expose({
       verifyAction: verifyActionMock,
       reset: captchaResetMock
     })
-    return () => h('div')
+    return () => h('button', { type: 'button', 'data-testid': 'turnstile-verify', onClick: () => emit('verify', 'cloudflare-token', '') })
   }
 })
 
@@ -199,6 +199,31 @@ describe('Tencent captcha action gate', () => {
 
     expect(startOAuthLoginMock).not.toHaveBeenCalled()
     expect(locationState.href).toBe('http://localhost/login')
+  })
+
+  it('requires a Turnstile token before starting OAuth and submits it', async () => {
+    getPublicSettingsMock.mockResolvedValue({
+      turnstile_enabled: true,
+      turnstile_site_key: 'site-key',
+      tencent_captcha_enabled: false,
+      github_oauth_enabled: true
+    })
+    const wrapper = mountLogin()
+    await flushPromises()
+    await wrapper.get('[data-testid="oauth-start"]').trigger('click')
+    await flushPromises()
+    expect(startOAuthLoginMock).not.toHaveBeenCalled()
+    expect(locationState.href).toBe('http://localhost/login')
+
+    await wrapper.get('[data-testid="turnstile-verify"]').trigger('click')
+    await wrapper.get('[data-testid="oauth-start"]').trigger('click')
+    await flushPromises()
+    expect(startOAuthLoginMock).toHaveBeenCalledWith(
+      { provider: 'github', params: { redirect: '/dashboard' } },
+      { turnstile_token: 'cloudflare-token' }
+    )
+    expect(locationState.href).toBe('https://github.example/authorize')
+    expect(captchaResetMock).toHaveBeenCalledOnce()
   })
 
   it('passes a fresh Tencent proof to Passkey login', async () => {

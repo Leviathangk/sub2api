@@ -469,7 +469,7 @@ func captchaProvidersConflict(enabled ...bool) bool {
 	return count > 1
 }
 
-// VerifyActionCaptchaIfEnabled 仅保护动作触发的扩展入口（OAuth 登录启动、passkey 登录），
+// VerifyActionCaptchaIfEnabled 保护 passkey 登录入口，
 // 腾讯天御与阿里云验证码启用时拦截；不扩大 Cloudflare Turnstile 的既有覆盖范围。
 func (s *AuthService) VerifyActionCaptchaIfEnabled(ctx context.Context, proof CaptchaProof, remoteIP string) error {
 	if s == nil || s.settingService == nil {

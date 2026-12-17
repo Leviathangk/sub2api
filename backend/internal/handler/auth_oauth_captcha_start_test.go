@@ -176,3 +176,43 @@ func TestOAuthStartGetRemainsCompatibleWhenTencentDisabled(t *testing.T) {
 	require.Equal(t, "https://provider.example/authorize", recorder.Header().Get("Location"))
 	require.Zero(t, verifier.calls)
 }
+
+type oauthTurnstileVerifier struct {
+	calls int
+}
+
+func (v *oauthTurnstileVerifier) VerifyToken(_ context.Context, _, token, _ string) (*service.TurnstileVerifyResponse, error) {
+	v.calls++
+	return &service.TurnstileVerifyResponse{Success: token == "valid-token"}, nil
+}
+
+func TestOAuthStartRequiresTurnstileWhenEnabled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := &config.Config{}
+	settings := service.NewSettingService(&oauthCaptchaSettingRepo{values: map[string]string{
+		service.SettingKeyTurnstileEnabled:   "true",
+		service.SettingKeyTurnstileSecretKey: "test-secret",
+	}}, cfg)
+	verifier := &oauthTurnstileVerifier{}
+	authService := service.NewAuthService(nil, nil, nil, nil, cfg, settings, nil, service.NewTurnstileService(settings, verifier), nil, nil, nil, nil, nil)
+	handler := &AuthHandler{authService: authService, settingSvc: settings, cfg: cfg}
+	for provider, start := range oauthStartHandlers() {
+		t.Run(provider, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/oauth/"+provider+"/start", nil)
+			start(handler, c)
+			require.Equal(t, http.StatusBadRequest, recorder.Code)
+			require.Empty(t, recorder.Header().Get("Location"))
+			require.Empty(t, recorder.Header().Values("Set-Cookie"))
+		})
+	}
+	for _, token := range []string{"invalid-token", "valid-token"} {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/auth/oauth/github/start", strings.NewReader(`{"turnstile_token":"`+token+`"}`))
+		c.Request.Header.Set("Content-Type", "application/json")
+		require.Equal(t, token == "valid-token", handler.requireActionCaptchaForOAuthLoginStart(c))
+	}
+	require.Equal(t, 2, verifier.calls)
+}

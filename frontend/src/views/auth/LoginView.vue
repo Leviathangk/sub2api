@@ -663,14 +663,21 @@ async function handlePasskeyLogin(): Promise<void> {
 async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
   if (authActionDisabled.value) return
 
-  if (!actionCaptchaEnabled.value) {
+  if (!turnstileEnabled.value && !actionCaptchaEnabled.value) {
     window.location.href = buildOAuthLoginStartURL(request)
+    return
+  }
+
+  if (turnstileEnabled.value && !turnstileToken.value) {
+    errors.turnstile = t('auth.completeVerification')
     return
   }
 
   isLoading.value = true
   try {
-    const proof = await turnstileRef.value?.verifyAction()
+    const proof = turnstileEnabled.value
+      ? { token: turnstileToken.value, randstr: '' }
+      : await turnstileRef.value?.verifyAction()
     if (!proof) return
 
     const result = await startOAuthLogin(
