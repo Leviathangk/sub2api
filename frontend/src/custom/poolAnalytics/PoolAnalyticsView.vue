@@ -1,21 +1,23 @@
 <template>
   <AppLayout>
-    <div v-if="isAdmin" class="inv-page">
-      <!-- 顶部主标题与压力情景仿真器 -->
-      <header class="inv-masthead">
-        <div>
-          <div class="inv-eyebrow">
-            <span class="inv-dot inv-dot--indigo"></span>
-            <span>CAPACITY FLUID DYNAMICS &amp; AUTOSCALING · 水库动力学与排队控制论</span>
-          </div>
-          <h1 class="inv-title">容量与扩容预测</h1>
-          <p class="inv-subtitle">
-            融合单节点重置时钟、EWMA 燃尽扩散扇区与 Erlang-C 多服务台排队模型，量化净耗竭谷底并驱动自动扩容告警。
-          </p>
+    <div v-if="isAdmin" class="inv-cockpit">
+      <!-- 顶栏：标题 + 一句话补号结论 + 流量压力模拟切换 -->
+      <header class="inv-cockpit-head">
+        <div class="inv-cockpit-title-row">
+          <h1 class="inv-cockpit-title">容量与扩容预测</h1>
+          <span
+            class="inv-action-pill"
+            :class="`inv-action-pill--${autoscale.severity}`"
+          >
+            {{ autoscale.actionLabel }}
+          </span>
+          <span class="inv-cockpit-desc hidden xl:inline">
+            {{ autoscaleShortSummary }}
+          </span>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-          <div class="inv-segmented" role="group" aria-label="流量负载压力情景">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inv-segmented" role="group" aria-label="流量压力模拟">
             <button
               v-for="sc in stressOptions"
               :key="sc.mult"
@@ -28,707 +30,472 @@
             </button>
           </div>
 
-          <button type="button" class="inv-btn-ghost" :disabled="loading" @click="loadAllTelemetry">
-            <span>{{ loading ? '同步中…' : '刷新遥测' }}</span>
+          <ChartHelpPopover
+            title="流量压力模拟有什么用？"
+            what="帮你提前预演：如果客户调用量突然翻倍，现有号池能不能撑住、什么时候需要加号。"
+            :how="[
+              '「日常流量」按当前真实消耗速度推算未来 6 小时；',
+              '点「1.8倍高峰」或「2.8倍洪峰」可模拟业务暴增，右侧会自动算出需要补几个 Plus 号和几个住宅 IP。',
+            ]"
+            align="right"
+          />
+
+          <button
+            type="button"
+            class="inv-btn-ghost !py-1.5 !px-3 !text-xs"
+            :disabled="loading"
+            @click="loadAllTelemetry"
+          >
+            <span>{{ loading ? '同步中…' : '刷新数据' }}</span>
           </button>
 
           <a
             href="/admin/transparent-pool"
-            class="inv-btn-ghost"
+            class="inv-btn-ghost !py-1.5 !px-3 !text-xs"
             @click.prevent="router.push('/admin/transparent-pool')"
           >
-            <span>号池清单 ({{ accounts.length }}) →</span>
+            <span>账号池 ({{ accounts.length }}) →</span>
           </a>
         </div>
       </header>
 
-      <!-- 4 栏核心控制论指标带 -->
-      <section class="inv-kpi-band" aria-label="容量动力学与扩容核心指标">
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">5H 水库实时余量 / P90 压力谷底</span>
-          <div class="inv-kpi-value">
-            {{ formatUsd(fluid5h.currentUsd) }}
-            <span class="inv-kpi-unit">/ 谷底 ${{ fluid5h.minFutureP90Usd.toFixed(0) }}</span>
+      <!-- 第一排：4 张大白话核心指标卡 -->
+      <section class="inv-kpi-strip" aria-label="容量与扩容核心指标">
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>当前可用额度 / 6小时最低点</span>
+            <ChartHelpPopover
+              title="当前可用额度与未来最低点"
+              what="当前所有健康账号 5 小时窗口里剩下的额度总和，以及未来 6 小时内最紧张时刻还剩多少。"
+              :how="[
+                '每个 Plus 号每 5 小时约有 $18 官方额度，一边消耗一边有老号到点刷新恢复；',
+                '只要「最低点」高于安全底线（红色虚线），就不会出现全池没额度可用的断流情况。',
+              ]"
+            />
           </div>
-          <div class="inv-kpi-meta">
+          <div class="inv-kpi-card-val">
+            {{ formatUsd(fluid5h.currentUsd, 0) }}
+            <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
+              / 最低 ${{ fluid5h.minFutureP90Usd.toFixed(0) }}
+            </span>
+          </div>
+          <div class="inv-kpi-card-sub">
             <span
               class="inv-dot"
-              :class="
-                fluid5h.netTtdMinutesP90 !== null
-                  ? 'inv-dot--rose'
-                  : fluid5h.rescuedByWave
-                    ? 'inv-dot--indigo'
-                    : 'inv-dot--emerald'
-              "
+              :class="fluid5h.netTtdMinutesP90 !== null ? 'inv-dot--rose' : 'inv-dot--emerald'"
             ></span>
             <span v-if="fluid5h.netTtdMinutesP90 !== null" style="color: var(--inv-rose)">
-              预计 {{ fluid5h.netTtdMinutesP90 }}m 触及安全底线 ${{ fluid5h.safetyFloorUsd }}
+              预计 {{ fluid5h.netTtdMinutesP90 }} 分钟后低于安全线 ${{ fluid5h.safetyFloorUsd }}
             </span>
             <span v-else>
-              全程高于安全红线 ${{ fluid5h.safetyFloorUsd }} · 燃尽 ${{ fluid5h.burn.ewmaHourlyUsd }}/h
+              全程高于安全底线 ${{ fluid5h.safetyFloorUsd }} · 每小时消耗 ${{ fluid5h.burn.ewmaHourlyUsd }}
             </span>
           </div>
         </div>
 
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">未来 6H 确定性窗口回血脉冲</span>
-          <div class="inv-kpi-value">
-            +{{ formatUsd(fluid5h.totalUpcomingInflowUsd) }}
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>未来 6 小时即将刷新恢复</span>
+            <ChartHelpPopover
+              title="未来 6 小时自动刷新恢复"
+              what="之前用过或用满休息的账号，在未来 6 小时内到点自动重置恢复出来的额度总和。"
+              :how="[
+                'OpenAI 账号的 5 小时窗口到点就会瞬间满血恢复；',
+                '有这笔确定会恢复的额度托底，很多时候看似余量不多也不用盲目买新号。',
+              ]"
+            />
           </div>
-          <div class="inv-kpi-meta">
+          <div class="inv-kpi-card-val" style="color: var(--inv-emerald)">
+            +{{ formatUsd(fluid5h.totalUpcomingInflowUsd, 0) }}
+          </div>
+          <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--emerald"></span>
-            <span>解封恢复 +{{ fluid5h.totalUpcomingUnlockSlots }} 路并发</span>
+            <span>同时解封 +{{ fluid5h.totalUpcomingUnlockSlots }} 路并发</span>
             <span>·</span>
-            <span>7D 储备 {{ formatUsd(headroom.remaining7dUsd, 0) }}</span>
+            <span>7天总储备 {{ formatUsd(headroom.remaining7dUsd, 0) }}</span>
           </div>
         </div>
 
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">Little's Law 并发水位 &amp; Erlang-C</span>
-          <div class="inv-kpi-value">
-            {{ queuing.currentInFlight }}
-            <span class="inv-kpi-unit">/ {{ queuing.effectiveCeiling }} 路</span>
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>实时并发占用 / 排队风险</span>
+            <ChartHelpPopover
+              title="并发占用与排队风险"
+              what="此时此刻正在同时处理的请求数 / 健康账号一共能同时接多少路请求。"
+              :how="[
+                '每个健康 Plus 号可同时跑 3 个请求，Pro 5x 大号可跑 20 个；',
+                '只要「排队概率」低于 3%，客户发请求都是秒进秒接，不会卡在网关排队。',
+              ]"
+            />
           </div>
-          <div class="inv-kpi-meta">
-            <span>P95 突发 {{ queuing.peakBurstInFlight }} 路</span>
+          <div class="inv-kpi-card-val">
+            {{ queuing.currentInFlight }}
+            <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">
+              / {{ queuing.effectiveCeiling }} 路可用
+            </span>
+          </div>
+          <div class="inv-kpi-card-sub">
+            <span>高峰预估 {{ queuing.peakBurstInFlight }} 路</span>
             <span>·</span>
             <span
               :style="{
-                color:
-                  queuing.currentErlangCWaitPct >= 5 ? 'var(--inv-amber)' : 'var(--inv-muted)',
+                color: queuing.currentErlangCWaitPct >= 5 ? 'var(--inv-amber)' : 'var(--inv-faint)',
               }"
             >
-              排队阻塞率 {{ queuing.currentErlangCWaitPct.toFixed(1) }}%
+              排队概率 {{ queuing.currentErlangCWaitPct.toFixed(1) }}%
             </span>
           </div>
         </div>
 
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">自动扩容控制决策 (Autoscaler)</span>
-          <div class="flex items-center gap-2.5 mt-1">
-            <span class="inv-action-pill" :class="`inv-action-pill--${autoscale.severity}`">
-              {{ autoscale.actionLabel }}
-            </span>
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>自动补号建议与预估花费</span>
+            <ChartHelpPopover
+              title="自动补号建议怎么算出来的？"
+              what="综合未来 6 小时额度会不会见底、并发会不会排队、以及掉了几个号，直接给出买几个号最划算。"
+              :how="[
+                '遵循「1 个住宅代理 IP 最多绑 4 个 Plus 号」的防封规则同步配齐代理；',
+                '后续接入自动发卡/注号脚本时，可直接读取右侧「扩容接口 JSON」自动执行。',
+              ]"
+              align="right"
+            />
           </div>
-          <div class="inv-kpi-meta">
+          <div class="inv-kpi-card-val">
             <template v-if="autoscale.recommendedPlusDelta > 0">
-              <span>+{{ autoscale.recommendedPlusDelta }} Plus</span>
-              <span>·</span>
-              <span>+{{ autoscale.recommendedProxyDelta }} 住宅 IP</span>
-              <span>·</span>
-              <span>边际 ¥{{ autoscale.estimatedIncrementalCny }}</span>
+              +{{ autoscale.recommendedPlusDelta }} 个 Plus
+              <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
+                (约 ¥{{ autoscale.estimatedIncrementalCny }})
+              </span>
             </template>
-            <span v-else>水库回血自平衡 · 零扩容开支</span>
+            <span v-else style="color: var(--inv-emerald)">0 个 · 无需花钱</span>
+          </div>
+          <div class="inv-kpi-card-sub">
+            <template v-if="autoscale.recommendedPlusDelta > 0">
+              <span>配 +{{ autoscale.recommendedProxyDelta }} 个住宅 IP</span>
+              <span>·</span>
+              <span>并发升至 {{ autoscale.targetEffectiveConcurrency }} 路</span>
+            </template>
+            <span v-else>靠现有账号到点刷新即可自给自足</span>
           </div>
         </div>
       </section>
 
-      <!-- 图表 1：号池剩余额度水库动力学与回血锯齿预测主曲线 -->
-      <section class="inv-chart-panel" aria-label="号池剩余额度动力学与回血锯齿预测曲线">
-        <div class="inv-chart-head">
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 class="inv-section-title">
-                号池实时剩余额度轨迹与回血锯齿预测曲线
-              </h2>
-              <span class="inv-formula-tag">
-                R(t+Δt) = R(t) + ΣΔQ_reset − μ·Δt ± 1.28σ√Δt
-              </span>
-            </div>
-            <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-              左侧实线为实测回溯轨迹，右侧虚线与阴影为融合单号精确重置时刻后的 P10–P90 扩散置信扇区；底部绿柱为回血脉冲事件。
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-3">
-            <div class="flex items-center gap-3 text-xs" style="color: var(--inv-muted)">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="inline-block h-0.5 w-3.5 rounded" style="background: var(--inv-accent)"></span>
-                <span>实测 / P50 中位</span>
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span
-                  class="inline-block h-2.5 w-3.5 rounded-sm"
-                  style="background: rgba(67, 56, 202, 0.16); border: 1px dashed var(--inv-accent)"
-                ></span>
-                <span>P10–P90 置信扇区</span>
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="inline-block h-2.5 w-1.5 rounded-xs" style="background: var(--inv-emerald)"></span>
-                <span>重置回血脉冲</span>
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="inline-block h-0.5 w-3.5 border-t border-dashed" style="border-color: var(--inv-rose)"></span>
-                <span>扩容安全底线</span>
-              </span>
-            </div>
-
-            <div class="inv-segmented" role="tablist">
-              <button
-                type="button"
-                class="inv-segmented-btn"
-                :class="{ 'inv-segmented-btn--active': fluidMode === '5h' }"
-                @click="fluidMode = '5h'"
-              >
-                5H 瞬时池 (±6h)
-              </button>
-              <button
-                type="button"
-                class="inv-segmented-btn"
-                :class="{ 'inv-segmented-btn--active': fluidMode === '7d' }"
-                @click="fluidMode = '7d'"
-              >
-                7D 储备池 (-2d/+7d)
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 悬停精密读数条 -->
-        <div class="inv-readout-strip">
-          <template v-if="activeFluidPoint">
-            <span class="font-medium" style="color: var(--inv-ink)">
-              时刻：{{ activeFluidPoint.label }}
-              <span v-if="activeFluidPoint.isFuture" style="color: var(--inv-accent)">(预测)</span>
-              <span v-else-if="activeFluidPoint.isNow" style="color: var(--inv-emerald)">(当前锚点)</span>
-              <span v-else style="color: var(--inv-faint)">(实测)</span>
-            </span>
-            <span>
-              余量：
-              <strong style="color: var(--inv-ink)">
-                {{
-                  formatUsd(
-                    activeFluidPoint.actualUsd ?? activeFluidPoint.p50Usd ?? 0,
-                  )
-                }}
-              </strong>
-            </span>
-            <span v-if="activeFluidPoint.p90Usd !== null">
-              P90 高压下界：
-              <strong
-                :style="{
-                  color:
-                    activeFluidPoint.p90Usd <= activeFluid.safetyFloorUsd
-                      ? 'var(--inv-rose)'
-                      : 'var(--inv-ink)',
-                }"
-              >
-                {{ formatUsd(activeFluidPoint.p90Usd) }}
-              </strong>
-            </span>
-            <span v-if="activeFluidPoint.inflowUsd > 0" style="color: var(--inv-emerald)">
-              当步回血脉冲：+{{ formatUsd(activeFluidPoint.inflowUsd) }}
-              <template v-if="activeFluidPoint.unlockedSlots > 0">
-                (+{{ activeFluidPoint.unlockedSlots }} 路解封)
-              </template>
-            </span>
-            <span v-if="activeFluidPoint.burnUsd > 0">
-              步长燃尽：-{{ formatUsd(activeFluidPoint.burnUsd) }}
-            </span>
-          </template>
-        </div>
-
-        <div class="relative w-full">
-          <svg
-            class="w-full h-[256px] overflow-visible select-none"
-            viewBox="0 0 920 256"
-            @mouseleave="hoveredFluidIdx = null"
-          >
-            <!-- Y 轴水平参考线与刻度 -->
-            <g v-for="tick in fluidGeom.yTicks" :key="tick.val">
-              <line
-                x1="54"
-                :y1="tick.y"
-                x2="904"
-                :y2="tick.y"
-                stroke="var(--inv-hairline)"
-                stroke-width="1"
+      <!-- 第二排（宽屏 7 + 5 双栏主分析区）：左 7 列「剩余额度与未来预测主曲线」 + 右 5 列「5 项健康检查与补号判断」 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左 7 列：号池剩余额度变化与未来预测曲线 -->
+        <div class="inv-bento-card lg:col-span-7">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>号池剩余额度变化与未来预测曲线</span>
+              <ChartHelpPopover
+                title="这张额度预测图怎么看？"
+                what="左边实线是过去几小时真实剩下的额度，右边虚线是算上「即将到点刷新的账号」后未来几小时的额度走势。"
+                :how="[
+                  '曲线突然往上跳（锯齿上升）+ 底部绿柱：代表那一刻有一批账号到点重置回血了；',
+                  '蓝色阴影带：代表流量轻一点（上沿）或猛一点（下沿）的合理波动范围；',
+                  '红色虚线是安全底线：只要阴影下沿没跌破红线，号池就绝对安全不用补号。',
+                ]"
               />
-              <text
-                x="46"
-                :y="tick.y + 4"
-                text-anchor="end"
-                class="fill-[var(--inv-faint)] text-[10.5px]"
-                style="font-family: var(--inv-font-mono)"
-              >
-                ${{ tick.val }}
-              </text>
-            </g>
+            </div>
 
-            <!-- 扩容安全红线 R_floor -->
-            <line
-              x1="54"
-              :y1="fluidGeom.floorY"
-              x2="904"
-              :y2="fluidGeom.floorY"
-              stroke="var(--inv-rose)"
-              stroke-width="1.3"
-              stroke-dasharray="5 4"
-              opacity="0.82"
-            />
-            <text
-              x="898"
-              :y="Math.max(16, fluidGeom.floorY - 5)"
-              text-anchor="end"
-              class="fill-[var(--inv-rose)] text-[10px] font-medium"
-              style="font-family: var(--inv-font-mono)"
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="hidden sm:flex items-center gap-2.5 text-[11px]" style="color: var(--inv-muted)">
+                <span class="inline-flex items-center gap-1">
+                  <span class="inline-block h-0.5 w-3 rounded" style="background: var(--inv-accent)"></span>
+                  <span>剩余额度</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span
+                    class="inline-block h-2 w-3 rounded-xs"
+                    style="background: rgba(67, 56, 202, 0.14); border: 1px dashed var(--inv-accent)"
+                  ></span>
+                  <span>波动范围</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span class="inline-block h-2 w-1.5 rounded-xs" style="background: var(--inv-emerald)"></span>
+                  <span>到点刷新</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-rose)"></span>
+                  <span>安全底线</span>
+                </span>
+              </div>
+
+              <div class="inv-segmented" role="tablist">
+                <button
+                  type="button"
+                  class="inv-segmented-btn !py-1 !px-2.5 !text-[11px]"
+                  :class="{ 'inv-segmented-btn--active': fluidMode === '5h' }"
+                  @click="fluidMode = '5h'"
+                >
+                  5小时窗口 (±6h)
+                </button>
+                <button
+                  type="button"
+                  class="inv-segmented-btn !py-1 !px-2.5 !text-[11px]"
+                  :class="{ 'inv-segmented-btn--active': fluidMode === '7d' }"
+                  @click="fluidMode = '7d'"
+                >
+                  7天总余量 (-2天/+7天)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 悬停即时大白话读数条 -->
+          <div class="inv-mini-readout">
+            <template v-if="activeFluidPoint">
+              <strong style="color: var(--inv-ink)">
+                {{ activeFluidPoint.label }}
+                <span v-if="activeFluidPoint.isFuture" style="color: var(--inv-accent)">(预测)</span>
+                <span v-else-if="activeFluidPoint.isNow" style="color: var(--inv-emerald)">(现在)</span>
+                <span v-else style="color: var(--inv-faint)">(历史)</span>
+              </strong>
+              <span>
+                剩余
+                <strong style="color: var(--inv-ink)">
+                  {{ formatUsd(activeFluidPoint.actualUsd ?? activeFluidPoint.p50Usd ?? 0) }}
+                </strong>
+              </span>
+              <span v-if="activeFluidPoint.p90Usd !== null">
+                高峰保底
+                <strong
+                  :style="{
+                    color:
+                      activeFluidPoint.p90Usd <= activeFluid.safetyFloorUsd
+                        ? 'var(--inv-rose)'
+                        : 'var(--inv-ink)',
+                  }"
+                >
+                  {{ formatUsd(activeFluidPoint.p90Usd) }}
+                </strong>
+              </span>
+              <span v-if="activeFluidPoint.inflowUsd > 0" style="color: var(--inv-emerald)">
+                到点恢复 +{{ formatUsd(activeFluidPoint.inflowUsd) }}
+              </span>
+              <span v-if="activeFluidPoint.burnUsd > 0">
+                消耗 -{{ formatUsd(activeFluidPoint.burnUsd) }}
+              </span>
+            </template>
+          </div>
+
+          <div class="relative flex-1 min-h-[192px]">
+            <svg
+              class="w-full h-[192px] overflow-visible select-none"
+              viewBox="0 0 760 192"
+              @mouseleave="hoveredFluidIdx = null"
             >
-              安全红线 ${{ activeFluid.safetyFloorUsd }}
-            </text>
+              <defs>
+                <linearGradient id="pool-past-grad-v4" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#4338ca" stop-opacity="0.18" />
+                  <stop offset="100%" stop-color="#4338ca" stop-opacity="0.0" />
+                </linearGradient>
+                <linearGradient id="pool-fan-grad-v4" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#6366f1" stop-opacity="0.2" />
+                  <stop offset="100%" stop-color="#6366f1" stop-opacity="0.04" />
+                </linearGradient>
+              </defs>
 
-            <!-- 历史实测淡淡面积底衬 -->
-            <path :d="fluidGeom.pastAreaPath" fill="var(--inv-accent)" opacity="0.06" />
+              <!-- Y 轴水平参考线 -->
+              <g v-for="tick in fluidGeom.yTicks" :key="tick.val">
+                <line
+                  x1="46"
+                  :y1="tick.y"
+                  x2="748"
+                  :y2="tick.y"
+                  stroke="var(--inv-hairline)"
+                  stroke-width="1"
+                />
+                <text
+                  x="40"
+                  :y="tick.y + 3.5"
+                  text-anchor="end"
+                  class="fill-[var(--inv-faint)] text-[10px]"
+                  style="font-family: var(--inv-font-mono)"
+                >
+                  ${{ tick.val }}
+                </text>
+              </g>
 
-            <!-- 预测 P10 - P90 扩散置信扇区 -->
-            <path :d="fluidGeom.fanPolygonPath" fill="var(--inv-accent)" opacity="0.12" />
-
-            <!-- P90 高压风险下界点划线 -->
-            <path
-              :d="fluidGeom.p90LinePath"
-              fill="none"
-              stroke="var(--inv-rose)"
-              stroke-width="1.35"
-              stroke-dasharray="2.5 3.5"
-              opacity="0.78"
-            />
-
-            <!-- 历史实测主线 -->
-            <path
-              :d="fluidGeom.pastLinePath"
-              fill="none"
-              stroke="var(--inv-accent)"
-              stroke-width="2.25"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-
-            <!-- 未来 P50 中位锯齿预测线 -->
-            <path
-              :d="fluidGeom.p50LinePath"
-              fill="none"
-              stroke="var(--inv-accent)"
-              stroke-width="2.1"
-              stroke-dasharray="5 3.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-
-            <!-- 底部窗口回血脉冲柱 -->
-            <g v-for="bar in fluidGeom.inflowBars" :key="bar.idx">
-              <rect
-                :x="bar.x - 2.5"
-                :y="bar.y"
-                width="5"
-                :height="bar.h"
-                rx="1.5"
-                fill="var(--inv-emerald)"
+              <!-- 扩容安全红线 -->
+              <line
+                x1="46"
+                :y1="fluidGeom.floorY"
+                x2="748"
+                :y2="fluidGeom.floorY"
+                stroke="var(--inv-rose)"
+                stroke-width="1.2"
+                stroke-dasharray="4 4"
                 opacity="0.85"
               />
-            </g>
+              <text
+                x="744"
+                :y="Math.max(14, fluidGeom.floorY - 4)"
+                text-anchor="end"
+                class="fill-[var(--inv-rose)] text-[9.5px] font-medium"
+              >
+                安全底线 ${{ activeFluid.safetyFloorUsd }}
+              </text>
 
-            <!-- NOW 当前时刻垂直标尺 -->
-            <line
-              :x1="fluidGeom.nowX"
-              y1="14"
-              :x2="fluidGeom.nowX"
-              y2="222"
-              stroke="var(--inv-ink)"
-              stroke-opacity="0.26"
-              stroke-width="1.2"
-              stroke-dasharray="3 3"
-            />
-            <rect
-              :x="fluidGeom.nowX - 20"
-              y="3"
-              width="40"
-              height="15"
-              rx="4"
-              fill="var(--inv-ink)"
-            />
-            <text
-              :x="fluidGeom.nowX"
-              y="13.5"
-              text-anchor="middle"
-              fill="var(--inv-stage-bg)"
-              class="text-[9.5px] font-semibold"
-            >
-              NOW
-            </text>
-            <circle
-              :cx="fluidGeom.nowX"
-              :cy="fluidGeom.nowY"
-              r="4.2"
-              fill="var(--inv-stage-bg)"
-              stroke="var(--inv-accent)"
-              stroke-width="2.4"
-            />
+              <!-- 未来波动阴影扇区 -->
+              <path
+                v-if="fluidGeom.fanPolygonPath"
+                :d="fluidGeom.fanPolygonPath"
+                fill="url(#pool-fan-grad-v4)"
+              />
 
-            <!-- 悬停十字准星 -->
-            <g v-if="fluidGeom.activeNode">
-              <line
-                :x1="fluidGeom.activeNode.x"
-                y1="16"
-                :x2="fluidGeom.activeNode.x"
-                y2="222"
+              <!-- 历史实测面积与主曲线 -->
+              <path
+                v-if="fluidGeom.pastAreaPath"
+                :d="fluidGeom.pastAreaPath"
+                fill="url(#pool-past-grad-v4)"
+              />
+              <path
+                v-if="fluidGeom.pastLinePath"
+                :d="fluidGeom.pastLinePath"
+                fill="none"
                 stroke="var(--inv-accent)"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+
+              <!-- 预测主线与高压下沿 -->
+              <path
+                v-if="fluidGeom.p50LinePath"
+                :d="fluidGeom.p50LinePath"
+                fill="none"
+                stroke="var(--inv-accent)"
+                stroke-width="2"
+                stroke-dasharray="5 4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                v-if="fluidGeom.p90LinePath"
+                :d="fluidGeom.p90LinePath"
+                fill="none"
+                stroke="var(--inv-rose)"
+                stroke-opacity="0.7"
+                stroke-width="1.25"
+                stroke-dasharray="2.5 3.5"
+              />
+
+              <!-- 底部到点刷新绿柱 -->
+              <g v-for="bar in fluidGeom.inflowBars" :key="`inf-${bar.idx}`">
+                <rect
+                  :x="bar.x - 2.5"
+                  :y="bar.y"
+                  width="5"
+                  :height="bar.h"
+                  rx="2"
+                  fill="var(--inv-emerald)"
+                  opacity="0.85"
+                />
+              </g>
+
+              <!-- NOW 当前时刻锚点 -->
+              <line
+                :x1="fluidGeom.nowX"
+                y1="14"
+                :x2="fluidGeom.nowX"
+                y2="168"
+                stroke="var(--inv-ink)"
+                stroke-opacity="0.22"
                 stroke-width="1"
-                stroke-dasharray="2 2"
+                stroke-dasharray="3 3"
               />
               <circle
-                :cx="fluidGeom.activeNode.x"
-                :cy="fluidGeom.activeNode.y"
-                r="4.5"
-                fill="var(--inv-accent)"
+                :cx="fluidGeom.nowX"
+                :cy="fluidGeom.nowY"
+                r="4"
+                fill="var(--inv-stage-bg)"
+                stroke="var(--inv-accent)"
+                stroke-width="2.4"
               />
-            </g>
 
-            <!-- X 轴时间标签 -->
-            <text
-              v-for="xl in fluidGeom.xLabels"
-              :key="xl.idx"
-              :x="xl.x"
-              y="244"
-              text-anchor="middle"
-              class="fill-[var(--inv-faint)] text-[10.5px]"
-              style="font-family: var(--inv-font-mono)"
-            >
-              {{ xl.label }}
-            </text>
+              <!-- 悬停节点 -->
+              <g v-if="fluidGeom.activeNode">
+                <line
+                  :x1="fluidGeom.activeNode.x"
+                  y1="14"
+                  :x2="fluidGeom.activeNode.x"
+                  y2="168"
+                  stroke="var(--inv-accent)"
+                  stroke-opacity="0.32"
+                  stroke-width="1"
+                />
+                <circle
+                  :cx="fluidGeom.activeNode.x"
+                  :cy="fluidGeom.activeNode.y"
+                  r="4.2"
+                  fill="var(--inv-accent)"
+                />
+              </g>
 
-            <!-- 透明交互热区列 -->
-            <rect
-              v-for="node in fluidGeom.hitZones"
-              :key="node.idx"
-              :x="node.hitX"
-              y="10"
-              :width="node.hitW"
-              height="220"
-              fill="transparent"
-              class="cursor-crosshair"
-              @mouseenter="hoveredFluidIdx = node.idx"
-            />
-          </svg>
-        </div>
-      </section>
+              <!-- X 轴时间刻度 -->
+              <g v-for="xl in fluidGeom.xLabels" :key="xl.idx">
+                <text
+                  :x="xl.x"
+                  y="185"
+                  text-anchor="middle"
+                  class="fill-[var(--inv-faint)] text-[10px]"
+                  style="font-family: var(--inv-font-mono)"
+                >
+                  {{ xl.label }}
+                </text>
+              </g>
 
-      <!-- 中部双栏：左「额度刷新脉冲曲线」 + 右「并发负载与 Erlang-C 排队拥塞曲线」 -->
-      <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <!-- 左图：额度刷新脉冲谱与累积回血阶梯曲线 -->
-        <div class="inv-chart-panel">
-          <div class="inv-chart-head">
-            <div>
-              <h2 class="inv-section-title">额度刷新脉冲与累积回血曲线</h2>
-              <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                柱高为单时间桶释放美金（区分限流解封与常规重置），折线为右轴累积回血总额 ΣΔQ(t)。
-              </p>
-            </div>
-            <div class="inv-segmented" role="tablist">
-              <button
-                type="button"
-                class="inv-segmented-btn"
-                :class="{ 'inv-segmented-btn--active': spectrumHorizon === '6h' }"
-                @click="spectrumHorizon = '6h'"
-              >
-                6H 脉冲
-              </button>
-              <button
-                type="button"
-                class="inv-segmented-btn"
-                :class="{ 'inv-segmented-btn--active': spectrumHorizon === '7d' }"
-                @click="spectrumHorizon = '7d'"
-              >
-                7D 周周期
-              </button>
-            </div>
-          </div>
-
-          <svg class="w-full h-[212px] overflow-visible select-none" viewBox="0 0 460 212">
-            <line
-              v-for="gy in [28, 76, 124, 172]"
-              :key="gy"
-              x1="40"
-              :y1="gy"
-              x2="420"
-              :y2="gy"
-              stroke="var(--inv-hairline)"
-              stroke-width="1"
-            />
-
-            <!-- 左轴刻度（单桶脉冲） -->
-            <text
-              x="35"
-              y="32"
-              text-anchor="end"
-              class="fill-[var(--inv-faint)] text-[10px]"
-              style="font-family: var(--inv-font-mono)"
-            >
-              ${{ spectrumGeom.maxBar }}
-            </text>
-            <text
-              x="35"
-              y="175"
-              text-anchor="end"
-              class="fill-[var(--inv-faint)] text-[10px]"
-              style="font-family: var(--inv-font-mono)"
-            >
-              $0
-            </text>
-
-            <!-- 右轴刻度（累积阶梯回血） -->
-            <text
-              x="425"
-              y="32"
-              text-anchor="start"
-              class="fill-[var(--inv-emerald)] text-[10px] font-medium"
-              style="font-family: var(--inv-font-mono)"
-            >
-              Σ${{ spectrumGeom.maxCum }}
-            </text>
-
-            <!-- 堆叠脉冲柱：底部钴靛蓝=冷却解封，上部翠绿=活跃重置 -->
-            <g v-for="b in spectrumGeom.bars" :key="b.index">
+              <!-- 透明交互热区 -->
               <rect
-                :x="b.x"
-                :y="b.yCooldown"
-                :width="b.w"
-                :height="b.hCooldown"
-                rx="2"
-                fill="var(--inv-accent)"
+                v-for="pt in fluidGeom.hitZones"
+                :key="`hit-${pt.idx}`"
+                :x="pt.hitX"
+                y="10"
+                :width="pt.hitW"
+                height="164"
+                fill="transparent"
+                class="cursor-crosshair"
+                @mouseenter="hoveredFluidIdx = pt.idx"
               />
-              <rect
-                :x="b.x"
-                :y="b.yRefresh"
-                :width="b.w"
-                :height="b.hRefresh"
-                rx="2"
-                fill="var(--inv-emerald)"
-                opacity="0.72"
-              />
-            </g>
-
-            <!-- 累积回血阶梯线 -->
-            <path
-              :d="spectrumGeom.cumStepPath"
-              fill="none"
-              stroke="var(--inv-ink)"
-              stroke-width="1.85"
-              stroke-opacity="0.82"
-            />
-
-            <text
-              v-for="xl in spectrumGeom.xLabels"
-              :key="xl.index"
-              :x="xl.x"
-              y="196"
-              text-anchor="middle"
-              class="fill-[var(--inv-faint)] text-[10px]"
-              style="font-family: var(--inv-font-mono)"
-            >
-              {{ xl.label }}
-            </text>
-          </svg>
-
-          <!-- 近期前 3 波回血脉冲摘要 -->
-          <div class="inv-wave-footer">
-            <div v-for="wave in topResetWaves" :key="wave.index" class="inv-wave-pill">
-              <span class="font-medium tabular-nums" style="color: var(--inv-ink)">
-                {{ wave.label }}
-              </span>
-              <span class="tabular-nums" style="color: var(--inv-emerald)">
-                +${{ wave.totalUnlockUsd.toFixed(0) }}
-              </span>
-              <span v-if="wave.unlockSlots > 0" class="tabular-nums" style="color: var(--inv-accent)">
-                +{{ wave.unlockSlots }}路
-              </span>
-              <span style="color: var(--inv-faint)">({{ wave.accountCount }}号)</span>
-            </div>
-            <span v-if="topResetWaves.length === 0" class="text-xs" style="color: var(--inv-faint)">
-              当前时间窗内全池满血在线，无待解锁积压窗口
-            </span>
+            </svg>
           </div>
         </div>
 
-        <!-- 右图：实时并发曲线、有效容量天花板与 Erlang-C 排队拥塞概率 -->
-        <div class="inv-chart-panel">
-          <div class="inv-chart-head">
-            <div>
-              <h2 class="inv-section-title">并发占用、有效天花板与 Erlang-C 拥塞曲线</h2>
-              <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                绿阶梯线为有效并发上限 C_eff(t)，蓝带为 P95 突发并发包络，琥珀线为右轴排队概率 P(W&gt;0)。
-              </p>
+        <!-- 右 5 列：自动补号判断与 5 项健康体检 -->
+        <div class="inv-bento-card lg:col-span-5">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>自动补号判断与 5 项健康体检</span>
+              <ChartHelpPopover
+                title="5 项健康体检怎么看？"
+                what="把原本复杂的告警指标翻译成 5 个最直白的问题，绿灯代表安全，黄灯代表留意，红灯代表该补号或换 IP。"
+                :how="[
+                  '系统同时检查：额度够不够、会不会排队、消耗猛不猛、缓存省不省、有没有掉线；',
+                  '点右上角「扩容接口 JSON」可查看供自动化补号脚本直接调用的机器指令。',
+                ]"
+                align="right"
+              />
             </div>
-            <span class="inv-formula-tag">L = λ·W̄ ({{ queuing.avgServiceDurationSec }}s)</span>
-          </div>
 
-          <svg class="w-full h-[212px] overflow-visible select-none" viewBox="0 0 460 212">
-            <line
-              v-for="gy in [28, 76, 124, 172]"
-              :key="gy"
-              x1="40"
-              :y1="gy"
-              x2="420"
-              :y2="gy"
-              stroke="var(--inv-hairline)"
-              stroke-width="1"
-            />
-
-            <text
-              x="35"
-              y="32"
-              text-anchor="end"
-              class="fill-[var(--inv-faint)] text-[10px]"
-              style="font-family: var(--inv-font-mono)"
-            >
-              {{ concGeom.maxSlots }}路
-            </text>
-            <text
-              x="35"
-              y="175"
-              text-anchor="end"
-              class="fill-[var(--inv-faint)] text-[10px]"
-              style="font-family: var(--inv-font-mono)"
-            >
-              0
-            </text>
-            <text
-              x="425"
-              y="32"
-              text-anchor="start"
-              class="fill-[var(--inv-amber)] text-[10px] font-medium"
-              style="font-family: var(--inv-font-mono)"
-            >
-              100%
-            </text>
-
-            <!-- 有效健康并发天花板阶梯线 C_eff(t) -->
-            <path
-              :d="concGeom.ceilingStepPath"
-              fill="none"
-              stroke="var(--inv-emerald)"
-              stroke-width="1.9"
-            />
-
-            <!-- P95 突发并发阴影包络 -->
-            <path :d="concGeom.burstAreaPath" fill="var(--inv-accent)" opacity="0.13" />
-            <path
-              :d="concGeom.burstLinePath"
-              fill="none"
-              stroke="var(--inv-accent)"
-              stroke-width="1.2"
-              stroke-dasharray="3 3"
-              opacity="0.7"
-            />
-
-            <!-- Little's Law 平均在途并发主线 -->
-            <path
-              :d="concGeom.meanLinePath"
-              fill="none"
-              stroke="var(--inv-accent)"
-              stroke-width="2.1"
-              stroke-linecap="round"
-            />
-
-            <!-- Erlang-C 排队等待概率曲线 (右轴 0..100%) -->
-            <path
-              :d="concGeom.erlangLinePath"
-              fill="none"
-              stroke="var(--inv-amber)"
-              stroke-width="1.75"
-            />
-
-            <!-- NOW 垂直分隔 -->
-            <line
-              :x1="concGeom.nowX"
-              y1="24"
-              :x2="concGeom.nowX"
-              y2="172"
-              stroke="var(--inv-ink)"
-              stroke-opacity="0.24"
-              stroke-dasharray="3 3"
-            />
-
-            <text
-              v-for="xl in concGeom.xLabels"
-              :key="xl.idx"
-              :x="xl.x"
-              y="196"
-              text-anchor="middle"
-              class="fill-[var(--inv-faint)] text-[10px]"
-              style="font-family: var(--inv-font-mono)"
-            >
-              {{ xl.label }}
-            </text>
-          </svg>
-
-          <div class="inv-wave-footer justify-between">
-            <div class="flex items-center gap-4 text-xs" style="color: var(--inv-muted)">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="inline-block h-0.5 w-3" style="background: var(--inv-emerald)"></span>
-                <span>有效上限 C_eff ({{ queuing.effectiveCeiling }}路)</span>
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
-                <span>在途并发 L / P95 突发</span>
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="inline-block h-0.5 w-3" style="background: var(--inv-amber)"></span>
-                <span>Erlang-C 排队率</span>
-              </span>
-            </div>
-            <span class="text-xs tabular-nums" style="color: var(--inv-faint)">
-              总配置 {{ queuing.configuredCeiling }} 路
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 底部双栏：左 62%「自动扩容状态机与五维异常告警矩阵」 + 右 38%「37 节点饱和度谱与 Gini 均衡度」 -->
-      <section class="inv-split-main">
-        <!-- 左：五维量化告警与自动扩容 Webhook 载荷 -->
-        <div>
-          <div class="inv-section-header">
-            <div>
-              <h2 class="inv-section-title">自动扩容触发评估与五维异常告警矩阵</h2>
-              <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                {{ autoscale.headline }}
-              </p>
-            </div>
             <button
               type="button"
-              class="inv-btn-ghost !py-1.5 !px-3 !text-xs"
-              @click="showWebhookJson = !showWebhookJson"
+              class="inv-btn-ghost !py-1 !px-2.5 !text-[11px]"
+              @click="showWebhookJson = true"
             >
-              <span>{{ showWebhookJson ? '收起扩容载荷' : '扩容 Webhook JSON' }}</span>
+              <span>扩容接口 JSON</span>
             </button>
           </div>
 
-          <!-- 可折叠自动扩容机器信号载荷预览 -->
-          <div v-if="showWebhookJson" class="inv-webhook-box mb-4">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-[11px] font-mono" style="color: var(--inv-faint)">
-                POST /webhook/autoscale · schema: inverge.autoscale.v1 (可直接对接 cpa_add_account.py)
-              </span>
-              <button
-                type="button"
-                class="text-xs font-medium"
-                style="color: var(--inv-accent)"
-                @click="copyWebhookJson"
-              >
-                {{ copiedJson ? '已复制' : '复制 JSON' }}
-              </button>
-            </div>
-            <pre class="inv-webhook-pre">{{ JSON.stringify(autoscale.webhookPayload, null, 2) }}</pre>
-          </div>
-
-          <div class="inv-signal-list">
+          <div class="inv-check-list">
             <div
               v-for="sig in autoscale.signals"
               :key="sig.id"
-              class="inv-signal-card"
-              :class="`inv-signal-card--${sig.severity}`"
+              class="inv-check-row"
+              :class="`inv-check-row--${sig.severity}`"
             >
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold" style="color: var(--inv-ink)">
                   <span
                     class="inv-dot"
                     :class="
@@ -739,62 +506,286 @@
                           : 'inv-dot--emerald'
                     "
                   ></span>
-                  <span class="text-sm font-semibold" style="color: var(--inv-ink)">
-                    {{ sig.title }}
-                  </span>
-                </div>
-                <div class="flex items-center gap-3 text-xs tabular-nums">
-                  <span class="font-semibold" style="color: var(--inv-ink)">
-                    {{ sig.currentValue }}
-                  </span>
-                  <span class="inv-formula-tag">{{ sig.thresholdText }}</span>
-                </div>
-              </div>
-              <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span style="color: var(--inv-muted)">{{ sig.diagnosis }}</span>
-                <span class="font-mono text-[11px]" style="color: var(--inv-faint)">
-                  {{ sig.formulaNote }}
+                  <span>{{ sig.title }}</span>
+                </span>
+                <span class="text-[11px] font-medium tabular-nums" style="color: var(--inv-ink-secondary)">
+                  {{ sig.currentValue }}
                 </span>
               </div>
+              <p class="text-[11px] leading-snug mt-0.5 line-clamp-1" style="color: var(--inv-muted)" :title="sig.diagnosis">
+                {{ sig.diagnosis }}
+              </p>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- 右：37 节点窗口饱和度分布直方谱 & 代理关联风险 -->
-        <aside class="inv-panel-subtle flex flex-col gap-5 self-start">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="inv-section-title">节点窗口饱和度分布谱</h2>
-              <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                共 {{ accounts.length }} 个账号节点 · 7D 负载 Gini 系数
-                <strong class="tabular-nums" style="color: var(--inv-ink)">
-                  {{ distribution.giniCoefficient.toFixed(3) }}
-                </strong>
-              </p>
+      <!-- 第三排（宽屏 4 + 4 + 4 三栏协同分析）：左「未来额度刷新时间表」 + 中「并发与排队风险曲线」 + 右「37 个账号使用分布与代理状态」 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左 4 列：未来额度刷新时间表 -->
+        <div class="inv-bento-card lg:col-span-4">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>未来额度刷新时间表</span>
+              <ChartHelpPopover
+                title="额度刷新时间表怎么看？"
+                what="按时间顺序列出接下来哪些时间点会有账号满血复活、一共能恢复多少美金额度。"
+                :how="[
+                  '绿色柱子：原本用满在休息的账号到点解封；',
+                  '蓝紫柱子：还在正常跑的账号到点清空已用计数；',
+                  '阶梯上升线：到那个钟点一共累计恢复了多少额度。',
+                ]"
+              />
             </div>
-            <span class="inv-formula-tag">
-              {{ distribution.giniCoefficient < 0.35 ? '调度均衡' : '粘性偏斜' }}
+
+            <div class="inv-segmented">
+              <button
+                type="button"
+                class="inv-segmented-btn !py-0.5 !px-2 !text-[11px]"
+                :class="{ 'inv-segmented-btn--active': spectrumHorizon === '6h' }"
+                @click="spectrumHorizon = '6h'"
+              >
+                未来6h
+              </button>
+              <button
+                type="button"
+                class="inv-segmented-btn !py-0.5 !px-2 !text-[11px]"
+                :class="{ 'inv-segmented-btn--active': spectrumHorizon === '7d' }"
+                @click="spectrumHorizon = '7d'"
+              >
+                未来7天
+              </button>
+            </div>
+          </div>
+
+          <svg class="w-full h-[142px] overflow-visible select-none" viewBox="0 0 430 142">
+            <line x1="36" y1="18" x2="416" y2="18" stroke="var(--inv-hairline)" />
+            <line x1="36" y1="68" x2="416" y2="68" stroke="var(--inv-hairline)" />
+            <line x1="36" y1="118" x2="416" y2="118" stroke="var(--inv-hairline)" />
+
+            <text x="32" y="22" text-anchor="end" class="fill-[var(--inv-faint)] text-[9.5px] font-mono">
+              ${{ spectrumGeom.maxBar }}
+            </text>
+            <text x="32" y="121" text-anchor="end" class="fill-[var(--inv-faint)] text-[9.5px] font-mono">
+              $0
+            </text>
+
+            <g v-for="b in spectrumGeom.bars" :key="b.index">
+              <rect
+                v-if="b.hCooldown > 0.5"
+                :x="b.x"
+                :y="b.yCooldown"
+                :width="b.w"
+                :height="b.hCooldown"
+                rx="2"
+                fill="var(--inv-emerald)"
+              />
+              <rect
+                v-if="b.hRefresh > 0.5"
+                :x="b.x"
+                :y="b.yRefresh"
+                :width="b.w"
+                :height="b.hRefresh"
+                rx="2"
+                fill="var(--inv-accent)"
+                opacity="0.72"
+              />
+            </g>
+
+            <path
+              v-if="spectrumGeom.cumStepPath"
+              :d="spectrumGeom.cumStepPath"
+              fill="none"
+              stroke="var(--inv-emerald)"
+              stroke-width="1.6"
+              stroke-dasharray="3 2.5"
+            />
+
+            <text
+              v-for="xl in spectrumGeom.xLabels"
+              :key="xl.index"
+              :x="xl.x"
+              y="135"
+              text-anchor="middle"
+              class="fill-[var(--inv-faint)] text-[9.5px] font-mono"
+            >
+              {{ xl.label }}
+            </text>
+          </svg>
+
+          <div class="inv-wave-footer">
+            <template v-if="topResetWaves.length > 0">
+              <span
+                v-for="w in topResetWaves"
+                :key="w.index"
+                class="inv-wave-pill"
+              >
+                <span class="inv-dot inv-dot--emerald"></span>
+                <span class="font-mono font-medium" style="color: var(--inv-ink)">{{ w.label }}</span>
+                <span style="color: var(--inv-emerald)">+${{ w.totalUnlockUsd.toFixed(0) }}</span>
+              </span>
+            </template>
+            <span v-else class="text-[11px]" style="color: var(--inv-faint)">
+              窗口内所有健康号额度充裕，暂无冷却待解封批次
+            </span>
+          </div>
+        </div>
+
+        <!-- 中 4 列：并发占用与排队风险变化 -->
+        <div class="inv-bento-card lg:col-span-4">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>并发占用与排队风险变化</span>
+              <ChartHelpPopover
+                title="并发占用与排队图怎么看？"
+                what="对比「同时涌进来的客户请求数」和「号池能同时处理的通道上限」，提前发现会不会卡顿。"
+                :how="[
+                  '顶部绿色阶梯线：当前健康账号一共能扛多少路并发（随冷却号解封会往上抬升）；',
+                  '蓝紫色实线与阴影：实际同时在跑的请求数及突发高峰；',
+                  '底部橙色线：排队概率。贴在最底下（0%）代表完全不排队。',
+                ]"
+              />
+            </div>
+            <span class="text-[11px] tabular-nums" style="color: var(--inv-faint)">
+              平均每次 {{ queuing.avgServiceDurationSec }}s
             </span>
           </div>
 
-          <div class="flex flex-col gap-3">
+          <svg class="w-full h-[142px] overflow-visible select-none" viewBox="0 0 430 142">
+            <line x1="36" y1="18" x2="416" y2="18" stroke="var(--inv-hairline)" />
+            <line x1="36" y1="68" x2="416" y2="68" stroke="var(--inv-hairline)" />
+            <line x1="36" y1="118" x2="416" y2="118" stroke="var(--inv-hairline)" />
+
+            <text x="32" y="22" text-anchor="end" class="fill-[var(--inv-faint)] text-[9.5px] font-mono">
+              {{ concGeom.maxSlots }}路
+            </text>
+            <text x="32" y="121" text-anchor="end" class="fill-[var(--inv-faint)] text-[9.5px] font-mono">
+              0
+            </text>
+
+            <!-- 可用并发上限绿线 -->
+            <path
+              :d="concGeom.ceilingStepPath"
+              fill="none"
+              stroke="var(--inv-emerald)"
+              stroke-width="1.7"
+            />
+
+            <!-- 突发并发包络 -->
+            <path :d="concGeom.burstAreaPath" fill="rgba(67, 56, 202, 0.1)" />
+            <path
+              :d="concGeom.burstLinePath"
+              fill="none"
+              stroke="var(--inv-accent)"
+              stroke-opacity="0.5"
+              stroke-width="1.2"
+              stroke-dasharray="3 3"
+            />
+
+            <!-- 平均在途并发 -->
+            <path
+              :d="concGeom.meanLinePath"
+              fill="none"
+              stroke="var(--inv-accent)"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+
+            <!-- 排队概率橙线 -->
+            <path
+              :d="concGeom.erlangLinePath"
+              fill="none"
+              stroke="var(--inv-amber)"
+              stroke-width="1.6"
+            />
+
+            <line
+              :x1="concGeom.nowX"
+              y1="16"
+              :x2="concGeom.nowX"
+              y2="118"
+              stroke="var(--inv-ink)"
+              stroke-opacity="0.22"
+              stroke-dasharray="3 3"
+            />
+
+            <text
+              v-for="xl in concGeom.xLabels"
+              :key="xl.idx"
+              :x="xl.x"
+              y="135"
+              text-anchor="middle"
+              class="fill-[var(--inv-faint)] text-[9.5px] font-mono"
+            >
+              {{ xl.label }}
+            </text>
+          </svg>
+
+          <div class="inv-wave-footer justify-between">
+            <div class="flex items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-2.5" style="background: var(--inv-emerald)"></span>
+                <span>可用上限 ({{ queuing.effectiveCeiling }}路)</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-2.5" style="background: var(--inv-accent)"></span>
+                <span>实际并发</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-2.5" style="background: var(--inv-amber)"></span>
+                <span>排队概率</span>
+              </span>
+            </div>
+            <span class="text-[11px] tabular-nums" style="color: var(--inv-faint)">
+              总配置 {{ queuing.configuredCeiling }} 路
+            </span>
+          </div>
+        </div>
+
+        <!-- 右 4 列：账号额度使用分布与代理 IP 状态 -->
+        <div class="inv-bento-card lg:col-span-4">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>账号额度分布与代理 IP 巡检</span>
+              <ChartHelpPopover
+                title="账号分布与代理状态怎么看？"
+                what="一眼看清池子里 37 个号分别用了多少额度，以及 10 个住宅代理 IP 有没有出现连坐掉线。"
+                :how="[
+                  '如果大部分号都在「额度充裕 / 轻度使用」，说明余量很稳；',
+                  '底部列出绑定了掉线账号的代理 IP：只要每个 IP 下只有零星 1 个 401，就说明是单号凭证过期，不是代理 IP 被拉黑。',
+                ]"
+                align="right"
+              />
+            </div>
+            <a
+              href="/admin/proxies"
+              class="inv-link-action !text-xs"
+              @click.prevent="router.push('/admin/proxies')"
+            >
+              <span>代理 IP →</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 gap-x-3 gap-y-2">
             <div v-for="band in distribution.bands" :key="band.key" class="flex flex-col gap-1">
-              <div class="flex items-center justify-between text-xs tabular-nums">
-                <span class="inline-flex items-center gap-1.5 font-medium">
-                  <span class="inv-dot" :class="`inv-dot--${band.tone === 'slate' ? 'indigo' : band.tone}`"></span>
+              <div class="flex items-center justify-between text-[11px] tabular-nums">
+                <span class="inline-flex items-center gap-1 font-medium truncate">
+                  <span
+                    class="inv-dot"
+                    :class="`inv-dot--${band.tone === 'slate' ? 'indigo' : band.tone}`"
+                  ></span>
                   <span>{{ band.label }}</span>
-                  <span style="color: var(--inv-faint)">({{ band.rangeText }})</span>
                 </span>
-                <span>
-                  <strong style="color: var(--inv-ink)">{{ band.count }} 号</strong>
-                  <span class="ml-1.5" style="color: var(--inv-faint)">{{ band.sharePct }}%</span>
+                <span class="shrink-0">
+                  <strong style="color: var(--inv-ink)">{{ band.count }}个</strong>
+                  <span class="ml-1" style="color: var(--inv-faint)">{{ band.sharePct }}%</span>
                 </span>
               </div>
-              <div class="h-2 w-full rounded-full overflow-hidden" style="background: var(--inv-border)">
+              <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--inv-border)">
                 <div
                   class="h-full rounded-full transition-all duration-300"
                   :style="{
-                    width: `${Math.max(band.count > 0 ? 4 : 0, band.sharePct)}%`,
+                    width: `${Math.max(band.count > 0 ? 5 : 0, band.sharePct)}%`,
                     background: bandColor(band.tone),
                   }"
                 ></div>
@@ -802,43 +793,65 @@
             </div>
           </div>
 
-          <!-- 静态住宅代理出口 401 关联巡检 -->
-          <div v-if="distribution.contaminatedProxies.length > 0" class="pt-3 border-t" style="border-color: var(--inv-hairline)">
-            <div class="flex items-center justify-between mb-2.5">
-              <span class="text-xs font-semibold" style="color: var(--inv-ink)">
-                静态住宅代理风控关联 (Top 5)
+          <!-- 代理出口关联状态横条 -->
+          <div
+            v-if="distribution.contaminatedProxies.length > 0"
+            class="mt-auto pt-2.5 border-t flex flex-wrap items-center gap-1.5"
+            style="border-color: var(--inv-hairline)"
+          >
+            <span class="text-[11px] font-medium mr-1" style="color: var(--inv-muted)">代理出口:</span>
+            <span
+              v-for="px in distribution.contaminatedProxies.slice(0, 4)"
+              :key="px.proxyId"
+              class="inv-proxy-chip"
+            >
+              <span class="font-mono">{{ px.proxyName }}</span>
+              <span v-if="px.error401Count > 0" style="color: var(--inv-amber)">
+                {{ px.error401Count }}掉线
               </span>
-              <a
-                href="/admin/proxies"
-                class="inv-link-action"
-                @click.prevent="router.push('/admin/proxies')"
-              >
-                <span>代理管理 →</span>
-              </a>
-            </div>
-            <div class="flex flex-col gap-1.5">
-              <div
-                v-for="px in distribution.contaminatedProxies.slice(0, 5)"
-                :key="px.proxyId"
-                class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg"
-                style="background: var(--inv-stage-bg); border: 1px solid var(--inv-border)"
-              >
-                <span class="font-medium font-mono">{{ px.proxyName }}</span>
-                <div class="flex items-center gap-2.5 tabular-nums">
-                  <span style="color: var(--inv-muted)">绑 {{ px.boundCount }} 号</span>
-                  <span v-if="px.error401Count > 0" style="color: var(--inv-amber)">
-                    {{ px.error401Count }}×401
-                  </span>
-                  <span v-else-if="px.cooldownCount > 0" style="color: var(--inv-faint)">
-                    {{ px.cooldownCount }} 冷却
-                  </span>
-                  <span v-else style="color: var(--inv-emerald)">100% 健康</span>
-                </div>
+              <span v-else-if="px.cooldownCount > 0" style="color: var(--inv-faint)">
+                {{ px.cooldownCount }}休息
+              </span>
+              <span v-else style="color: var(--inv-emerald)">正常</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 扩容接口 JSON 弹窗（不撑高主屏高度） -->
+      <div
+        v-if="showWebhookJson"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        @click.self="showWebhookJson = false"
+      >
+        <div class="inv-webhook-modal">
+          <div class="flex items-center justify-between gap-4 mb-2.5">
+            <div>
+              <div class="text-sm font-semibold text-white">自动扩容机器指令 JSON</div>
+              <div class="text-[11px] font-mono text-slate-400">
+                schema: inverge.autoscale.v1 · 可直接供 cpa_add_account.py 自动补号脚本消费
               </div>
             </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500"
+                @click="copyWebhookJson"
+              >
+                {{ copiedJson ? '已复制' : '复制 JSON' }}
+              </button>
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-md text-xs text-slate-300 hover:bg-white/10"
+                @click="showWebhookJson = false"
+              >
+                关闭
+              </button>
+            </div>
           </div>
-        </aside>
-      </section>
+          <pre class="inv-webhook-pre">{{ JSON.stringify(autoscale.webhookPayload, null, 2) }}</pre>
+        </div>
+      </div>
     </div>
   </AppLayout>
 </template>
@@ -847,6 +860,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
 import { adminAPI } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import type { AccountListItem, AccountUsageInfo, Proxy, TrendDataPoint } from '@/types'
@@ -879,9 +893,9 @@ const showWebhookJson = ref(false)
 const copiedJson = ref(false)
 
 const stressOptions = [
-  { mult: 1, label: '1.0× 实测基线' },
-  { mult: 1.8, label: '1.8× 研发高峰' },
-  { mult: 2.8, label: '2.8× 突发洪峰' },
+  { mult: 1, label: '日常流量 (1.0×)' },
+  { mult: 1.8, label: '1.8倍高峰' },
+  { mult: 2.8, label: '2.8倍洪峰' },
 ]
 
 const accounts = ref<AccountListItem[]>([])
@@ -976,14 +990,24 @@ const autoscale = computed(() =>
   }),
 )
 
-// ==================== SVG 几何坐标映射 ====================
+const autoscaleShortSummary = computed(() => {
+  if (autoscale.value.action === 'SCALE_OUT') {
+    return `建议补 +${autoscale.value.recommendedPlusDelta} 个 Plus 号与 +${autoscale.value.recommendedProxyDelta} 个住宅 IP（约 ¥${autoscale.value.estimatedIncrementalCny}）`
+  }
+  if (autoscale.value.action === 'PREWARM') {
+    return `额度与并发均安全，仅 ${headroom.value.errorAccounts} 个掉线号可重登或备补`
+  }
+  return '未来 6 小时额度与并发均充裕，靠老号到点刷新即可自平衡'
+})
+
+// ==================== SVG 几何坐标映射（宽屏紧凑高宽比） ====================
 
 const fluidGeom = computed(() => {
   const pts = activeFluid.value.points
-  const left = 54
-  const right = 904
-  const top = 22
-  const bottom = 222
+  const left = 46
+  const right = 748
+  const top = 16
+  const bottom = 168
   const w = right - left
   const h = bottom - top
 
@@ -997,7 +1021,7 @@ const fluidGeom = computed(() => {
   const xOf = (idx: number) => left + (idx / Math.max(1, pts.length - 1)) * w
   const yOf = (val: number) => bottom - (Math.max(0, Math.min(niceMax, val)) / niceMax) * h
 
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((r) => {
+  const yTicks = [0, 0.5, 1].map((r) => {
     const val = Math.round(niceMax * r)
     return { val, y: yOf(val) }
   })
@@ -1036,7 +1060,7 @@ const fluidGeom = computed(() => {
   const inflowBars = pts
     .map((p, idx) => {
       if (p.inflowUsd <= 0.1) return null
-      const bh = Math.max(5, Math.min(44, (p.inflowUsd / maxInflow) * 44))
+      const bh = Math.max(5, Math.min(34, (p.inflowUsd / maxInflow) * 34))
       return { idx, x: xOf(idx), y: bottom - bh, h: bh }
     })
     .filter((b): b is { idx: number; x: number; y: number; h: number } => b !== null)
@@ -1097,10 +1121,10 @@ const fluidGeom = computed(() => {
 
 const spectrumGeom = computed(() => {
   const list = spectrumBuckets.value
-  const left = 42
-  const right = 418
-  const top = 28
-  const bottom = 172
+  const left = 36
+  const right = 416
+  const top = 18
+  const bottom = 118
   const w = right - left
   const h = bottom - top
 
@@ -1110,7 +1134,7 @@ const spectrumGeom = computed(() => {
     Math.ceil(Math.max(list[list.length - 1]?.cumulativeUsd ?? 18, 18) / 10) * 10,
   )
   const slotW = w / Math.max(1, list.length)
-  const barW = Math.max(6, Math.min(18, slotW * 0.62))
+  const barW = Math.max(6, Math.min(16, slotW * 0.62))
 
   const bars = list.map((b) => {
     const cx = left + (b.index + 0.5) * slotW
@@ -1131,7 +1155,6 @@ const spectrumGeom = computed(() => {
     }
   })
 
-  // 阶梯累积线 M x0 y0 H x1 V y1 ...
   let cumStepPath = ''
   bars.forEach((b, idx) => {
     if (idx === 0) {
@@ -1157,10 +1180,10 @@ const spectrumGeom = computed(() => {
 
 const concGeom = computed(() => {
   const pts = queuing.value.points
-  const left = 42
-  const right = 418
-  const top = 28
-  const bottom = 172
+  const left = 36
+  const right = 416
+  const top = 18
+  const bottom = 118
   const w = right - left
   const h = bottom - top
 
@@ -1358,78 +1381,27 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.inv-chart-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.25rem 1.35rem;
-  border-radius: var(--inv-radius-lg);
-  border: 1px solid var(--inv-border);
-  background: var(--inv-stage-bg);
-}
-
-.inv-chart-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.inv-formula-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.5rem;
-  border-radius: 6px;
-  background: var(--inv-surface-subtle);
-  border: 1px solid var(--inv-border);
-  color: var(--inv-muted);
-  font-family: var(--inv-font-mono);
-  font-size: 0.6875rem;
-  white-space: nowrap;
-}
-
-.inv-readout-strip {
+.inv-mini-readout {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.35rem;
-  padding: 0.5rem 0.8rem;
-  border-radius: 9px;
+  gap: 0.45rem 0.9rem;
+  padding: 0.3rem 0.65rem;
+  margin-bottom: 0.35rem;
+  border-radius: 8px;
   background: var(--inv-surface-subtle);
   color: var(--inv-muted);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.inv-wave-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--inv-hairline);
-}
-
-.inv-wave-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.22rem 0.55rem;
-  border-radius: 7px;
-  background: var(--inv-surface-subtle);
-  border: 1px solid var(--inv-border);
   font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .inv-action-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.28rem 0.7rem;
-  border-radius: 8px;
-  font-size: 0.8125rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
 .inv-action-pill--healthy {
@@ -1447,41 +1419,79 @@ onBeforeUnmount(() => {
   color: var(--inv-rose);
 }
 
-.inv-signal-list {
+.inv-check-list {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.4rem;
 }
 
-.inv-signal-card {
-  padding: 0.85rem 1rem;
-  border-radius: 12px;
+.inv-check-row {
+  padding: 0.42rem 0.65rem;
+  border-radius: 10px;
   background: var(--inv-surface-subtle);
   border: 1px solid var(--inv-border);
 }
 
-.inv-signal-card--warning {
-  border-color: rgba(245, 158, 11, 0.35);
+.inv-check-row--warning {
+  border-color: rgba(245, 158, 11, 0.34);
 }
 
-.inv-signal-card--critical {
+.inv-check-row--critical {
   border-color: rgba(225, 29, 72, 0.42);
 }
 
-.inv-webhook-box {
-  padding: 0.85rem 1rem;
-  border-radius: 12px;
+.inv-wave-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: auto;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--inv-hairline);
+}
+
+.inv-wave-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  background: var(--inv-surface-subtle);
+  border: 1px solid var(--inv-border);
+  font-size: 0.6875rem;
+}
+
+.inv-proxy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.45rem;
+  border-radius: 6px;
+  background: var(--inv-surface-subtle);
+  border: 1px solid var(--inv-border);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-webhook-modal {
+  width: 100%;
+  max-width: 620px;
+  padding: 1.1rem 1.25rem;
+  border-radius: 14px;
   background: #0b0e14;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 
 .inv-webhook-pre {
-  max-height: 210px;
+  max-height: 360px;
   overflow: auto;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
   font-family: var(--inv-font-mono);
   font-size: 0.72rem;
-  line-height: 1.45;
+  line-height: 1.48;
   color: #cbd5e1;
 }
 </style>

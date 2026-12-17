@@ -334,10 +334,10 @@ export function analyzeClientAndContextEfficiency(
       { reqs: number; inp: number; cache: number; cost: number }
     >()
     const ctxDefs = [
-      { key: '0–32K', max: 32_000, prem: false },
-      { key: '32K–128K', max: 128_000, prem: false },
-      { key: '128K–272K', max: 272_000, prem: false },
-      { key: '>272K (2×/1.5× 溢价)', max: Infinity, prem: true },
+      { key: '0–32K 短对话', max: 32_000, prem: false },
+      { key: '32K–128K 日常写代码', max: 128_000, prem: false },
+      { key: '128K–272K 长对话', max: 272_000, prem: false },
+      { key: '>272K 超长对话 (双倍扣费)', max: Infinity, prem: true },
     ]
     const ctxAgg = ctxDefs.map((d) => ({
       bucket: d.key,
@@ -501,7 +501,7 @@ export function analyzeClientAndContextEfficiency(
     ],
     contextBuckets: [
       {
-        bucket: '0–32K 短上下文',
+        bucket: '0–32K 短对话',
         isPremiumTier: false,
         requests: 754,
         requestSharePct: 4.7,
@@ -511,7 +511,7 @@ export function analyzeClientAndContextEfficiency(
         amplificationFactor: 0.49,
       },
       {
-        bucket: '32K–128K 标准编码',
+        bucket: '32K–128K 日常写代码',
         isPremiumTier: false,
         requests: 7351,
         requestSharePct: 45.9,
@@ -521,7 +521,7 @@ export function analyzeClientAndContextEfficiency(
         amplificationFactor: 0.79,
       },
       {
-        bucket: '128K–272K 深度会话',
+        bucket: '128K–272K 长对话',
         isPremiumTier: false,
         requests: 6371,
         requestSharePct: 39.8,
@@ -531,7 +531,7 @@ export function analyzeClientAndContextEfficiency(
         amplificationFactor: 0.84,
       },
       {
-        bucket: '>272K (2×/1.5× 溢价阶梯)',
+        bucket: '>272K 超长对话 (双倍扣费)',
         isPremiumTier: true,
         requests: 1540,
         requestSharePct: 9.6,
@@ -632,8 +632,8 @@ export function analyzeUpstreamFailoverFunnel(params: {
   // 实测生产库 ops_error_logs 基线（116 次上游异常中 113 次被无感切号消化返回 HTTP 200）
   const categories: UpstreamFaultCategory[] = [
     {
-      codeLabel: 'Upstream 429 · 额度触顶',
-      description: '单号 5H/7D 窗口耗尽，毫秒级自动冻结并切入下一健康号',
+      codeLabel: '429 · 单号额度用满',
+      description: '某个号 5 小时额度满了，系统毫秒级自动换下一个号继续跑',
       totalOccurrences: 82,
       absorbedByFailover: 82,
       leakedToClient: 0,
@@ -641,8 +641,8 @@ export function analyzeUpstreamFailoverFunnel(params: {
       tone: 'indigo',
     },
     {
-      codeLabel: 'Upstream 503 · 官方过载',
-      description: 'OpenAI 上游瞬时拥塞，网关跨出口 IP 无感重试恢复',
+      codeLabel: '503 · 官方临时拥堵',
+      description: 'OpenAI 官方偶尔忙碌，网关自动换出口 IP 重试成功',
       totalOccurrences: 19,
       absorbedByFailover: 19,
       leakedToClient: 0,
@@ -650,8 +650,8 @@ export function analyzeUpstreamFailoverFunnel(params: {
       tone: 'amber',
     },
     {
-      codeLabel: 'Upstream 401 · 凭证吊销',
-      description: '账号 OAuth 失效立刻熔断隔离并切号，触发飞书告警',
+      codeLabel: '401 · 账号登录过期',
+      description: '立刻摘除掉线号并换健康号顶上，同时触发告警提醒重登',
       totalOccurrences: 11,
       absorbedByFailover: 11,
       leakedToClient: 0,
@@ -659,8 +659,8 @@ export function analyzeUpstreamFailoverFunnel(params: {
       tone: 'rose',
     },
     {
-      codeLabel: '502 / 504 · 代理流中断',
-      description: '静态住宅代理 TCP 抖动或超长推理流中途断开',
+      codeLabel: '502 / 504 · 网络闪断',
+      description: '代理网络偶发抖动或超长输出中途断开',
       totalOccurrences: 7,
       absorbedByFailover: 4,
       leakedToClient: 3,

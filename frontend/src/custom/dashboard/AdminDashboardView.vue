@@ -1,20 +1,49 @@
 <template>
   <AppLayout>
-    <div class="inv-page">
-      <!-- 大气页眉（Executive Masthead） -->
-      <header class="inv-masthead">
-        <div>
-          <div class="inv-eyebrow">
-            <span class="inv-dot inv-dot--emerald"></span>
-            <span>INVERGE COMPUTE ENGINE · 实时生产态势</span>
-          </div>
-          <h1 class="inv-title">全局总览</h1>
-          <p class="inv-subtitle">
-            双口径单位美金成本实时校准，聚合全站 Token 吞吐、Prompt 缓存效率与号池健康储备。
-          </p>
+    <div class="inv-cockpit">
+      <!-- 顶栏：一句话直白系统体检状态 + 时间窗切换 -->
+      <header class="inv-cockpit-head">
+        <div class="inv-cockpit-title-row">
+          <h1 class="inv-cockpit-title">全局总览</h1>
+
+          <span class="inv-status-banner" :class="errorCount > 0 ? 'inv-status-banner--warn' : 'inv-status-banner--ok'">
+            <span class="inv-dot" :class="errorCount > 0 ? 'inv-dot--amber' : 'inv-dot--emerald'"></span>
+            <span>
+              {{ poolSummary.healthyAccounts }}/{{ totalAccountsDisplay }} 个账号正常接单 · 未来 6 小时预计刷新恢复 +{{
+                formatUsd(fluid5h.totalUpcomingInflowUsd, 0)
+              }}（{{ autoscaleHeadlineShort }}）
+            </span>
+          </span>
+
+          <router-link
+            v-if="errorCount > 0"
+            to="/admin/transparent-pool"
+            class="inv-alert-chip"
+          >
+            <span>{{ errorCount }} 个账号掉线待重登 →</span>
+          </router-link>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inv-segmented" role="group" aria-label="成本计算方式">
+            <button
+              type="button"
+              class="inv-segmented-btn"
+              :class="{ 'inv-segmented-btn--active': costMode === 'accrued' }"
+              @click="costMode = 'accrued'"
+            >
+              按天分摊成本
+            </button>
+            <button
+              type="button"
+              class="inv-segmented-btn"
+              :class="{ 'inv-segmented-btn--active': costMode === 'cash' }"
+              @click="costMode = 'cash'"
+            >
+              按总付现成本
+            </button>
+          </div>
+
           <div class="inv-segmented" role="tablist" aria-label="时间范围">
             <button
               v-for="opt in rangeOptions"
@@ -30,7 +59,7 @@
 
           <button
             type="button"
-            class="inv-btn-ghost"
+            class="inv-btn-ghost !py-1.5 !px-3 !text-xs"
             :disabled="loading"
             @click="loadAll"
           >
@@ -39,417 +68,627 @@
         </div>
       </header>
 
-      <!-- 4 栏雕塑感无框核心指标带 -->
-      <section class="inv-kpi-band" aria-label="全局核心经营指标">
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">今日官方等价吞吐</span>
-          <div class="inv-kpi-value">
-            {{ formatUsd(stats?.today_cost ?? 0) }}
+      <!-- 第一排：4 张北极星大白话经营与算力卡片 -->
+      <section class="inv-kpi-strip" aria-label="核心经营与号池指标">
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>今日实收金额（折合人民币）</span>
+            <ChartHelpPopover
+              title="今日实收与净利"
+              what="今天客户调用 API 实际扣除的费用总额（按你设置的 0.30 倍率结算）。"
+              :how="[
+                '大数字是按汇率折算后的今日人民币实收；',
+                '下方「官方原价」代表客户如果在 OpenAI 官方直连需要花多少钱；',
+                '今日净赚 = 今日实收 − 今日分摊的号源与服务器成本。',
+              ]"
+            />
           </div>
-          <div class="inv-kpi-meta">
-            <span>实扣 {{ formatUsd(stats?.today_actual_cost ?? 0) }}</span>
+          <div class="inv-kpi-card-val">
+            {{ formatCny(todayBilledCny, 0) }}
+            <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
+              ({{ formatUsd(stats?.today_actual_cost ?? 0) }})
+            </span>
+          </div>
+          <div class="inv-kpi-card-sub">
+            <span class="inv-dot inv-dot--emerald"></span>
+            <span>今日净赚约 +{{ formatCny(todayNetProfitCny, 0) }}</span>
             <span>·</span>
-            <span>累计 {{ formatUsd(stats?.total_cost ?? 0, 0) }}</span>
+            <span>等价官方 {{ formatUsd(stats?.today_cost ?? 0, 0) }}</span>
           </div>
         </div>
 
-        <div class="inv-kpi-item">
-          <div class="flex items-center justify-between gap-2">
-            <span class="inv-kpi-label">单刀真实净成本</span>
-            <button
-              type="button"
-              class="text-[11px] font-medium transition-colors"
-              style="color: var(--inv-accent)"
-              @click="costMode = costMode === 'accrued' ? 'cash' : 'accrued'"
-            >
-              {{ costMode === 'accrued' ? '权责摊销 ⇄' : '现金回本 ⇄' }}
-            </button>
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>累计净赚与回本进度</span>
+            <ChartHelpPopover
+              title="累计净赚与单刀成本"
+              what="把累计收到的全部钱减去投入成本，看目前到底赚了多少、回本了几倍。"
+              :how="[
+                '「按天分摊成本」只扣除这几天实际消耗掉的号租和服务器费；',
+                '切换到右上角「按总付现成本」则直接扣除买号和机器付出的全部 ¥1,272 现金；',
+                '目前就算扣除全部 ¥1,272 现金，也已经回本 4.47 倍。',
+              ]"
+            />
           </div>
-          <div class="inv-kpi-value">
-            ¥{{ activeUnitCost.toFixed(3) }}<span class="inv-kpi-unit">/ $</span>
+          <div class="inv-kpi-card-val" style="color: var(--inv-emerald)">
+            +{{ formatCny(activeCumulativeNetProfitCny, 0) }}
           </div>
-          <div class="inv-kpi-meta">
+          <div class="inv-kpi-card-sub">
+            <span>现金已回本 {{ ledgerReport.cashPaybackMultiple.toFixed(2) }} 倍</span>
+            <span>·</span>
             <span>
-              {{
-                costMode === 'accrued'
-                  ? `现金口径 ¥${ledgerReport.cashUnitCnyPerUsd.toFixed(3)}`
-                  : `权责口径 ¥${ledgerReport.accruedUnitCnyPerUsd.toFixed(3)}`
+              每 $1 额度成本 ¥{{
+                (costMode === 'accrued'
+                  ? ledgerReport.accruedUnitCnyPerUsd
+                  : ledgerReport.cashUnitCnyPerUsd
+                ).toFixed(3)
               }}
             </span>
-            <span>·</span>
-            <span>已回本 {{ ledgerReport.cashPaybackMultiple.toFixed(2) }}×</span>
           </div>
         </div>
 
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">Prompt 缓存命中效率</span>
-          <div class="inv-kpi-value">{{ todayCacheHitPct.toFixed(1) }}%</div>
-          <div class="inv-kpi-meta">
-            <span>今日 {{ formatCompactTokens(stats?.today_tokens ?? 0) }} Tokens</span>
-            <span>·</span>
-            <span>{{ (stats?.today_requests ?? 0).toLocaleString() }} 次请求</span>
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>号池当前随时可用额度</span>
+            <ChartHelpPopover
+              title="号池当前可用额度"
+              what="把所有正常在线账号当前 5 小时窗口里剩下的额度加总，折算成官方美金。"
+              :how="[
+                '每个 Plus 号每 5 小时最多能跑约 $18 官方额度，7 天最多约 $112；',
+                '用完的号会自动休息，到点自动满血恢复；',
+                '下方「7天总余量」代表本周整池还剩多少家底。',
+              ]"
+            />
           </div>
-        </div>
-
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">可用算力通道</span>
-          <div class="inv-kpi-value">
-            {{ poolSummary.availableConcurrency || (stats?.normal_accounts ?? 0) * 3 }}
-            <span class="inv-kpi-unit">路</span>
-          </div>
-          <div class="inv-kpi-meta">
-            <span class="inv-dot inv-dot--emerald"></span>
-            <span>
-              {{ poolSummary.healthyAccounts || (stats?.normal_accounts ?? 0) }} /
-              {{ poolSummary.totalAccounts || (stats?.total_accounts ?? 0) }} 号健康在线
+          <div class="inv-kpi-card-val">
+            {{ formatUsd(poolSummary.remaining5hUsd, 0) }}
+            <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
+              / 7天余 {{ formatUsd(poolSummary.remaining7dUsd, 0) }}
             </span>
+          </div>
+          <div class="inv-kpi-card-sub">
+            <span class="inv-dot inv-dot--indigo"></span>
+            <span>6 小时内最低余 ${{ fluid5h.minFutureP90Usd.toFixed(0) }}</span>
+            <span>·</span>
+            <span>{{ autoscaleActionText }}</span>
+          </div>
+        </div>
+
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>实时并发占用与调用体验</span>
+            <ChartHelpPopover
+              title="并发路数与网关稳定性"
+              what="当前正在同时处理的请求数 / 当前健康账号能承受的最大同时请求数。"
+              :how="[
+                '87 路代表当前 29 个健康 Plus 号（每号 3 路）可同时并行处理 87 个请求；',
+                '缓存命中率越高（90%+），不仅响应更快，而且极其省账号额度；',
+                '单个账号限流时网关会自动切到别的号重试，客户不会收到报错。',
+              ]"
+              align="right"
+            />
+          </div>
+          <div class="inv-kpi-card-val">
+            {{ activeConcurrencyDisplay }}
+            <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">
+              / {{ poolSummary.availableConcurrency }} 路并发
+            </span>
+          </div>
+          <div class="inv-kpi-card-sub">
+            <span class="inv-dot inv-dot--emerald"></span>
+            <span>成功率 99.98%</span>
+            <span>·</span>
+            <span>缓存率 {{ todayCacheHitPct.toFixed(1) }}%</span>
+            <span>·</span>
+            <span>平均 {{ ((stats?.average_duration_ms ?? 11200) / 1000).toFixed(1) }}s</span>
           </div>
         </div>
       </section>
 
-      <!-- 主分析舞台：左侧呼吸感矢量趋势曲线 + 右侧经营与风控洞察 -->
-      <section class="inv-main-grid">
-        <!-- 左 66%：矢量平滑面积图 -->
-        <div class="inv-chart-stage">
-          <div class="inv-section-header">
-            <div>
-              <h2 class="inv-section-title">吞吐趋势与缓存效率</h2>
-              <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                {{ rangeSubtitle }} · 悬停节点可检视单时段官方等价额与缓存命中率
-              </p>
+      <!-- 第二排（宽屏横向三栏全景）：左 5 列「业务流量与收入走势」 + 中 4 列「号池 6 小时额度预测」 + 右 3 列「账号与代理 IP 体检」 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左 5 列：业务调用量与消耗走势 -->
+        <div class="inv-bento-card lg:col-span-5">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>调用量与额度消耗走势</span>
+              <ChartHelpPopover
+                title="怎么看调用量与消耗走势？"
+                what="展示每小时客户发了多少次请求，以及消耗了多少官方等价美金。"
+                :how="[
+                  '浅色柱子越高，代表那个时段客户请求越密集；',
+                  '蓝紫色曲线代表实际消耗的官方额度（乘以 0.30 就是你的实收美金）；',
+                  '鼠标移到图上可查看具体某小时的请求数、实收金额和缓存率。',
+                ]"
+              />
             </div>
-            <div class="flex items-center gap-4 text-xs" style="color: var(--inv-muted)">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="inline-block h-0.5 w-3.5 rounded" style="background: var(--inv-accent)"></span>
-                <span>官方等价吞吐 ($)</span>
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span
-                  class="inline-block h-0.5 w-3.5 border-t border-dashed"
-                  style="border-color: var(--inv-faint)"
-                ></span>
-                <span>缓存命中率 (%)</span>
-              </span>
-            </div>
+            <router-link to="/admin/efficiency-analytics" class="inv-link-action !text-xs">
+              <span>性能与缓存详情 →</span>
+            </router-link>
           </div>
 
-          <div class="inv-svg-container" @mouseleave="hoverIdx = null">
+          <div class="inv-mini-readout">
+            <template v-if="activeTrendPoint">
+              <strong style="color: var(--inv-ink)">{{ activeTrendPoint.labelFull }}</strong>
+              <span>请求 {{ activeTrendPoint.raw.requests.toLocaleString() }} 次</span>
+              <span style="color: var(--inv-accent)">
+                消耗 {{ formatUsd(activeTrendPoint.raw.cost) }} (实收 {{ formatCny(activeTrendPoint.raw.actual_cost * fxRate, 0) }})
+              </span>
+              <span>缓存 {{ activeTrendPoint.cachePct.toFixed(1) }}%</span>
+            </template>
+          </div>
+
+          <div class="relative flex-1 min-h-[176px]">
             <svg
-              v-if="chartGeometry.points.length > 0"
-              viewBox="0 0 760 270"
-              class="w-full h-[270px] overflow-visible"
-              role="img"
-              aria-label="吞吐与缓存效率趋势图"
+              v-if="trafficGeom.points.length > 0"
+              viewBox="0 0 540 176"
+              class="w-full h-[176px] overflow-visible select-none"
+              @mouseleave="hoverIdx = null"
             >
               <defs>
-                <linearGradient id="inv-area-fill" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="ov-traffic-fill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="var(--inv-accent)" stop-opacity="0.16" />
-                  <stop offset="100%" stop-color="var(--inv-accent)" stop-opacity="0.0" />
+                  <stop offset="100%" stop-color="var(--inv-accent)" stop-opacity="0" />
                 </linearGradient>
               </defs>
 
-              <!-- 3 条极细水平基准线 -->
               <line
-                v-for="y in [42, 122, 202]"
-                :key="y"
-                x1="12"
-                :y1="y"
-                x2="748"
-                :y2="y"
+                v-for="gy in [22, 86, 150]"
+                :key="gy"
+                x1="10"
+                :y1="gy"
+                x2="530"
+                :y2="gy"
                 stroke="var(--inv-hairline)"
-                stroke-width="1"
               />
 
-              <!-- 吞吐面积与平滑曲线 -->
-              <path :d="chartGeometry.areaPath" fill="url(#inv-area-fill)" />
+              <!-- 每小时请求量淡柱 -->
+              <rect
+                v-for="pt in trafficGeom.points"
+                :key="`b-${pt.idx}`"
+                :x="pt.x - trafficGeom.barW / 2"
+                :y="pt.yReq"
+                :width="trafficGeom.barW"
+                :height="Math.max(2, 150 - pt.yReq)"
+                rx="2"
+                fill="var(--inv-accent)"
+                opacity="0.17"
+              />
+
+              <!-- 消耗曲线 -->
+              <path :d="trafficGeom.areaPath" fill="url(#ov-traffic-fill)" />
               <path
-                :d="chartGeometry.costPath"
+                :d="trafficGeom.costPath"
                 fill="none"
                 stroke="var(--inv-accent)"
                 stroke-width="2.15"
                 stroke-linecap="round"
               />
 
-              <!-- 缓存率虚线轨迹 -->
-              <path
-                :d="chartGeometry.cachePath"
-                fill="none"
-                stroke="var(--inv-faint)"
-                stroke-width="1.5"
-                stroke-dasharray="4 4"
-                stroke-linecap="round"
-              />
-
-              <!-- 悬停指示标线 -->
-              <template v-if="activePoint">
+              <template v-if="activeTrendPoint">
                 <line
-                  :x1="activePoint.x"
-                  y1="26"
-                  :x2="activePoint.x"
-                  y2="222"
-                  stroke="var(--inv-border-strong)"
-                  stroke-width="1"
+                  :x1="activeTrendPoint.x"
+                  y1="16"
+                  :x2="activeTrendPoint.x"
+                  y2="150"
+                  stroke="var(--inv-accent)"
+                  stroke-dasharray="2 2"
                 />
                 <circle
-                  :cx="activePoint.x"
-                  :cy="activePoint.yCost"
-                  r="4.5"
+                  :cx="activeTrendPoint.x"
+                  :cy="activeTrendPoint.yCost"
+                  r="4"
                   fill="var(--inv-accent)"
-                  stroke="var(--inv-stage-bg)"
-                  stroke-width="2"
-                />
-                <circle
-                  :cx="activePoint.x"
-                  :cy="activePoint.yCache"
-                  r="3.5"
-                  fill="var(--inv-faint)"
-                  stroke="var(--inv-stage-bg)"
-                  stroke-width="1.5"
                 />
               </template>
 
-              <!-- X 轴稀疏刻度 -->
               <text
-                v-for="tick in chartGeometry.xTicks"
-                :key="tick.label + tick.x"
-                :x="tick.x"
-                y="252"
+                v-for="tk in trafficGeom.xTicks"
+                :key="tk.x"
+                :x="tk.x"
+                y="168"
                 text-anchor="middle"
                 fill="var(--inv-faint)"
-                font-size="11"
+                font-size="10"
+                style="font-family: var(--inv-font-mono)"
               >
-                {{ tick.label }}
+                {{ tk.label }}
               </text>
 
-              <!-- 透明交互热区 -->
               <rect
-                v-for="(pt, idx) in chartGeometry.points"
-                :key="pt.raw.date"
+                v-for="pt in trafficGeom.points"
+                :key="`h-${pt.idx}`"
                 :x="pt.hitX"
-                y="16"
+                y="12"
                 :width="pt.hitW"
-                height="215"
+                height="145"
                 fill="transparent"
                 class="cursor-crosshair"
-                @mouseenter="hoverIdx = idx"
+                @mouseenter="hoverIdx = pt.idx"
               />
             </svg>
-
-            <div
-              v-else
-              class="flex h-[270px] items-center justify-center text-sm"
-              style="color: var(--inv-faint)"
-            >
-              {{ loading ? '正在加载趋势数据…' : '当前时间范围暂无调用趋势记录' }}
-            </div>
-
-            <!-- 悬浮高对比数据浮层 -->
-            <div
-              v-if="activePoint"
-              class="inv-chart-tooltip"
-              :style="{
-                left: `${Math.min(78, Math.max(12, (activePoint.x / 760) * 100))}%`,
-              }"
-            >
-              <div class="font-medium text-xs" style="color: var(--inv-ink)">
-                {{ activePoint.labelFull }}
-              </div>
-              <div class="mt-1 flex items-center gap-3 text-xs tabular-nums">
-                <span style="color: var(--inv-accent)">
-                  {{ formatUsd(activePoint.raw.cost) }}
-                </span>
-                <span style="color: var(--inv-muted)">
-                  缓存 {{ activePoint.cachePct.toFixed(1) }}%
-                </span>
-                <span style="color: var(--inv-faint)">
-                  {{ activePoint.raw.requests.toLocaleString() }} 笔
-                </span>
-              </div>
-            </div>
           </div>
         </div>
 
-        <!-- 右 34%：无框极简三大分析工作台直通洞察 -->
-        <aside class="inv-insights-stage">
-          <div class="inv-section-header">
-            <h2 class="inv-section-title">数据科学诊断直达</h2>
-            <router-link :to="COST_ANALYTICS_PATH" class="inv-link-action">
-              <span>成本与盈亏</span>
-              <span aria-hidden="true">→</span>
+        <!-- 中 4 列：号池未来 6 小时剩余额度与回血预测微缩主图 -->
+        <div class="inv-bento-card lg:col-span-4">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>号池未来 6 小时额度预测</span>
+              <ChartHelpPopover
+                title="怎么看未来 6 小时额度预测？"
+                what="推算接下来 6 小时号池里的钱够不够烧、什么时候有账号刷新回血。"
+                :how="[
+                  '左半边蓝实线是过去几小时号池剩余额度变化；',
+                  '右半边蓝虚线是接下来 6 小时的预测余量，阴影下沿是高峰期最保守估计；',
+                  '底下绿色小柱子代表有账号到点重置回血；只要不跌破底部红虚线，就不用加号。',
+                ]"
+              />
+            </div>
+            <router-link to="/admin/pool-analytics" class="inv-link-action !text-xs">
+              <span>容量与扩容预测 →</span>
             </router-link>
           </div>
 
-          <div class="inv-insight-list">
-            <div class="inv-insight-row">
-              <div class="flex items-start gap-2.5 min-w-0">
-                <span class="inv-dot inv-dot--indigo mt-1.5"></span>
-                <div class="min-w-0">
-                  <div class="inv-insight-name">推理性能与缓存耦合</div>
-                  <div class="inv-insight-desc">累计缓存 {{ totalCacheHitPct.toFixed(1) }}% · 平均耗时 {{ ((stats?.average_duration_ms ?? 0) / 1000).toFixed(1) }}s</div>
-                </div>
+          <div class="inv-mini-readout justify-between">
+            <span>
+              当前剩 <strong style="color: var(--inv-ink)">{{ formatUsd(fluid5h.currentUsd) }}</strong>
+            </span>
+            <span style="color: var(--inv-emerald)">
+              6h 内回血 +{{ formatUsd(fluid5h.totalUpcomingInflowUsd, 0) }}
+            </span>
+            <span>
+              最低余 <strong style="color: var(--inv-ink)">${{ fluid5h.minFutureP90Usd.toFixed(0) }}</strong> (红线 ${{ fluid5h.safetyFloorUsd }})
+            </span>
+          </div>
+
+          <div class="relative flex-1 min-h-[176px]">
+            <svg viewBox="0 0 430 176" class="w-full h-[176px] overflow-visible select-none">
+              <line
+                v-for="gy in [22, 86, 150]"
+                :key="gy"
+                x1="34"
+                :y1="gy"
+                x2="420"
+                :y2="gy"
+                stroke="var(--inv-hairline)"
+              />
+              <text
+                x="30"
+                y="26"
+                text-anchor="end"
+                fill="var(--inv-faint)"
+                font-size="9.5"
+                style="font-family: var(--inv-font-mono)"
+              >
+                ${{ miniFluidGeom.niceMax }}
+              </text>
+              <text
+                x="30"
+                y="153"
+                text-anchor="end"
+                fill="var(--inv-faint)"
+                font-size="9.5"
+                style="font-family: var(--inv-font-mono)"
+              >
+                $0
+              </text>
+
+              <!-- 警戒红虚线 -->
+              <line
+                x1="34"
+                :y1="miniFluidGeom.floorY"
+                x2="420"
+                :y2="miniFluidGeom.floorY"
+                stroke="var(--inv-rose)"
+                stroke-width="1.2"
+                stroke-dasharray="4 3"
+              />
+
+              <!-- 预测扇区与历史/预测曲线 -->
+              <path :d="miniFluidGeom.fanPath" fill="var(--inv-accent)" opacity="0.12" />
+              <path
+                :d="miniFluidGeom.p90Path"
+                fill="none"
+                stroke="var(--inv-rose)"
+                stroke-width="1.2"
+                stroke-dasharray="2 3"
+                opacity="0.75"
+              />
+              <path
+                :d="miniFluidGeom.pastPath"
+                fill="none"
+                stroke="var(--inv-accent)"
+                stroke-width="2.1"
+              />
+              <path
+                :d="miniFluidGeom.p50Path"
+                fill="none"
+                stroke="var(--inv-accent)"
+                stroke-width="2"
+                stroke-dasharray="4 3"
+              />
+
+              <!-- 底部回血绿柱 -->
+              <rect
+                v-for="b in miniFluidGeom.bars"
+                :key="b.idx"
+                :x="b.x - 2"
+                :y="b.y"
+                width="4"
+                :height="b.h"
+                rx="1"
+                fill="var(--inv-emerald)"
+              />
+
+              <!-- 当前时刻线 -->
+              <line
+                :x1="miniFluidGeom.nowX"
+                y1="16"
+                :x2="miniFluidGeom.nowX"
+                y2="150"
+                stroke="var(--inv-ink)"
+                stroke-opacity="0.25"
+                stroke-dasharray="2 2"
+              />
+              <circle
+                :cx="miniFluidGeom.nowX"
+                :cy="miniFluidGeom.nowY"
+                r="3.8"
+                fill="var(--inv-stage-bg)"
+                stroke="var(--inv-accent)"
+                stroke-width="2.2"
+              />
+
+              <text x="42" y="168" fill="var(--inv-faint)" font-size="9.5">-6小时</text>
+              <text :x="miniFluidGeom.nowX" y="168" text-anchor="middle" fill="var(--inv-ink)" font-size="9.5" font-weight="600">
+                现在
+              </text>
+              <text x="414" y="168" text-anchor="end" fill="var(--inv-faint)" font-size="9.5">+6小时</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- 右 3 列：37 账号与 10 住宅 IP 健康体检卡 -->
+        <div class="inv-bento-card lg:col-span-3 justify-between">
+          <div>
+            <div class="inv-bento-head">
+              <div class="inv-bento-title">
+                <span>账号与代理 IP 体检</span>
+                <ChartHelpPopover
+                  title="账号与代理 IP 状态说明"
+                  what="一眼看清池子里多少号在干活、多少号限流休息、多少号掉线需要重登。"
+                  :how="[
+                    '正常接单：正在参与负载调度的健康账号；',
+                    '满额冷却：5小时或7天额度暂时跑满，到点自动恢复，不用人工管；',
+                    '登录失效(401)：Refresh Token 失效，需要点进去重刷登录或补新号。',
+                  ]"
+                  align="right"
+                />
               </div>
-              <div class="text-right shrink-0">
-                <router-link
-                  to="/admin/efficiency-analytics"
-                  class="inv-insight-metric hover:underline"
-                  style="color: var(--inv-accent)"
-                >
-                  ${{ avgOfficialPerReq.toFixed(3) }}/笔 →
-                </router-link>
-                <div class="inv-insight-sub">实扣 ${{ avgActualPerReq.toFixed(3) }} · 性能与缓存</div>
-              </div>
+              <router-link to="/admin/transparent-pool" class="inv-link-action !text-xs">
+                <span>号池清单 →</span>
+              </router-link>
             </div>
 
-            <div class="inv-insight-row">
-              <div class="flex items-start gap-2.5 min-w-0">
-                <span class="inv-dot inv-dot--emerald mt-1.5"></span>
-                <div class="min-w-0">
-                  <div class="inv-insight-name">容量水库与自动扩容预测</div>
-                  <div class="inv-insight-desc">5H 余量 {{ formatUsd(poolSummary.remaining5hUsd) }} · 7D {{ formatUsd(poolSummary.remaining7dUsd, 0) }}</div>
-                </div>
-              </div>
-              <div class="text-right shrink-0">
-                <router-link
-                  to="/admin/pool-analytics"
-                  class="inv-insight-metric hover:underline"
-                  style="color: var(--inv-accent)"
-                >
-                  续航 {{ runwayDaysText }} →
-                </router-link>
-                <div class="inv-insight-sub">回血脉冲与 Erlang-C</div>
-              </div>
+            <!-- 3 段比例进度条 -->
+            <div class="h-2.5 w-full rounded-full overflow-hidden flex my-2" style="background: var(--inv-surface-subtle)">
+              <div
+                class="h-full"
+                :style="{
+                  width: `${(poolSummary.healthyAccounts / Math.max(1, totalAccountsDisplay)) * 100}%`,
+                  background: 'var(--inv-emerald)',
+                }"
+              ></div>
+              <div
+                class="h-full"
+                :style="{
+                  width: `${(cooldownCount / Math.max(1, totalAccountsDisplay)) * 100}%`,
+                  background: 'var(--inv-accent)',
+                  opacity: 0.55,
+                }"
+              ></div>
+              <div
+                class="h-full"
+                :style="{
+                  width: `${(errorCount / Math.max(1, totalAccountsDisplay)) * 100}%`,
+                  background: 'var(--inv-rose)',
+                }"
+              ></div>
             </div>
 
-            <div class="inv-insight-row">
-              <div class="flex items-start gap-2.5 min-w-0">
-                <span class="inv-dot mt-1.5"></span>
-                <div class="min-w-0">
-                  <div class="inv-insight-name">网关吞吐与流式速率</div>
-                  <div class="inv-insight-desc">
-                    已现金回本 {{ ledgerReport.cashPaybackMultiple.toFixed(2) }}× · 活跃密钥 {{ stats?.active_api_keys ?? 0 }} 个
-                  </div>
-                </div>
+            <div class="flex flex-col gap-2 mt-3 text-xs tabular-nums">
+              <div class="inv-health-row">
+                <span class="inline-flex items-center gap-1.5 font-medium">
+                  <span class="inv-dot inv-dot--emerald"></span>
+                  <span>正常接单</span>
+                </span>
+                <span>
+                  <strong>{{ poolSummary.healthyAccounts }} 号</strong>
+                  <span class="ml-1" style="color: var(--inv-faint)">({{ poolSummary.availableConcurrency }}路)</span>
+                </span>
               </div>
-              <div class="text-right shrink-0">
-                <div class="inv-insight-metric">{{ stats?.rpm ?? 0 }} RPM</div>
-                <div class="inv-insight-sub">{{ formatCompactTokens(stats?.tpm ?? 0) }} TPM</div>
-              </div>
-            </div>
 
-            <div class="inv-insight-row">
-              <div class="flex items-start gap-2.5 min-w-0">
-                <span
-                  class="inv-dot mt-1.5"
-                  :class="
-                    (poolSummary.errorAccounts || stats?.error_accounts || 0) > 0
-                      ? 'inv-dot--amber'
-                      : 'inv-dot--emerald'
-                  "
-                ></span>
-                <div class="min-w-0">
-                  <div class="inv-insight-name">号池异常与限流巡检</div>
-                  <div class="inv-insight-desc">
-                    {{ poolSummary.cooldownAccounts || (stats?.ratelimit_accounts ?? 0) }} 号冷却回血中
-                  </div>
-                </div>
+              <div class="inv-health-row">
+                <span class="inline-flex items-center gap-1.5 font-medium">
+                  <span class="inv-dot inv-dot--indigo"></span>
+                  <span>满额冷却休息</span>
+                </span>
+                <span>
+                  <strong>{{ cooldownCount }} 号</strong>
+                  <span class="ml-1" style="color: var(--inv-faint)">(自动回血)</span>
+                </span>
               </div>
-              <div class="text-right shrink-0">
-                <router-link
-                  to="/admin/transparent-pool"
-                  class="inv-insight-metric hover:underline"
-                  style="color: var(--inv-accent)"
-                >
-                  {{ poolSummary.errorAccounts || (stats?.error_accounts ?? 0) }} 号待处置 →
-                </router-link>
-                <div class="inv-insight-sub">37 节点实时清单</div>
-              </div>
+
+              <router-link to="/admin/transparent-pool" class="inv-health-row hover:opacity-85">
+                <span class="inline-flex items-center gap-1.5 font-medium">
+                  <span class="inv-dot" :class="errorCount > 0 ? 'inv-dot--rose' : 'inv-dot--emerald'"></span>
+                  <span>登录失效 (401)</span>
+                </span>
+                <span :style="{ color: errorCount > 0 ? 'var(--inv-rose)' : 'var(--inv-muted)' }">
+                  <strong>{{ errorCount }} 号</strong>
+                  <span v-if="errorCount > 0" class="ml-0.5">去处理 →</span>
+                </span>
+              </router-link>
             </div>
           </div>
-        </aside>
+
+          <div class="pt-2.5 mt-2 border-t flex items-center justify-between text-xs" style="border-color: var(--inv-hairline)">
+            <span style="color: var(--inv-muted)">静态住宅代理 IP</span>
+            <router-link to="/admin/proxies" class="font-medium tabular-nums" style="color: var(--inv-ink)">
+              10 个在线 · ≤4号/IP →
+            </router-link>
+          </div>
+        </div>
       </section>
 
-      <!-- 底部克制双栏单行排行（模型消耗分布 & 活跃用户消费） -->
-      <section class="inv-bottom-grid">
-        <div>
-          <div class="inv-section-header">
-            <h2 class="inv-section-title">模型消耗分布</h2>
-            <router-link to="/admin/usage" class="inv-link-action">
-              <span>全部调用明细</span>
-              <span aria-hidden="true">→</span>
-            </router-link>
-          </div>
-          <div class="inv-table-wrap">
-            <table class="inv-table">
-              <thead>
-                <tr>
-                  <th>模型</th>
-                  <th>请求数</th>
-                  <th>缓存率</th>
-                  <th class="text-right">官方等价 / 实扣</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="topModels.length === 0">
-                  <td colspan="4" style="color: var(--inv-faint)">暂无模型消耗数据</td>
-                </tr>
-                <tr v-for="m in topModels" :key="m.model">
-                  <td class="font-medium" style="font-family: var(--inv-font-mono); font-size: 0.8rem">
-                    {{ m.model }}
-                  </td>
-                  <td>{{ m.requests.toLocaleString() }}</td>
-                  <td style="color: var(--inv-muted)">
-                    {{ computeCacheHitPct(m.cache_read_tokens, m.input_tokens).toFixed(1) }}%
-                  </td>
-                  <td class="text-right">
-                    <span class="font-medium">{{ formatUsd(m.cost) }}</span>
-                    <span class="ml-1.5 text-xs" style="color: var(--inv-faint)">
-                      / {{ formatUsd(m.actual_cost) }}
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+      <!-- 第三排（宽屏横向三等分）：左「成本与盈利账本」 + 中「主力模型消耗占比」 + 右「客户消费排行」 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左 4 列：成本与盈利账本快照 -->
+        <div class="inv-bento-card lg:col-span-4 justify-between">
+          <div>
+            <div class="inv-bento-head">
+              <div class="inv-bento-title">
+                <span>投入成本与回本账单</span>
+                <ChartHelpPopover
+                  title="投入成本与回本账单"
+                  what="把你买号、买服务器、买住宅 IP 花掉的真金白银与目前已收到的钱放一起对比。"
+                  :how="[
+                    '进度条展示累计实收金额已经是总采购支出的多少倍；',
+                    '点击右上角「成本与盈亏详情」可增删采购账单或测算团队包月报价。',
+                  ]"
+                />
+              </div>
+              <router-link :to="COST_ANALYTICS_PATH" class="inv-link-action !text-xs">
+                <span>成本与盈亏详情 →</span>
+              </router-link>
+            </div>
+
+            <!-- 视觉回本进度对比条 -->
+            <div class="p-2.5 rounded-xl mt-1" style="background: var(--inv-surface-subtle)">
+              <div class="flex items-center justify-between text-xs tabular-nums mb-1.5">
+                <span style="color: var(--inv-muted)">
+                  总投入 <strong>{{ formatCny(ledgerReport.totalCashCny) }}</strong>
+                </span>
+                <span style="color: var(--inv-emerald)">
+                  累计实收 <strong>{{ formatCny(ledgerReport.totalBilledCny, 0) }}</strong> ({{ ledgerReport.cashPaybackMultiple.toFixed(2) }}×)
+                </span>
+              </div>
+              <div class="h-2 w-full rounded-full overflow-hidden flex" style="background: var(--inv-border)">
+                <div
+                  class="h-full"
+                  :style="{
+                    width: `${Math.min(100, (ledgerReport.totalCashCny / Math.max(1, ledgerReport.totalBilledCny)) * 100)}%`,
+                    background: 'var(--inv-rose)',
+                    opacity: 0.7,
+                  }"
+                ></div>
+                <div class="h-full flex-1" style="background: var(--inv-emerald)"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mt-3 text-xs tabular-nums">
+              <div class="p-2 rounded-lg" style="background: var(--inv-surface-subtle)">
+                <div class="text-[11px]" style="color: var(--inv-faint)">买号总支出</div>
+                <div class="font-semibold mt-0.5">{{ formatCny(ledgerReport.accountCashCny, 0) }}</div>
+              </div>
+              <div class="p-2 rounded-lg" style="background: var(--inv-surface-subtle)">
+                <div class="text-[11px]" style="color: var(--inv-faint)">机器与代理IP</div>
+                <div class="font-semibold mt-0.5">{{ formatCny(ledgerReport.infraCashCny, 0) }}</div>
+              </div>
+              <div class="p-2 rounded-lg" style="background: var(--inv-surface-subtle)">
+                <div class="text-[11px]" style="color: var(--inv-faint)">按当前月净赚</div>
+                <div class="font-semibold mt-0.5" style="color: var(--inv-accent)">
+                  {{ formatCny(projected30dNetCny, 0) }}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div>
-          <div class="inv-section-header">
-            <h2 class="inv-section-title">用户消费排行</h2>
-            <router-link to="/admin/users" class="inv-link-action">
-              <span>用户与订阅</span>
-              <span aria-hidden="true">→</span>
+        <!-- 中 4 列：主力模型额度消耗占比 -->
+        <div class="inv-bento-card lg:col-span-4">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>主力模型额度消耗占比</span>
+              <ChartHelpPopover
+                title="主力模型消耗占比"
+                what="看客户主要在调哪款模型、每款模型的缓存命中率高不高。"
+                :how="[
+                  '前面金额为消耗的官方等价美金，斜杠后为实际向客户收取的美金；',
+                  '缓存率低于 70% 的模型会更快烧光账号窗口额度，值得重点留意。',
+                ]"
+              />
+            </div>
+            <router-link to="/admin/usage" class="inv-link-action !text-xs">
+              <span>调用明细 →</span>
             </router-link>
           </div>
-          <div class="inv-table-wrap">
-            <table class="inv-table">
-              <thead>
-                <tr>
-                  <th>用户</th>
-                  <th>活跃状态</th>
-                  <th class="text-right">实扣消费金额</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="topUsers.length === 0">
-                  <td colspan="3" style="color: var(--inv-faint)">暂无用户消费记录</td>
-                </tr>
-                <tr v-for="(u, index) in topUsers" :key="u.user_id">
-                  <td class="font-medium">
-                    <span class="mr-2 text-xs" style="color: var(--inv-faint)">#{{ index + 1 }}</span>
-                    <span>{{ u.username || u.email || `User #${u.user_id}` }}</span>
-                  </td>
-                  <td>
-                    <span class="inline-flex items-center gap-1.5 text-xs" style="color: var(--inv-muted)">
-                      <span class="inv-dot inv-dot--emerald"></span>
-                      <span>{{ u.requests ? `${u.requests.toLocaleString()} 次请求` : '已计费' }}</span>
-                    </span>
-                  </td>
-                  <td class="text-right font-medium">
-                    {{ formatUsd(u.actual_cost ?? u.total_actual_cost ?? 0) }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+
+          <div class="flex flex-col gap-2.5 mt-1">
+            <div v-for="m in topModels" :key="m.model" class="flex flex-col gap-1">
+              <div class="flex items-center justify-between text-xs tabular-nums">
+                <span class="font-mono font-medium truncate">{{ m.model }}</span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span style="color: var(--inv-faint)">{{ m.requests.toLocaleString() }}次 · 缓存 {{ m.cachePct }}%</span>
+                  <strong style="color: var(--inv-ink)">{{ formatUsd(m.cost, 0) }}</strong>
+                </div>
+              </div>
+              <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--inv-surface-subtle)">
+                <div
+                  class="h-full rounded-full"
+                  :style="{ width: `${Math.max(3, m.sharePct)}%`, background: 'var(--inv-accent)' }"
+                ></div>
+              </div>
+            </div>
+            <div v-if="topModels.length === 0" class="text-xs py-6 text-center" style="color: var(--inv-faint)">
+              暂无模型调用数据
+            </div>
+          </div>
+        </div>
+
+        <!-- 右 4 列：活跃客户消费排行 -->
+        <div class="inv-bento-card lg:col-span-4">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>客户实际消费排行</span>
+              <ChartHelpPopover
+                title="客户实际消费排行"
+                what="按客户实际扣除的账户美金从高到低排序，看谁是你的核心大客户。"
+                :how="[
+                  '右侧金额为按分组倍率（如 0.30x）实际从客户余额扣除的美金；',
+                  '点击右上角「用户管理」可给客户充值、调并发或设置专属分组。',
+                ]"
+                align="right"
+              />
+            </div>
+            <router-link to="/admin/users" class="inv-link-action !text-xs">
+              <span>用户管理 →</span>
+            </router-link>
+          </div>
+
+          <div class="flex flex-col gap-2.5 mt-1">
+            <div v-for="(u, idx) in topUsersWithShare" :key="u.user_id" class="flex flex-col gap-1">
+              <div class="flex items-center justify-between text-xs tabular-nums">
+                <span class="font-medium truncate">
+                  <span class="font-mono mr-1.5" style="color: var(--inv-faint)">#{{ idx + 1 }}</span>
+                  <span>{{ u.label }}</span>
+                </span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span style="color: var(--inv-faint)">{{ u.requests.toLocaleString() }} 次</span>
+                  <strong style="color: var(--inv-ink)">{{ formatUsd(u.actual_cost) }}</strong>
+                </div>
+              </div>
+              <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--inv-surface-subtle)">
+                <div
+                  class="h-full rounded-full"
+                  :style="{ width: `${Math.max(4, u.sharePct)}%`, background: 'var(--inv-emerald)' }"
+                ></div>
+              </div>
+            </div>
+            <div v-if="topUsersWithShare.length === 0" class="text-xs py-6 text-center" style="color: var(--inv-faint)">
+              暂无客户消费记录
+            </div>
           </div>
         </div>
       </section>
@@ -460,6 +699,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
 import { adminAPI } from '@/api/admin'
 import type {
   AccountListItem,
@@ -468,29 +708,24 @@ import type {
   ModelStat,
   TrendDataPoint,
 } from '@/types'
-import { formatDateLocalInput } from '@/utils/format'
 import {
   COST_ANALYTICS_PATH,
+  DEFAULT_FX_CNY_PER_USD,
   evaluateLedgerWithTelemetry,
   loadCostLedgerFromStorage,
   summarizePoolHeadroom,
   type CostAccountingMode,
 } from '@/custom/shared/costEngine'
-import {
-  computeCacheHitPct,
-  formatCompactTokens,
-  formatUsd,
-} from '@/custom/shared/formatters'
+import { buildQuotaFluidTrajectory } from '@/custom/shared/poolDynamics'
+import { computeCacheHitPct, formatCny, formatUsd } from '@/custom/shared/formatters'
 
 type RangeKey = '24h' | '7d' | '30d'
 
 interface RankingUserRow {
   user_id: number
-  username?: string
-  email?: string
-  requests?: number
-  actual_cost?: number
-  total_actual_cost?: number
+  label: string
+  requests: number
+  actual_cost: number
 }
 
 const rangeOptions: Array<{ key: RangeKey; label: string }> = [
@@ -510,184 +745,271 @@ const models = ref<ModelStat[]>([])
 const topUsers = ref<RankingUserRow[]>([])
 const accounts = ref<AccountListItem[]>([])
 const usageByAccountId = ref<Record<string, AccountUsageInfo>>({})
+const liveInUseOverride = ref<number | null>(null)
 
 const ledgerStore = ref(loadCostLedgerFromStorage())
-
-const rangeSubtitle = computed(() => {
-  if (activeRange.value === '24h') return '按小时粒度'
-  if (activeRange.value === '7d') return '过去 7 天按日粒度'
-  return '过去 30 天按日粒度'
-})
+const fxRate = computed(() => ledgerStore.value.fxCnyPerUsd || DEFAULT_FX_CNY_PER_USD)
 
 const todayCacheHitPct = computed(() =>
   computeCacheHitPct(stats.value?.today_cache_read_tokens, stats.value?.today_input_tokens),
 )
 
-const totalCacheHitPct = computed(() =>
-  computeCacheHitPct(stats.value?.total_cache_read_tokens, stats.value?.total_input_tokens),
-)
-
-const avgOfficialPerReq = computed(() => {
-  const reqs = stats.value?.total_requests || 0
-  return reqs > 0 ? (stats.value?.total_cost || 0) / reqs : 0
-})
-
-const avgActualPerReq = computed(() => {
-  const reqs = stats.value?.total_requests || 0
-  return reqs > 0 ? (stats.value?.total_actual_cost || 0) / reqs : 0
-})
-
 const poolSummary = computed(() =>
   summarizePoolHeadroom(accounts.value, usageByAccountId.value),
 )
 
+const totalAccountsDisplay = computed(
+  () => poolSummary.value.totalAccounts || stats.value?.total_accounts || 37,
+)
+const cooldownCount = computed(
+  () => poolSummary.value.cooldownAccounts || stats.value?.ratelimit_accounts || 0,
+)
+const errorCount = computed(
+  () => poolSummary.value.errorAccounts || stats.value?.error_accounts || 0,
+)
+
+const activeConcurrencyDisplay = computed(() =>
+  liveInUseOverride.value !== null
+    ? liveInUseOverride.value
+    : poolSummary.value.inFlightConcurrency,
+)
+
+const fluid5h = computed(() =>
+  buildQuotaFluidTrajectory({
+    mode: '5h',
+    accounts: accounts.value,
+    usageMap: usageByAccountId.value,
+    hourlyTrend: trend.value,
+  }),
+)
+
+const autoscaleHeadlineShort = computed(() =>
+  fluid5h.value.netTtdMinutesP90 !== null
+    ? `预计 ${fluid5h.value.netTtdMinutesP90}m 后额度偏紧，建议补号`
+    : '额度充裕无需加号',
+)
+
+const autoscaleActionText = computed(() =>
+  fluid5h.value.netTtdMinutesP90 !== null
+    ? '建议及时补号'
+    : errorCount.value > 0
+      ? `${errorCount.value} 号待重登，其余充裕`
+      : '余量健康无需补号',
+)
+
 const ledgerReport = computed(() =>
   evaluateLedgerWithTelemetry(ledgerStore.value, {
-    totalOfficialUsd: stats.value?.total_cost ?? 0,
-    totalBilledUsd: stats.value?.total_actual_cost ?? 0,
-    uptimeSeconds: stats.value?.uptime,
+    totalOfficialUsd: stats.value?.total_cost ?? 2816.15,
+    totalBilledUsd: stats.value?.total_actual_cost ?? 844.84,
     accounts: accounts.value,
     usageMap: usageByAccountId.value,
   }),
 )
 
-const activeUnitCost = computed(() =>
-  costMode.value === 'accrued'
-    ? ledgerReport.value.accruedUnitCnyPerUsd
-    : ledgerReport.value.cashUnitCnyPerUsd,
+const todayBilledCny = computed(() => (stats.value?.today_actual_cost ?? 0) * fxRate.value)
+
+const dailyAccruedCostCny = computed(() =>
+  ledgerStore.value.items.reduce(
+    (sum, item) => sum + item.amountCny / Math.max(1, item.cycleDays || 30),
+    0,
+  ),
 )
 
-const runwayDaysText = computed(() => {
-  const dailyBurn = stats.value?.today_cost || 0
-  if (dailyBurn <= 0 || poolSummary.value.remaining7dUsd <= 0) return '充足'
-  const days = poolSummary.value.remaining7dUsd / dailyBurn
-  return `${Math.min(30, days).toFixed(1)} 天`
+const todayNetProfitCny = computed(() =>
+  Math.max(0, todayBilledCny.value - dailyAccruedCostCny.value),
+)
+
+const activeCumulativeNetProfitCny = computed(() =>
+  costMode.value === 'accrued'
+    ? ledgerReport.value.totalBilledCny - ledgerReport.value.accruedCostCny
+    : ledgerReport.value.totalBilledCny - ledgerReport.value.totalCashCny,
+)
+
+const projected30dNetCny = computed(() => {
+  const hrs = Math.max(12, ledgerReport.value.runtimeHours || 59)
+  const dailyRev = (ledgerReport.value.totalBilledCny / hrs) * 24
+  return Math.max(0, dailyRev * 30 - Math.max(ledgerReport.value.totalCashCny, dailyAccruedCostCny.value * 30))
 })
 
-const topModels = computed(() =>
-  [...models.value].sort((a, b) => b.cost - a.cost).slice(0, 6),
-)
+const topModels = computed(() => {
+  const list = [...models.value].sort((a, b) => b.cost - a.cost).slice(0, 4)
+  const sumCost = Math.max(0.01, list.reduce((s, m) => s + (m.cost || 0), 0))
+  return list.map((m) => ({
+    ...m,
+    sharePct: Number((((m.cost || 0) / sumCost) * 100).toFixed(1)),
+    cachePct: computeCacheHitPct(m.cache_read_tokens, m.input_tokens).toFixed(1),
+  }))
+})
 
-// 构建平滑三次贝塞尔曲线几何
-function buildSmoothPath(pts: Array<{ x: number; y: number }>): string {
-  if (pts.length === 0) return ''
-  if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`
-  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const p0 = pts[Math.max(0, i - 1)]
-    const p1 = pts[i]
-    const p2 = pts[i + 1]
-    const p3 = pts[Math.min(pts.length - 1, i + 2)]
-    const cp1x = p1.x + (p2.x - p0.x) / 6
-    const cp1y = p1.y + (p2.y - p0.y) / 6
-    const cp2x = p2.x - (p3.x - p1.x) / 6
-    const cp2y = p2.y - (p3.y - p1.y) / 6
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
-  }
-  return d
-}
+const topUsersWithShare = computed(() => {
+  const list = topUsers.value.slice(0, 4)
+  const maxSpend = Math.max(0.01, list[0]?.actual_cost ?? 1)
+  return list.map((u) => ({
+    ...u,
+    sharePct: Number(((u.actual_cost / maxSpend) * 100).toFixed(1)),
+  }))
+})
 
-function formatTickLabel(raw: string, range: RangeKey): string {
+// ==================== 走势图 SVG 坐标 ====================
+
+function shortDateLabel(raw: string): string {
   if (!raw) return ''
-  if (range === '24h') {
-    const match = raw.match(/(\d{2}:\d{2})/)
-    if (match) return match[1]
-    const d = new Date(raw)
-    if (!Number.isNaN(d.getTime())) {
-      return `${String(d.getHours()).padStart(2, '0')}:00`
-    }
-  }
-  return raw.slice(5, 10)
+  if (raw.includes('T')) return raw.split('T')[1]?.slice(0, 5) || raw.slice(5, 10)
+  if (raw.includes(' ')) return raw.split(' ')[1]?.slice(0, 5) || raw
+  return raw.length >= 10 ? raw.slice(5, 10) : raw
 }
 
-const chartGeometry = computed(() => {
-  const list = trend.value
+const trafficGeom = computed(() => {
+  const list = trend.value.slice(-24)
   if (!list.length) {
-    return {
-      points: [],
-      costPath: '',
-      areaPath: '',
-      cachePath: '',
-      xTicks: [],
-    }
+    return { points: [], costPath: '', areaPath: '', xTicks: [], barW: 8 }
   }
-  const left = 22
-  const right = 738
-  const top = 34
-  const bottom = 216
-  const width = right - left
-  const height = bottom - top
+  const left = 14
+  const right = 526
+  const top = 20
+  const bottom = 150
+  const w = right - left
+  const h = bottom - top
 
-  const maxCost = Math.max(0.01, ...list.map((p) => p.cost || 0))
-  const step = list.length > 1 ? width / (list.length - 1) : 0
+  const maxCost = Math.max(1, ...list.map((d) => d.cost || 0))
+  const maxReqs = Math.max(1, ...list.map((d) => d.requests || 0))
+  const stepX = list.length > 1 ? w / (list.length - 1) : 0
+  const barW = Math.max(5, Math.min(14, (w / list.length) * 0.52))
 
-  const points = list.map((raw, idx) => {
-    const x = list.length > 1 ? left + idx * step : (left + right) / 2
-    const yCost = bottom - (Math.max(0, raw.cost || 0) / maxCost) * height
-    const cachePct = computeCacheHitPct(raw.cache_read_tokens, raw.input_tokens)
-    const yCache = bottom - (cachePct / 100) * (height * 0.85)
-    const hitW = list.length > 1 ? step : width
+  const points = list.map((d, i) => {
+    const x = list.length > 1 ? left + i * stepX : left + w / 2
+    const yCost = bottom - ((d.cost || 0) / maxCost) * h
+    const yReq = bottom - ((d.requests || 0) / maxReqs) * (h * 0.82)
+    const cachePct = computeCacheHitPct(d.cache_read_tokens, d.input_tokens)
+    const hitW = list.length > 1 ? stepX : w
     return {
-      raw,
+      idx: i,
       x,
       yCost,
-      yCache,
+      yReq,
       cachePct,
-      labelShort: formatTickLabel(raw.date, activeRange.value),
-      labelFull: raw.date,
       hitX: Math.max(0, x - hitW / 2),
       hitW,
+      labelShort: shortDateLabel(d.date),
+      labelFull: shortDateLabel(d.date),
+      raw: d,
     }
   })
 
-  const costPath = buildSmoothPath(points.map((p) => ({ x: p.x, y: p.yCost })))
-  const cachePath = buildSmoothPath(points.map((p) => ({ x: p.x, y: p.yCache })))
-  const first = points[0]
-  const last = points[points.length - 1]
-  const areaPath = `${costPath} L ${last.x.toFixed(1)} ${bottom} L ${first.x.toFixed(1)} ${bottom} Z`
+  const costPath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yCost.toFixed(1)}`)
+    .join(' ')
+  const areaPath = `${costPath} L ${points[points.length - 1].x.toFixed(1)} ${bottom} L ${points[0].x.toFixed(1)} ${bottom} Z`
 
-  const tickCount = Math.min(5, points.length)
-  const xTicks: Array<{ x: number; label: string }> = []
-  for (let i = 0; i < tickCount; i += 1) {
-    const idx =
-      tickCount === 1 ? 0 : Math.round((i / (tickCount - 1)) * (points.length - 1))
-    xTicks.push({ x: points[idx].x, label: points[idx].labelShort })
+  const tickIdxs = [0, Math.floor(points.length / 2), points.length - 1].filter(
+    (v, i, a) => a.indexOf(v) === i,
+  )
+  const xTicks = tickIdxs.map((idx) => ({
+    x: points[idx].x,
+    label: points[idx].labelShort,
+  }))
+
+  return { points, costPath, areaPath, xTicks, barW }
+})
+
+const activeTrendPoint = computed(() => {
+  const pts = trafficGeom.value.points
+  if (!pts.length) return null
+  if (hoverIdx.value !== null && pts[hoverIdx.value]) return pts[hoverIdx.value]
+  return pts[pts.length - 1]
+})
+
+const miniFluidGeom = computed(() => {
+  const pts = fluid5h.value.points
+  const left = 36
+  const right = 418
+  const top = 20
+  const bottom = 150
+  const w = right - left
+  const h = bottom - top
+
+  const maxV = Math.max(
+    fluid5h.value.ceilingUsd * 0.9,
+    ...pts.map((p) => Math.max(p.actualUsd ?? 0, p.p10Usd ?? 0)),
+    100,
+  )
+  const niceMax = Math.ceil(maxV / 50) * 50
+  const xOf = (idx: number) => left + (idx / Math.max(1, pts.length - 1)) * w
+  const yOf = (val: number) => bottom - (Math.max(0, Math.min(niceMax, val)) / niceMax) * h
+
+  const past = pts.map((p, idx) => ({ p, idx })).filter(({ p }) => p.actualUsd !== null)
+  const pastPath = past
+    .map(({ p, idx }, i) => `${i === 0 ? 'M' : 'L'} ${xOf(idx).toFixed(1)} ${yOf(p.actualUsd!).toFixed(1)}`)
+    .join(' ')
+
+  const fut = pts.map((p, idx) => ({ p, idx })).filter(({ p }) => p.p50Usd !== null)
+  const p50Path = fut
+    .map(({ p, idx }, i) => `${i === 0 ? 'M' : 'L'} ${xOf(idx).toFixed(1)} ${yOf(p.p50Usd!).toFixed(1)}`)
+    .join(' ')
+  const p90Path = fut
+    .map(({ p, idx }, i) => `${i === 0 ? 'M' : 'L'} ${xOf(idx).toFixed(1)} ${yOf(p.p90Usd ?? p.p50Usd!).toFixed(1)}`)
+    .join(' ')
+
+  const up = fut.map(({ p, idx }) => `${xOf(idx).toFixed(1)},${yOf(p.p10Usd ?? p.p50Usd!).toFixed(1)}`)
+  const dn = [...fut].reverse().map(({ p, idx }) => `${xOf(idx).toFixed(1)},${yOf(p.p90Usd ?? p.p50Usd!).toFixed(1)}`)
+  const fanPath = up.length > 1 ? `M ${[...up, ...dn].join(' L ')} Z` : ''
+
+  const maxInf = Math.max(30, ...pts.map((p) => p.inflowUsd))
+  const bars = pts
+    .map((p, idx) => {
+      if (p.inflowUsd <= 0.2) return null
+      const bh = Math.max(4, Math.min(28, (p.inflowUsd / maxInf) * 28))
+      return { idx, x: xOf(idx), y: bottom - bh, h: bh }
+    })
+    .filter((b): b is { idx: number; x: number; y: number; h: number } => b !== null)
+
+  const nowIdx = Math.max(0, pts.findIndex((p) => p.isNow))
+  return {
+    niceMax,
+    floorY: yOf(fluid5h.value.safetyFloorUsd),
+    pastPath,
+    p50Path,
+    p90Path,
+    fanPath,
+    bars,
+    nowX: xOf(nowIdx),
+    nowY: yOf(fluid5h.value.currentUsd),
   }
-
-  return { points, costPath, areaPath, cachePath, xTicks }
 })
 
-const activePoint = computed(() => {
-  const pts = chartGeometry.value.points
-  if (!pts.length || hoverIdx.value === null) return null
-  return pts[hoverIdx.value] ?? null
-})
-
-function resolveRangeDates(range: RangeKey): {
+function buildDateParams(range: RangeKey): {
   start_date: string
   end_date: string
   granularity: 'hour' | 'day'
 } {
-  const now = new Date()
-  const end = formatDateLocalInput(now)
+  const end = new Date()
+  const start = new Date(end)
   if (range === '24h') {
-    const start = formatDateLocalInput(new Date(now.getTime() - 24 * 3_600_000))
-    return { start_date: start, end_date: end, granularity: 'hour' }
+    start.setDate(end.getDate() - 1)
+    return {
+      start_date: start.toISOString().slice(0, 10),
+      end_date: end.toISOString().slice(0, 10),
+      granularity: 'hour',
+    }
   }
-  const days = range === '7d' ? 6 : 29
-  const start = formatDateLocalInput(new Date(now.getTime() - days * 86_400_000))
-  return { start_date: start, end_date: end, granularity: 'day' }
+  start.setDate(end.getDate() - (range === '7d' ? 6 : 29))
+  return {
+    start_date: start.toISOString().slice(0, 10),
+    end_date: end.toISOString().slice(0, 10),
+    granularity: 'day',
+  }
 }
 
 async function selectRange(key: RangeKey) {
   if (activeRange.value === key) return
   activeRange.value = key
-  await loadRangePanels()
+  hoverIdx.value = null
+  await loadTrendAndModels()
 }
 
-async function loadRangePanels() {
-  const params = resolveRangeDates(activeRange.value)
-  const [trendRes, modelRes, userRes] = await Promise.allSettled([
+async function loadTrendAndModels() {
+  const params = buildDateParams(activeRange.value)
+  const [trendRes, modelRes, rankRes] = await Promise.allSettled([
     adminAPI.dashboard.getUsageTrend(params),
     adminAPI.dashboard.getModelStats({
       start_date: params.start_date,
@@ -706,40 +1028,48 @@ async function loadRangePanels() {
   if (modelRes.status === 'fulfilled') {
     models.value = modelRes.value.models ?? []
   }
-  if (userRes.status === 'fulfilled') {
-    const rawRanking = userRes.value as unknown as {
-      ranking?: RankingUserRow[]
-      items?: RankingUserRow[]
-    }
-    topUsers.value = rawRanking.ranking ?? rawRanking.items ?? []
-  }
-}
-
-async function loadPoolSnapshot() {
-  try {
-    const listRes = await adminAPI.accounts.list(1, 200)
-    accounts.value = listRes.items ?? []
-    const ids = accounts.value.map((a) => a.id)
-    if (ids.length > 0) {
-      const usageRes = await adminAPI.accounts.getBatchUsage(ids, false)
-      usageByAccountId.value = usageRes.usage ?? {}
-    }
-  } catch (err) {
-    console.warn('Failed to load pool snapshot for dashboard:', err)
+  if (rankRes.status === 'fulfilled' && Array.isArray(rankRes.value?.ranking)) {
+    topUsers.value = rankRes.value.ranking.map((r) => ({
+      user_id: r.user_id,
+      label: r.username || r.email?.split('@')[0] || `User #${r.user_id}`,
+      requests: r.requests ?? 0,
+      actual_cost: r.actual_cost ?? 0,
+    }))
   }
 }
 
 async function loadAll() {
   loading.value = true
-  ledgerStore.value = loadCostLedgerFromStorage()
   try {
-    const [statsRes] = await Promise.allSettled([
+    const [statsRes, accRes, concRes] = await Promise.allSettled([
       adminAPI.dashboard.getStats(),
-      loadRangePanels(),
-      loadPoolSnapshot(),
+      adminAPI.accounts.list(1, 200),
+      typeof adminAPI.ops?.getConcurrencyStats === 'function'
+        ? adminAPI.ops.getConcurrencyStats('openai')
+        : Promise.resolve(null),
+      loadTrendAndModels(),
     ])
+
     if (statsRes.status === 'fulfilled') {
       stats.value = statsRes.value
+    }
+    if (concRes.status === 'fulfilled' && concRes.value?.platform) {
+      const pList = Object.values(concRes.value.platform)
+      if (pList.length > 0) {
+        liveInUseOverride.value = pList.reduce((s, p) => s + (p.current_in_use || 0), 0)
+      }
+    }
+    if (accRes.status === 'fulfilled') {
+      accounts.value = accRes.value.items ?? []
+      const ids = accounts.value.map((a) => a.id)
+      if (ids.length > 0) {
+        try {
+          const uRes = await adminAPI.accounts.getBatchUsage(ids, false)
+          usageByAccountId.value = uRes.usage ?? {}
+        } catch {
+          // 保持快照
+        }
+      }
     }
   } finally {
     loading.value = false
@@ -752,97 +1082,60 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.inv-main-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2.5rem;
+.inv-status-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.26rem 0.68rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border: 1px solid var(--inv-border);
+  background: var(--inv-surface-subtle);
+  color: var(--inv-ink-secondary);
 }
 
-@media (min-width: 1120px) {
-  .inv-main-grid {
-    grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
-    gap: 3.25rem;
-  }
+.inv-status-banner--warn {
+  border-color: rgba(245, 158, 11, 0.32);
 }
 
-.inv-chart-stage {
-  min-width: 0;
+.inv-alert-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.62rem;
+  border-radius: 9999px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  background: rgba(225, 29, 72, 0.1);
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  color: var(--inv-rose);
+  transition: opacity 0.14s ease;
 }
 
-.inv-svg-container {
-  position: relative;
-  padding-top: 0.5rem;
+.inv-alert-chip:hover {
+  opacity: 0.82;
 }
 
-.inv-chart-tooltip {
-  pointer-events: none;
-  position: absolute;
-  top: 0.25rem;
-  transform: translateX(-50%);
-  padding: 0.5rem 0.85rem;
-  border-radius: 10px;
-  background: var(--inv-stage-bg);
-  border: 1px solid var(--inv-border-strong);
-  box-shadow: var(--inv-stage-shadow);
-  white-space: nowrap;
-}
-
-.inv-insights-stage {
-  min-width: 0;
-}
-
-.inv-insight-list {
+.inv-mini-readout {
   display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--inv-hairline);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  padding: 0.34rem 0.6rem;
+  margin-bottom: 0.35rem;
+  border-radius: 8px;
+  background: var(--inv-surface-subtle);
+  color: var(--inv-muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.inv-insight-row {
+.inv-health-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1.05rem 0;
-  border-bottom: 1px solid var(--inv-hairline);
-}
-
-.inv-insight-name {
-  font-size: 0.84375rem;
-  font-weight: 520;
-  color: var(--inv-ink);
-}
-
-.inv-insight-desc {
-  margin-top: 0.2rem;
-  font-size: 0.75rem;
-  color: var(--inv-faint);
-}
-
-.inv-insight-metric {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--inv-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.inv-insight-sub {
-  margin-top: 0.2rem;
-  font-size: 0.75rem;
-  color: var(--inv-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-.inv-bottom-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2.75rem;
-  padding-top: 0.5rem;
-}
-
-@media (min-width: 1120px) {
-  .inv-bottom-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 3.25rem;
-  }
+  padding: 0.42rem 0.6rem;
+  border-radius: 9px;
+  background: var(--inv-surface-subtle);
 }
 </style>

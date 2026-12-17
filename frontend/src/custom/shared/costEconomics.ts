@@ -385,8 +385,8 @@ export function buildUnitCostWaterfall(params: {
   return [
     {
       key: 'base_floor',
-      label: '理论满载底价',
-      sublabel: 'Plus 100% 满跑',
+      label: '纯号底价',
+      sublabel: '100%跑满',
       kind: 'base',
       startCny: 0,
       endCny: s0,
@@ -395,8 +395,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'window_idle',
-      label: mode === 'cash' ? '预付未摊余量' : '窗口潮汐空置',
-      sublabel: mode === 'cash' ? '沉没库存储备' : '夜间非满载损耗',
+      label: mode === 'cash' ? '未用余量' : '闲时损耗',
+      sublabel: mode === 'cash' ? '预付库存' : '夜间未满',
       kind: 'add',
       startCny: s0,
       endCny: s1,
@@ -405,8 +405,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'pro5x_mix',
-      label: 'Pro 5x 抗峰溢价',
-      sublabel: '无 5h 锁高并发池',
+      label: 'Pro大号',
+      sublabel: '抗峰分摊',
       kind: 'add',
       startCny: s1,
       endCny: s2,
@@ -415,8 +415,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'attrition_401',
-      label: '401 战损折旧',
-      sublabel: `${errAcc}/${totalAcc} 号失效分摊`,
+      label: '掉线损耗',
+      sublabel: `${errAcc}号失效`,
       kind: 'add',
       startCny: s2,
       endCny: s3,
@@ -425,8 +425,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'infra_opex',
-      label: '住宅 IP 与主机',
-      sublabel: '10 IP + 双 ISP 节点',
+      label: '代理主机',
+      sublabel: 'IP+服务器',
       kind: 'add',
       startCny: s3,
       endCny: s4,
@@ -435,8 +435,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'realized_cost',
-      label: mode === 'accrued' ? '权责单刀净成本' : '现金沉没单刀',
-      sublabel: `折合 ${(s4 / fx).toFixed(3)}x 官方价`,
+      label: '真实总成本',
+      sublabel: `官方${(s4 / fx).toFixed(3)}x`,
       kind: 'subtotal',
       startCny: 0,
       endCny: s4,
@@ -445,8 +445,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'billed_rev',
-      label: `${mult.toFixed(2)}x 实扣单刀营收`,
-      sublabel: `净毛利 ¥${netMargin.toFixed(2)}/$ (${unitRevenue > 0 ? ((netMargin / unitRevenue) * 100).toFixed(1) : '0'}%)`,
+      label: `${mult.toFixed(1)}x实收`,
+      sublabel: `净赚¥${netMargin.toFixed(2)}`,
       kind: 'revenue',
       startCny: 0,
       endCny: unitRevenue,
@@ -496,9 +496,9 @@ export function buildTornadoSensitivity(baseInput: PodSimulationInput): TornadoF
   }> = [
     {
       key: 'sell_mult',
-      label: '对外定价倍率 / 席位费',
-      lowLabel: `${Math.max(0.12, baseInput.sellMultiplier - 0.1).toFixed(2)}x 降价`,
-      highLabel: `${(baseInput.sellMultiplier + 0.1).toFixed(2)}x 提价`,
+      label: '对外售价（倍率 / 包月价）',
+      lowLabel: `降价到 ${Math.max(0.12, baseInput.sellMultiplier - 0.1).toFixed(2)}x`,
+      highLabel: `提价到 ${(baseInput.sellMultiplier + 0.1).toFixed(2)}x`,
       lowProfit: evalFixedContractProfit({
         sellMultiplier: Math.max(0.12, baseInput.sellMultiplier - 0.1),
       }),
@@ -508,17 +508,17 @@ export function buildTornadoSensitivity(baseInput: PodSimulationInput): TornadoF
     },
     {
       key: 'cache_hit',
-      label: 'Prompt 缓存命中率 (η_cache)',
-      lowLabel: '退化至 65% (低缓存客户端)',
-      highLabel: '优化至 97% (严格粘性)',
+      label: '客户端缓存命中率',
+      lowLabel: '掉到 65%（特费额度）',
+      highLabel: '升到 97%（特省额度）',
       lowProfit: evalFixedContractProfit({ cacheHitPct: 65 }),
       highProfit: evalFixedContractProfit({ cacheHitPct: 97 }),
     },
     {
       key: 'daily_reqs',
-      label: '单席日均请求强度',
-      lowLabel: `${Math.round(baseInput.dailyReqsPerSeat * 1.6)} 次/日 (重度 Agent)`,
-      highLabel: `${Math.round(baseInput.dailyReqsPerSeat * 0.65)} 次/日 (常规编码)`,
+      label: '每人每天调用次数',
+      lowLabel: `${Math.round(baseInput.dailyReqsPerSeat * 1.6)} 次/天（高频猛跑）`,
+      highLabel: `${Math.round(baseInput.dailyReqsPerSeat * 0.65)} 次/天（日常使用）`,
       lowProfit: evalFixedContractProfit({
         dailyReqsPerSeat: Math.round(baseInput.dailyReqsPerSeat * 1.6),
       }),
@@ -528,25 +528,25 @@ export function buildTornadoSensitivity(baseInput: PodSimulationInput): TornadoF
     },
     {
       key: 'attrition_401',
-      label: '401 封号月战损率',
-      lowLabel: '42% 高频封号潮',
-      highLabel: '4% 稳态低损耗',
+      label: '每月账号掉线比例',
+      lowLabel: '42% 频繁掉线',
+      highLabel: '4% 极少掉线',
       lowProfit: evalFixedContractProfit({ attritionPct: 42 }),
       highProfit: evalFixedContractProfit({ attritionPct: 4 }),
     },
     {
       key: 'plus_price',
-      label: 'Plus 号源采购单价',
-      lowLabel: '¥22.0 / 号 (渠道涨价)',
-      highLabel: '¥4.35 / 号 (试用号批采)',
+      label: 'Plus 号拿货单价',
+      lowLabel: '涨到 ¥22/个',
+      highLabel: '降到 ¥4.35/个（试用号）',
       lowProfit: evalFixedContractProfit({ plusUnitCostCny: 22.0 }),
       highProfit: evalFixedContractProfit({ plusUnitCostCny: 4.35 }),
     },
     {
       key: 'long_ctx',
-      label: '>272K 长上下文占比',
-      lowLabel: '38% (2× 阶梯溢价)',
-      highLabel: '3% (紧凑上下文)',
+      label: '超长对话 (>272K) 占比',
+      lowLabel: '占 38%（双倍扣额度）',
+      highLabel: '占 3%（短小精悍）',
       lowProfit: evalFixedContractProfit({ longContextPct: 38 }),
       highProfit: evalFixedContractProfit({ longContextPct: 3 }),
     },
@@ -729,10 +729,10 @@ export function buildCohortEfficiencyFrontier(
 
       const roleTag =
         planType === 'prolite'
-          ? '抗突发削峰底座 (无 5H 锁 · 单刀偏高)'
+          ? '抗高峰大号（无 5 小时限额，买号成本高）'
           : unitAcq < 6
-            ? '极致 ROI 套利批次 (需容忍 ~18% 401 战损)'
-            : '自动扩容主力标准件 (高存活 · 低边际成本)'
+            ? '低价高赚试用号（回本极快，约 18% 掉线）'
+            : '日常主力标准号（存活稳，适合自动补号）'
 
       return {
         id: r.item.id,

@@ -351,3 +351,125 @@ html.dark {
 .inv-link-action:hover {
   opacity: 0.78;
 }
+
+/* ==================== 一屏免滚动驾驶舱原语 (Single-Screen Cockpit) ==================== */
+.inv-cockpit {
+  width: 100%;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.inv-cockpit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.inv-cockpit-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+}
+
+.inv-cockpit-title {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--inv-ink);
+}
+
+.inv-cockpit-desc {
+  font-size: 0.8125rem;
+  color: var(--inv-muted);
+}
+
+.inv-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 1024px) {
+  .inv-kpi-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.inv-kpi-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 13px;
+  background: var(--inv-surface-subtle);
+  border: 1px solid var(--inv-border);
+  min-width: 0;
+}
+
+.inv-kpi-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--inv-muted);
+}
+
+.inv-kpi-card-val {
+  font-size: 1.45rem;
+  font-weight: 640;
+  letter-spacing: -0.032em;
+  line-height: 1.15;
+  color: var(--inv-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-kpi-card-sub {
+  font-size: 0.72rem;
+  color: var(--inv-faint);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inv-bento-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0.9rem 1.05rem;
+  border-radius: 14px;
+  background: var(--inv-stage-bg);
+  border: 1px solid var(--inv-border);
+  min-width: 0;
+}
+
+.inv-bento-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.55rem;
+}
+
+.inv-bento-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 620;
+  letter-spacing: -0.012em;
+  color: var(--inv-ink);
+}
+

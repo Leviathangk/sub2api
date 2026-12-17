@@ -931,12 +931,12 @@ export function analyzePoolDistribution(
 
   return {
     bands: [
-      mkBand('idle', '充裕待命', '0–20%', b0, 'emerald'),
-      mkBand('light', '轻载巡航', '20–50%', b1, 'indigo'),
-      mkBand('balanced', '均衡吞吐', '50–80%', b2, 'indigo'),
-      mkBand('near_cap', '临近限流', '80–99%', b3, 'amber'),
-      mkBand('cooldown', '冷却回血', '100% 锁定', bCooldown, 'slate'),
-      mkBand('error', '401 战损', '凭证失效', bError, 'rose'),
+      mkBand('idle', '额度充裕', '已用 0–20%', b0, 'emerald'),
+      mkBand('light', '轻度使用', '已用 20–50%', b1, 'indigo'),
+      mkBand('balanced', '正常使用', '已用 50–80%', b2, 'indigo'),
+      mkBand('near_cap', '快用完了', '已用 80–99%', b3, 'amber'),
+      mkBand('cooldown', '休息恢复中', '用满等刷新', bCooldown, 'slate'),
+      mkBand('error', '掉线失效', '401 需重登', bError, 'rose'),
     ],
     giniCoefficient: Number(gini.toFixed(3)),
     contaminatedProxies,
@@ -996,21 +996,21 @@ export function evaluateAutoscalingSignals(params: {
 
   const ttdSignal: QuantitativeAlertSignal = {
     id: 'ttd_5h_valley',
-    title: '5H 水库净耗竭预警 (Valley-of-Death TTD)',
-    metricLabel: 'P90 压力谷底余量',
+    title: '未来 6 小时额度够不够用',
+    metricLabel: '高压下最低剩余额度',
     currentValue:
       ttdP90 !== null
-        ? `${ttdP90}m 后触底 ($${fluid5h.minFutureP90Usd.toFixed(0)})`
-        : `安全 · 谷底 $${fluid5h.minFutureP90Usd.toFixed(0)} (${fluid5h.minFutureAtLabel})`,
-    thresholdText: `P90 < $${fluid5h.safetyFloorUsd} (≤45m 扩容)`,
-    formulaNote: 'R_P90(t) = R(0) + ΣΔQ_reset - μ·t - 1.28σ√t',
+        ? `预计 ${ttdP90} 分钟后不够用 (最低 $${fluid5h.minFutureP90Usd.toFixed(0)})`
+        : `够用 · 最低还剩 $${fluid5h.minFutureP90Usd.toFixed(0)} (${fluid5h.minFutureAtLabel})`,
+    thresholdText: `安全底线 $${fluid5h.safetyFloorUsd}`,
+    formulaNote: '综合当前余量 + 未来到点刷新 − 近期消耗速度',
     severity: ttdSeverity,
     diagnosis:
       ttdP90 !== null
-        ? `未来回血波峰不足以抵消当前燃尽速率（$${fluid5h.burn.ewmaHourlyUsd}/h），预计 ${ttdP90} 分钟内跌破安全水位。`
+        ? `按当前每小时消耗 $${fluid5h.burn.ewmaHourlyUsd} 测算，到点刷新的额度跟不上消耗，预计 ${ttdP90} 分钟后跌破安全线，需要补号。`
         : fluid5h.rescuedByWave
-          ? `静态线性外推会耗竭，但 +$${fluid5h.totalUpcomingInflowUsd.toFixed(0)} 确定性重置回血波峰将在触底前完成救援，无需盲目补号。`
-          : `未来 6H 内累计回血 +$${fluid5h.totalUpcomingInflowUsd.toFixed(0)}，水库全程高于安全红线 $${fluid5h.safetyFloorUsd}。`,
+          ? `虽然当前消耗较快，但未来 6 小时有 +$${fluid5h.totalUpcomingInflowUsd.toFixed(0)} 到点自动刷新恢复，能在见底前接上，不用急着买号。`
+          : `未来 6 小时累计自动恢复 +$${fluid5h.totalUpcomingInflowUsd.toFixed(0)}，全程高于 $${fluid5h.safetyFloorUsd} 安全线。`,
   }
 
   // 2) Erlang-C 排队拥塞与并发水位
@@ -1027,18 +1027,18 @@ export function evaluateAutoscalingSignals(params: {
 
   const queueSignal: QuantitativeAlertSignal = {
     id: 'erlang_c_saturation',
-    title: 'Erlang-C 并发排队阻塞概率',
-    metricLabel: 'P95 突发阻塞率 P(W>0)',
-    currentValue: `${maxFutureErlang.toFixed(1)}% · 峰值 ${queuing.peakBurstInFlight}/${queuing.effectiveCeiling} 路`,
-    thresholdText: 'P(W>0) < 3% · 占用 < 65%',
-    formulaNote: `A = λ·W̄ (W̄=${queuing.avgServiceDurationSec}s), C(c_eff, A_p95)`,
+    title: '同时请求会不会排队卡顿',
+    metricLabel: '高峰排队概率',
+    currentValue: `排队概率 ${maxFutureErlang.toFixed(1)}% · 高峰 ${queuing.peakBurstInFlight}/${queuing.effectiveCeiling} 路`,
+    thresholdText: '排队概率 < 3%',
+    formulaNote: `平均每次响应 ${queuing.avgServiceDurationSec} 秒`,
     severity: queueSeverity,
     diagnosis:
       queueSeverity === 'critical'
-        ? '突发并发接近有效健康通道上限，流式长连接已出现排队阻塞风险，需立即横向扩容槽位。'
+        ? '同时在线请求快顶满健康账号的总并发上限了，客户可能会感觉变慢或排队，建议立即加号扩并发。'
         : queueSeverity === 'warning'
-          ? '并发负载进入中水位区间，建议预热备用账号以吸收 Agent 多子任务并发尖峰。'
-          : `有效并发天花板 ${queuing.effectiveCeiling} 路远高于 P95 突发需求（${queuing.peakBurstInFlight} 路），排队概率趋近 0%。`,
+          ? '并发占用偏高，遇到多人同时跑批量任务可能短暂排队，建议提前备几个号。'
+          : `当前健康账号一共能同时扛 ${queuing.effectiveCeiling} 路请求，远高于高峰需求（${queuing.peakBurstInFlight} 路），不会排队。`,
   }
 
   // 3) 多窗口 EWMA 燃尽速率异常 Z-Score
@@ -1053,16 +1053,16 @@ export function evaluateAutoscalingSignals(params: {
 
   const burnSignal: QuantitativeAlertSignal = {
     id: 'ewma_burn_zscore',
-    title: '多窗口燃尽速率突增检测 (SRE Burn Z-Score)',
-    metricLabel: '1H / 24H 燃尽比 & Z 值',
-    currentValue: `${burnRatio.toFixed(2)}× 均值 (Z = ${burnZ >= 0 ? '+' : ''}${burnZ.toFixed(2)}σ)`,
-    thresholdText: 'Ratio < 1.5× · |Z| < 1.35σ',
-    formulaNote: `EWMA=$${fluid5h.burn.ewmaHourlyUsd}/h, σ=$${fluid5h.burn.hourlyStdUsd}/h`,
+    title: '最近 1 小时消耗有没有异常飙升',
+    metricLabel: '对比平时每小时均值',
+    currentValue: `平时的 ${burnRatio.toFixed(2)} 倍 ($${fluid5h.burn.ewmaHourlyUsd}/小时)`,
+    thresholdText: '不超过平时 1.5 倍',
+    formulaNote: `24小时平均 $${fluid5h.burn.mean24hHourlyUsd}/小时`,
     severity: burnSeverity,
     diagnosis:
       burnSeverity === 'healthy'
-        ? '近期单位小时额度消耗处于稳态分布包络内，无异常爬虫或失控循环刷量。'
-        : '近 1 小时额度燃尽显著偏离 24h 基线，请核查高消耗 API Key 或大上下文批量任务。',
+        ? '最近 1 小时的额度消耗速度和全天平均水平差不多，没有异常刷量或死循环脚本。'
+        : '最近 1 小时消耗明显比平时猛，建议看一眼是不是有大客户在跑超长批量任务。',
   }
 
   // 4) Prompt 缓存退化检测（直接决定单位请求燃尽放大倍数）
@@ -1072,16 +1072,16 @@ export function evaluateAutoscalingSignals(params: {
 
   const cacheSignal: QuantitativeAlertSignal = {
     id: 'prompt_cache_drift',
-    title: 'Prompt 缓存命中退化与燃尽放大因子',
-    metricLabel: '实测缓存率 / 额度放大',
-    currentValue: `${cacheHitPct.toFixed(1)}% (${burnAmplification.toFixed(2)}× 基准燃尽)`,
-    thresholdText: 'η_cache ≥ 88% (≤1.45× 放大)',
-    formulaNote: 'M_burn = (1 - 0.9·η_cache) / (1 - 0.9·0.95)',
+    title: '客户端缓存省流效果好不好',
+    metricLabel: '当前缓存命中率',
+    currentValue: `${cacheHitPct.toFixed(1)}% (消耗是理想值的 ${burnAmplification.toFixed(2)} 倍)`,
+    thresholdText: '缓存率 ≥ 88%',
+    formulaNote: '命中缓存的部分官方只扣 1 折额度',
     severity: cacheSeverity,
     diagnosis:
       cacheSeverity === 'healthy'
-        ? '会话前缀缓存高度复用，单次调用官方等价消耗维持在 ~$0.105 极低水平。'
-        : `缓存命中率下滑导致单笔窗口消耗放大 ${burnAmplification.toFixed(2)} 倍，优先排查未携带 Session-ID 的异常客户端。`,
+        ? '90% 以上的上下文都命中了 1 折缓存，非常省号池额度（平均每次请求只花约 $0.11）。'
+        : `缓存命中率偏低，导致每次请求多花了 ${burnAmplification.toFixed(2)} 倍额度，建议排查没走会话粘性的客户端。`,
   }
 
   // 5) 401 战损率与代理污染聚类
@@ -1097,18 +1097,18 @@ export function evaluateAutoscalingSignals(params: {
 
   const attritionSignal: QuantitativeAlertSignal = {
     id: 'attrition_401_hazard',
-    title: '401 凭证失效风险率与住宅 IP 关联污染',
-    metricLabel: '离线战损率 / 代理聚类',
-    currentValue: `${params.errorAccounts}/${totalAcc} 号 (${errRatioPct.toFixed(1)}%) · Gini ${distribution.giniCoefficient.toFixed(2)}`,
-    thresholdText: '401 战损 < 8% · 同 IP 0 双损',
-    formulaNote: `≤ ${MAX_ACCOUNTS_PER_PROXY} 号/IP 隔离约束`,
+    title: '账号掉线 (401) 与代理 IP 健康度',
+    metricLabel: '当前掉线账号占比',
+    currentValue: `${params.errorAccounts}/${totalAcc} 个掉线 (${errRatioPct.toFixed(1)}%)`,
+    thresholdText: '掉线 < 8% · 同 IP 不连坐',
+    formulaNote: `单 IP 最多绑 ${MAX_ACCOUNTS_PER_PROXY} 个号`,
     severity: attritionSeverity,
     diagnosis:
       multi401Proxies.length > 0
-        ? `检测到 ${multi401Proxies.map((p) => p.proxyName).join(', ')} 出现多账号 401 共振，建议隔离该出口 IP 并切换新静态住宅代理。`
+        ? `发现 ${multi401Proxies.map((p) => p.proxyName).join(', ')} 下有多个账号同时掉线，这个代理 IP 可能脏了，建议换新住宅 IP。`
         : params.errorAccounts > 0
-          ? `当前 ${params.errorAccounts} 个账号触发 401 离线，分散于不同代理出口（无同 IP 传染迹象），建议执行重登或按战损定额补仓。`
-          : '全池 OAuth Refresh Token 续期正常，住宅代理出口健康度 100%。',
+          ? `目前有 ${params.errorAccounts} 个号登录过期 (401)，分散在不同代理 IP 上（不是 IP 连坐封号），去号池重登或补 ${params.errorAccounts} 个新号即可。`
+          : '所有账号登录凭证与代理出口全部正常。',
   }
 
   // 综合推导自动扩容状态机决策
@@ -1170,17 +1170,17 @@ export function evaluateAutoscalingSignals(params: {
 
   const actionLabel =
     action === 'SCALE_OUT'
-      ? `触发扩容 +${recommendedPlusDelta} Plus`
+      ? `立即补号 +${recommendedPlusDelta} 个`
       : action === 'PREWARM'
-        ? `预热补仓 +${recommendedPlusDelta} Plus`
-        : '稳态保持 (HOLD)'
+        ? `建议备补 +${recommendedPlusDelta} 个`
+        : '额度充足 · 不用补号'
 
   const headline =
     action === 'SCALE_OUT'
-      ? `建议自动注入 +${recommendedPlusDelta} 个 Plus 账号与 +${recommendedProxyDelta} 个静态住宅 IP（预计边际投入 ¥${estimatedIncrementalCny}），将有效并发抬升至 ${targetEffectiveConcurrency} 路。`
+      ? `建议自动补充 +${recommendedPlusDelta} 个 Plus 账号和 +${recommendedProxyDelta} 个住宅 IP（预计花费 ¥${estimatedIncrementalCny}），把同时可接请求数提升到 ${targetEffectiveConcurrency} 路。`
       : action === 'PREWARM'
-        ? `水库与并发尚处安全带，但存在 ${params.errorAccounts} 个 401 离线损耗；建议低优预热补充 +${recommendedPlusDelta} 个 Plus 账号修复安全冗余。`
-        : `5H 水库余量、回血节奏与 Erlang-C 排队率全部处于最优区间，当前无需触发自动扩容。`
+        ? `当前额度和并发都够用，但有 ${params.errorAccounts} 个号登录失效；可以顺手重登或低优补 +${recommendedPlusDelta} 个 Plus 号留作富余。`
+        : `未来 6 小时额度余量、自动刷新节奏与并发响应都很稳，目前不需要花钱补号。`
 
   return {
     action,

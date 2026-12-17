@@ -1,28 +1,48 @@
 <template>
   <AppLayout>
-    <div v-if="isAdmin" class="inv-page">
-      <!-- 页眉 -->
-      <header class="inv-masthead">
-        <div>
-          <div class="inv-eyebrow">
-            <span class="inv-dot inv-dot--indigo"></span>
-            <span>UNIT ECONOMICS &amp; BREAK-EVEN ECONOMETRICS · 单元经济学与盈亏计量引擎</span>
+    <div v-if="isAdmin" class="inv-cockpit">
+      <!-- 顶栏：标题 + 页内三视图切换 + 成本口径与记账按钮（单行紧凑宽屏） -->
+      <header class="inv-cockpit-head">
+        <div class="inv-cockpit-title-row">
+          <h1 class="inv-cockpit-title">成本与盈亏分析</h1>
+
+          <div class="inv-segmented" role="tablist" aria-label="成本分析子视图">
+            <button
+              type="button"
+              class="inv-segmented-btn"
+              :class="{ 'inv-segmented-btn--active': activeTab === 'breakeven' }"
+              @click="activeTab = 'breakeven'"
+            >
+              回本与成本拆解
+            </button>
+            <button
+              type="button"
+              class="inv-segmented-btn"
+              :class="{ 'inv-segmented-btn--active': activeTab === 'phase' }"
+              @click="activeTab = 'phase'"
+            >
+              定价与缓存盈亏表
+            </button>
+            <button
+              type="button"
+              class="inv-segmented-btn"
+              :class="{ 'inv-segmented-btn--active': activeTab === 'ledger' }"
+              @click="activeTab = 'ledger'"
+            >
+              采购账单明细 ({{ report.rows.length }})
+            </button>
           </div>
-          <h1 class="inv-title">成本与盈亏分析</h1>
-          <p class="inv-subtitle">
-            追踪阶梯资本支出 (CapEx) 与实扣营收的动态盈亏拐点，拆解单刀真实成本瀑布、龙卷风弹性与二维定价毛利等高线相图。
-          </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-          <div class="inv-segmented" role="tablist" aria-label="核算口径">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inv-segmented" role="group" aria-label="成本核算方式">
             <button
               type="button"
               class="inv-segmented-btn"
               :class="{ 'inv-segmented-btn--active': accountingMode === 'accrued' }"
               @click="accountingMode = 'accrued'"
             >
-              权责摊销
+              按天分摊成本
             </button>
             <button
               type="button"
@@ -30,334 +50,366 @@
               :class="{ 'inv-segmented-btn--active': accountingMode === 'cash' }"
               @click="accountingMode = 'cash'"
             >
-              现金回本
+              按总付现成本
             </button>
           </div>
 
-          <button type="button" class="inv-btn-ghost" @click="exportLedgerCsv">
-            <span>导出台账 CSV</span>
+          <button
+            type="button"
+            class="inv-btn-ghost !py-1.5 !px-3 !text-xs"
+            @click="exportLedgerCsv"
+          >
+            <span>导出 CSV</span>
           </button>
 
-          <button type="button" class="inv-btn-primary" @click="openAddModal">
-            <span>+ 记录支出</span>
+          <button
+            type="button"
+            class="inv-btn-primary !py-1.5 !px-3 !text-xs"
+            @click="openAddModal"
+          >
+            <span>+ 记一笔支出</span>
           </button>
         </div>
       </header>
 
-      <!-- 页内三域量化分析下划线二级 Tab -->
-      <div class="inv-inner-tabs" role="tablist">
-        <button
-          type="button"
-          class="inv-inner-tab"
-          :class="{ 'inv-inner-tab--active': activeTab === 'breakeven' }"
-          @click="activeTab = 'breakeven'"
-        >
-          盈亏拐点与成本归因
-        </button>
-        <button
-          type="button"
-          class="inv-inner-tab"
-          :class="{ 'inv-inner-tab--active': activeTab === 'phase' }"
-          @click="activeTab = 'phase'"
-        >
-          二维定价相图与扩容沙盘
-        </button>
-        <button
-          type="button"
-          class="inv-inner-tab"
-          :class="{ 'inv-inner-tab--active': activeTab === 'ledger' }"
-          @click="activeTab = 'ledger'"
-        >
-          分批采购台账与存活效率
-        </button>
-      </div>
-
-      <!-- 4 栏核心单元经济学指标带 -->
-      <section class="inv-kpi-band" aria-label="成本与盈亏核心计量指标">
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">全额现金回本拐点 (Break-Even t*)</span>
-          <div class="inv-kpi-value">
+      <!-- 第一排：4 张大白话盈利与成本卡片 -->
+      <section class="inv-kpi-strip" aria-label="核心成本与盈利指标">
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>全额回本用时</span>
+            <ChartHelpPopover
+              title="全额回本用时怎么算的？"
+              what="从第一批账号上线开始算，累计实收金额什么时候超过你买号、买代理、买服务器掏出去的全部现金（¥1,272）。"
+              :how="[
+                '一旦跨过这个时间点，后面跑出来的每一分钱（扣除后续补号费）都是纯赚；',
+                '你在下方切换 0.10x ~ 0.40x 售价倍率时，这个回本时间也会实时跟着变。',
+              ]"
+            />
+          </div>
+          <div class="inv-kpi-card-val">
             <template v-if="breakeven.breakEvenHoursCash !== null">
-              T+{{ breakeven.breakEvenHoursCash }}<span class="inv-kpi-unit">h</span>
+              上线 {{ breakeven.breakEvenHoursCash }} 小时
             </template>
             <template v-else>测算中</template>
           </div>
-          <div class="inv-kpi-meta">
+          <div class="inv-kpi-card-sub">
             <span
               class="inv-dot"
               :class="breakeven.currentNetCashProfitCny >= 0 ? 'inv-dot--emerald' : 'inv-dot--amber'"
             ></span>
-            <span>
-              {{ breakeven.breakEvenIsProjected ? '外推预计达标' : '已跨越现金平衡线' }}
-            </span>
+            <span>{{ breakeven.breakEvenIsProjected ? '按当前速度预计回本' : '全部现金投入已赚回' }}</span>
             <span>·</span>
-            <span>阈值 ${{ breakeven.breakEvenOfficialUsd.toFixed(0) }} 官方等价</span>
+            <span>跑满 ${{ breakeven.breakEvenOfficialUsd.toFixed(0) }} 官方额度即回本</span>
           </div>
         </div>
 
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">
-            {{ accountingMode === 'accrued' ? '权责单刀真实净成本' : '现金沉没单刀成本' }}
-          </span>
-          <div class="inv-kpi-value">
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>每 $1 官方额度真实成本</span>
+            <ChartHelpPopover
+              title="每 $1 官方额度花你多少人民币？"
+              what="衡量你号池拿货与运营效率的最核心指标：交付客户价值 $1（约 ¥6.73）的官方额度，你自己实际花了几毛钱。"
+              :how="[
+                '「按天分摊」只算已过去这几天的号租和机器折旧（约 ¥0.079 / $1）；',
+                '「按总付现」把还没用完的整月买号钱 ¥1,272 全算进来（约 ¥0.452 / $1）；',
+                '哪怕按最严格的「总付现」算，也远低于你卖给客户的 0.30x（约 ¥2.02 / $1）。',
+              ]"
+            />
+          </div>
+          <div class="inv-kpi-card-val">
             ¥{{
               (accountingMode === 'accrued'
                 ? report.accruedUnitCnyPerUsd
                 : report.cashUnitCnyPerUsd
               ).toFixed(3)
-            }}<span class="inv-kpi-unit">/ $</span>
+            }}
+            <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">/ $1 额度</span>
           </div>
-          <div class="inv-kpi-meta">
+          <div class="inv-kpi-card-sub">
             <span>
-              折合
+              仅相当于官方价
               {{
                 (accountingMode === 'accrued'
                   ? report.accruedEffectiveMultiplier
                   : report.cashEffectiveMultiplier
                 ).toFixed(3)
-              }}x 官方价
+              }}x
             </span>
             <span>·</span>
-            <span>总支出 {{ formatCny(report.totalCashCny) }}</span>
+            <span>总付现 {{ formatCny(report.totalCashCny) }}</span>
           </div>
         </div>
 
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">
-            当前累计净利 ({{ breakevenMultiplier.toFixed(2) }}x 口径)
-          </span>
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>当前累计净赚 ({{ breakevenMultiplier.toFixed(2) }}x 售价)</span>
+            <ChartHelpPopover
+              title="当前累计净赚"
+              what="累计向客户实收的总金额，减去你的成本之后的净落袋利润。"
+              :how="[
+                '右上角选「按天分摊成本」看的是经营净利；',
+                '选「按总付现成本」看的是把买号本金 ¥1,272 全扣完后净落袋的现金；',
+                '回本倍数 = 累计实收 ÷ 总付现本金。',
+              ]"
+            />
+          </div>
           <div
-            class="inv-kpi-value"
-            :style="{
-              color:
-                activeNetProfitCny >= 0 ? 'var(--inv-ink)' : 'var(--inv-rose)',
-            }"
+            class="inv-kpi-card-val"
+            :style="{ color: activeNetProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)' }"
           >
             {{ activeNetProfitCny >= 0 ? '+' : '' }}{{ formatCny(activeNetProfitCny, 0) }}
           </div>
-          <div class="inv-kpi-meta">
+          <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--emerald"></span>
-            <span>现金回本 {{ (breakeven.currentRevenueCny / Math.max(1, report.totalCashCny)).toFixed(2) }}×</span>
+            <span>本金已赚回 {{ (breakeven.currentRevenueCny / Math.max(1, report.totalCashCny)).toFixed(2) }} 倍</span>
             <span>·</span>
-            <span>累计营收 {{ formatCny(breakeven.currentRevenueCny, 0) }}</span>
+            <span>累计实收 {{ formatCny(breakeven.currentRevenueCny, 0) }}</span>
           </div>
         </div>
 
-        <div class="inv-kpi-item">
-          <span class="inv-kpi-label">日均净现金流与 30D 外推毛利</span>
-          <div class="inv-kpi-value">
-            {{ formatCny(breakeven.projected30dNetProfitCny, 0) }}
-            <span class="inv-kpi-unit">/ 30d</span>
+        <div class="inv-kpi-card">
+          <div class="inv-kpi-card-top">
+            <span>按当前速度 30 天预计净赚</span>
+            <ChartHelpPopover
+              title="30 天预计净赚怎么推算的？"
+              what="按照这几天真实的日均收入速度，扣除整月号源与服务器开支后，跑满 30 天预计能赚多少钱。"
+              :how="[
+                '日均实收根据生产日志真实消耗速率折算；',
+                '如果后续客户增加或掉线率变化，可切到「定价与缓存盈亏表」拖动滑块做精细测算。',
+              ]"
+              align="right"
+            />
           </div>
-          <div class="inv-kpi-meta">
-            <span>日营收 {{ formatCny(breakeven.dailyRevenueRunRateCny, 0) }}</span>
+          <div class="inv-kpi-card-val">
+            {{ formatCny(breakeven.projected30dNetProfitCny, 0) }}
+            <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">/ 月</span>
+          </div>
+          <div class="inv-kpi-card-sub">
+            <span>日均实收 {{ formatCny(breakeven.dailyRevenueRunRateCny, 0) }}</span>
             <span>·</span>
-            <span>日摊销成本 {{ formatCny(breakeven.dailyAccruedCostRunRateCny, 1) }}</span>
+            <span>日均分摊成本 {{ formatCny(breakeven.dailyAccruedCostRunRateCny, 1) }}</span>
           </div>
         </div>
       </section>
 
-      <!-- ==================== TAB 1：盈亏拐点曲线 + 成本瀑布归因 + 龙卷风敏感度 ==================== -->
+      <!-- ==================== 视图 1：回本曲线 + 每 $1 成本拆解 + 利润影响因素排行 ==================== -->
       <template v-if="activeTab === 'breakeven'">
-        <!-- 图 1：阶梯资本投入 CapEx vs 累计实扣营收与盈亏拐点轨迹曲线 -->
-        <section class="inv-econ-panel" aria-label="阶梯投入成本与累计营收盈亏平衡轨迹">
-          <div class="inv-econ-head">
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 class="inv-section-title">
-                  投入成本阶梯 (Step-CapEx) vs 累计实扣营收与盈亏平衡轨迹
-                </h2>
-                <span class="inv-formula-tag">
-                  π(t) = U_off(t)·m_sell·FX − Σ C_batch·𝟙(t ≥ t_batch)
-                </span>
+        <!-- 上排宽屏 7 + 5 双栏：左 7 列「投入成本 vs 累计收入回本曲线」 + 右 5 列「每 $1 额度成本花在哪了」 -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <!-- 左 7 列：回本曲线 -->
+          <div class="inv-bento-card lg:col-span-7">
+            <div class="inv-bento-head">
+              <div class="inv-bento-title">
+                <span>投入成本 vs 累计收入（回本拐点曲线）</span>
+                <ChartHelpPopover
+                  title="这张回本曲线怎么看？"
+                  what="直观对比「你分批掏出去买号买机器的钱」和「客户调用累计付给你的钱」。"
+                  :how="[
+                    '红色阶梯线：每次补号或买机器，成本线就会往上跳一格（目前停在 ¥1,272）；',
+                    '蓝紫色上升线：累计收到的钱（虚线部分是未来 48 小时预计收入）；',
+                    '绿点（回本点）：蓝线穿过红线的那一刻，你的本金就全部赚回来了！右上角可试着切换 0.10x~0.40x 看降价后多久回本。',
+                  ]"
+                />
               </div>
-              <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                玫红阶梯线还原分批补号与基建投入时刻，钴靛蓝曲线为累计实扣营收及未来 7 日预测扇区；切换右上角倍率可实时观察盈亏拐点漂移。
-              </p>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="hidden sm:flex items-center gap-2.5 text-[11px]" style="color: var(--inv-muted)">
+                  <span class="inline-flex items-center gap-1">
+                    <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
+                    <span>累计实收</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <span class="inline-block h-0.5 w-3" style="background: var(--inv-rose)"></span>
+                    <span>买号与机器总投入</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-muted)"></span>
+                    <span>按天分摊成本</span>
+                  </span>
+                </div>
+
+                <div class="inv-segmented" role="group" aria-label="试算不同售价倍率">
+                  <button
+                    v-for="m in [0.1, 0.2, 0.3, 0.4]"
+                    :key="m"
+                    type="button"
+                    class="inv-segmented-btn !py-0.5 !px-2 !text-[11px]"
+                    :class="{ 'inv-segmented-btn--active': Math.abs(breakevenMultiplier - m) < 0.01 }"
+                    @click="breakevenMultiplier = m"
+                  >
+                    {{ m.toFixed(2) }}x
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
-              <div class="flex items-center gap-3 text-xs" style="color: var(--inv-muted)">
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="inline-block h-0.5 w-3.5" style="background: var(--inv-accent)"></span>
-                  <span>累计实扣营收 (+48h 外推)</span>
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="inline-block h-0.5 w-3.5" style="background: var(--inv-rose)"></span>
-                  <span>阶梯累计现金投入</span>
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="inline-block h-0.5 w-3.5 border-t border-dashed" style="border-color: var(--inv-muted)"></span>
-                  <span>连续权责摊销成本</span>
-                </span>
-              </div>
-
-              <div class="inv-segmented" role="group" aria-label="模拟售卖倍率">
-                <button
-                  v-for="m in [0.1, 0.2, 0.3, 0.4]"
-                  :key="m"
-                  type="button"
-                  class="inv-segmented-btn"
-                  :class="{ 'inv-segmented-btn--active': Math.abs(breakevenMultiplier - m) < 0.01 }"
-                  @click="breakevenMultiplier = m"
+            <svg class="w-full h-[184px] overflow-visible select-none" viewBox="0 0 740 184">
+              <g v-for="tk in beGeom.yTicks" :key="tk.val">
+                <line
+                  x1="48"
+                  :y1="tk.y"
+                  x2="726"
+                  :y2="tk.y"
+                  stroke="var(--inv-hairline)"
+                  stroke-width="1"
+                />
+                <text
+                  x="42"
+                  :y="tk.y + 3.5"
+                  text-anchor="end"
+                  class="fill-[var(--inv-faint)] text-[9.5px] font-mono"
                 >
-                  {{ m.toFixed(2) }}x
-                </button>
-              </div>
-            </div>
+                  ¥{{ tk.label }}
+                </text>
+              </g>
+
+              <!-- 未来 48h 收入波动范围 -->
+              <path :d="beGeom.forecastFanPath" fill="var(--inv-accent)" opacity="0.11" />
+
+              <!-- 按天分摊成本虚线 -->
+              <path
+                :d="beGeom.accruedLinePath"
+                fill="none"
+                stroke="var(--inv-muted)"
+                stroke-width="1.3"
+                stroke-dasharray="4 3"
+                opacity="0.7"
+              />
+
+              <!-- 分批现金总投入红线 -->
+              <path
+                :d="beGeom.capexStepPath"
+                fill="none"
+                stroke="var(--inv-rose)"
+                stroke-width="2"
+                opacity="0.9"
+              />
+
+              <!-- 历史累计实收 -->
+              <path
+                :d="beGeom.histRevPath"
+                fill="none"
+                stroke="var(--inv-accent)"
+                stroke-width="2.3"
+                stroke-linecap="round"
+              />
+
+              <!-- 未来 48h 预计实收 -->
+              <path
+                :d="beGeom.forecastRevPath"
+                fill="none"
+                stroke="var(--inv-accent)"
+                stroke-width="2"
+                stroke-dasharray="5 3.5"
+              />
+
+              <!-- 当前时刻分割线 -->
+              <line
+                :x1="beGeom.nowX"
+                y1="14"
+                :x2="beGeom.nowX"
+                y2="160"
+                stroke="var(--inv-ink)"
+                stroke-opacity="0.22"
+                stroke-dasharray="3 3"
+              />
+              <circle
+                :cx="beGeom.nowX"
+                :cy="beGeom.nowRevY"
+                r="4"
+                fill="var(--inv-stage-bg)"
+                stroke="var(--inv-accent)"
+                stroke-width="2.2"
+              />
+
+              <!-- 回本交汇点标注 -->
+              <g v-if="beGeom.crossover">
+                <circle
+                  :cx="beGeom.crossover.x"
+                  :cy="beGeom.crossover.y"
+                  r="7"
+                  fill="var(--inv-emerald)"
+                  opacity="0.2"
+                />
+                <circle
+                  :cx="beGeom.crossover.x"
+                  :cy="beGeom.crossover.y"
+                  r="3.8"
+                  fill="var(--inv-emerald)"
+                  stroke="var(--inv-stage-bg)"
+                  stroke-width="1.5"
+                />
+                <rect
+                  :x="Math.min(585, Math.max(54, beGeom.crossover.x - 62))"
+                  :y="Math.max(14, beGeom.crossover.y - 25)"
+                  width="124"
+                  height="17"
+                  rx="4"
+                  fill="var(--inv-ink)"
+                />
+                <text
+                  :x="Math.min(585, Math.max(54, beGeom.crossover.x - 62)) + 62"
+                  :y="Math.max(14, beGeom.crossover.y - 25) + 11.5"
+                  text-anchor="middle"
+                  fill="var(--inv-stage-bg)"
+                  class="text-[9.5px] font-semibold font-mono"
+                >
+                  {{ breakeven.breakEvenHoursCash }}h 赚回全部本金
+                </text>
+              </g>
+
+              <!-- X 轴刻度 -->
+              <text
+                v-for="xl in beGeom.xLabels"
+                :key="xl.idx"
+                :x="xl.x"
+                y="177"
+                text-anchor="middle"
+                class="fill-[var(--inv-faint)] text-[9.5px] font-mono"
+              >
+                {{ xl.label }}
+              </text>
+            </svg>
           </div>
 
-          <svg class="w-full h-[252px] overflow-visible select-none" viewBox="0 0 920 252">
-            <!-- 水平网格线 -->
-            <g v-for="tk in beGeom.yTicks" :key="tk.val">
-              <line
-                x1="58"
-                :y1="tk.y"
-                x2="904"
-                :y2="tk.y"
-                stroke="var(--inv-hairline)"
-                stroke-width="1"
-              />
-              <text
-                x="50"
-                :y="tk.y + 3.5"
-                text-anchor="end"
-                class="fill-[var(--inv-faint)] text-[10.5px]"
-                style="font-family: var(--inv-font-mono)"
-              >
-                ¥{{ tk.label }}
-              </text>
-            </g>
-
-            <!-- 未来 7d 营收预测置信扇区 -->
-            <path :d="beGeom.forecastFanPath" fill="var(--inv-accent)" opacity="0.11" />
-
-            <!-- 连续权责摊销成本虚线 -->
-            <path
-              :d="beGeom.accruedLinePath"
-              fill="none"
-              stroke="var(--inv-muted)"
-              stroke-width="1.4"
-              stroke-dasharray="4 3"
-              opacity="0.7"
-            />
-
-            <!-- 阶梯式累计现金投入 CapEx 红线 -->
-            <path
-              :d="beGeom.capexStepPath"
-              fill="none"
-              stroke="var(--inv-rose)"
-              stroke-width="2"
-              opacity="0.9"
-            />
-
-            <!-- 历史实测营收实线 -->
-            <path
-              :d="beGeom.histRevPath"
-              fill="none"
-              stroke="var(--inv-accent)"
-              stroke-width="2.35"
-              stroke-linecap="round"
-            />
-
-            <!-- 外推营收虚线 -->
-            <path
-              :d="beGeom.forecastRevPath"
-              fill="none"
-              stroke="var(--inv-accent)"
-              stroke-width="2.1"
-              stroke-dasharray="5 3.5"
-            />
-
-            <!-- NOW 当前时刻标尺 -->
-            <line
-              :x1="beGeom.nowX"
-              y1="16"
-              :x2="beGeom.nowX"
-              y2="220"
-              stroke="var(--inv-ink)"
-              stroke-opacity="0.25"
-              stroke-dasharray="3 3"
-            />
-            <circle
-              :cx="beGeom.nowX"
-              :cy="beGeom.nowRevY"
-              r="4.2"
-              fill="var(--inv-stage-bg)"
-              stroke="var(--inv-accent)"
-              stroke-width="2.3"
-            />
-
-            <!-- 盈亏平衡交汇拐点高亮标注 -->
-            <g v-if="beGeom.crossover">
-              <circle
-                :cx="beGeom.crossover.x"
-                :cy="beGeom.crossover.y"
-                r="8"
-                fill="var(--inv-emerald)"
-                opacity="0.18"
-              />
-              <circle
-                :cx="beGeom.crossover.x"
-                :cy="beGeom.crossover.y"
-                r="4.2"
-                fill="var(--inv-emerald)"
-                stroke="var(--inv-stage-bg)"
-                stroke-width="1.6"
-              />
-              <rect
-                :x="Math.min(730, Math.max(64, beGeom.crossover.x - 68))"
-                :y="Math.max(18, beGeom.crossover.y - 28)"
-                width="142"
-                height="19"
-                rx="5"
-                fill="var(--inv-ink)"
-              />
-              <text
-                :x="Math.min(730, Math.max(64, beGeom.crossover.x - 68)) + 71"
-                :y="Math.max(18, beGeom.crossover.y - 28) + 13"
-                text-anchor="middle"
-                fill="var(--inv-stage-bg)"
-                class="text-[10px] font-semibold"
-                style="font-family: var(--inv-font-mono)"
-              >
-                盈亏拐点 T+{{ breakeven.breakEvenHoursCash }}h
-              </text>
-            </g>
-
-            <!-- X 轴刻度 -->
-            <text
-              v-for="xl in beGeom.xLabels"
-              :key="xl.idx"
-              :x="xl.x"
-              y="242"
-              text-anchor="middle"
-              class="fill-[var(--inv-faint)] text-[10.5px]"
-              style="font-family: var(--inv-font-mono)"
-            >
-              {{ xl.label }}
-            </text>
-          </svg>
-        </section>
-
-        <!-- 下部双栏：左「单刀成本构成瀑布桥接图」 + 右「龙卷风单因素弹性归因图」 -->
-        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <!-- 左：Unit Cost Waterfall Bridge -->
-          <div class="inv-econ-panel">
-            <div class="inv-econ-head">
-              <div>
-                <h2 class="inv-section-title">单刀算力真实成本瀑布桥接图 (¥ / $1 官方等价)</h2>
-                <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                  拆解从理论满载纯号底价到实测净成本的四大摩擦损耗，并与 {{ breakevenMultiplier.toFixed(2) }}x 实扣单刀营收对标。
-                </p>
+          <!-- 右 5 列：每 $1 额度成本拆解瀑布图 -->
+          <div class="inv-bento-card lg:col-span-5">
+            <div class="inv-bento-head">
+              <div class="inv-bento-title">
+                <span>每 $1 官方额度成本花在哪了</span>
+                <ChartHelpPopover
+                  title="成本拆解图怎么看？"
+                  what="把每交付 $1 官方额度的成本一层层拆开，看清楚钱到底损耗在哪个环节，并和你的售价对比。"
+                  :how="[
+                    '最左边是假定 Plus 号 24 小时不眠不休 100% 跑满的极限底价（约 2 分钱）；',
+                    '中间依次加上：夜间没人用的空闲损耗、Pro 5x 大号分摊、401 掉线损耗、代理与服务器费用；',
+                    '倒数第二根蓝柱是你的真实总成本，最右边绿柱是你收客户的钱——两根柱子的高度差就是你的暴利空间！',
+                  ]"
+                  align="right"
+                />
               </div>
+              <span class="text-[11px] font-medium" style="color: var(--inv-emerald)">
+                毛利率
+                {{
+                  breakevenMultiplier * report.fxCnyPerUsd > 0
+                    ? (
+                        ((breakevenMultiplier * report.fxCnyPerUsd -
+                          (accountingMode === 'accrued'
+                            ? report.accruedUnitCnyPerUsd
+                            : report.cashUnitCnyPerUsd)) /
+                          (breakevenMultiplier * report.fxCnyPerUsd)) *
+                        100
+                      ).toFixed(1)
+                    : '0'
+                }}%
+              </span>
             </div>
 
-            <svg class="w-full h-[228px] overflow-visible select-none" viewBox="0 0 470 228">
+            <svg class="w-full h-[184px] overflow-visible select-none" viewBox="0 0 470 184">
               <line
-                v-for="gy in [26, 72, 118, 164]"
+                v-for="gy in [22, 62, 102, 142]"
                 :key="gy"
-                x1="38"
+                x1="18"
                 :y1="gy"
                 x2="456"
                 :y2="gy"
@@ -365,7 +417,6 @@
               />
 
               <g v-for="(col, idx) in waterfallGeom.cols" :key="col.key">
-                <!-- 阶梯桥接虚线 -->
                 <line
                   v-if="idx > 0 && idx < waterfallGeom.cols.length - 1"
                   :x1="waterfallGeom.cols[idx - 1].x + waterfallGeom.cols[idx - 1].w"
@@ -381,220 +432,239 @@
                   :y="col.topY"
                   :width="col.w"
                   :height="Math.max(3, col.barH)"
-                  rx="4"
+                  rx="3.5"
                   :fill="col.fill"
                 />
 
                 <text
                   :x="col.x + col.w / 2"
-                  :y="Math.max(14, col.topY - 5)"
+                  :y="Math.max(12, col.topY - 4)"
                   text-anchor="middle"
-                  class="fill-[var(--inv-ink)] text-[9.5px] font-semibold"
-                  style="font-family: var(--inv-font-mono)"
+                  class="fill-[var(--inv-ink)] text-[9px] font-semibold font-mono"
                 >
                   {{ col.valText }}
                 </text>
 
                 <text
                   :x="col.x + col.w / 2"
-                  y="186"
+                  y="160"
                   text-anchor="middle"
-                  class="fill-[var(--inv-ink-secondary)] text-[9.5px] font-medium"
+                  class="fill-[var(--inv-ink-secondary)] text-[9px] font-medium"
                 >
                   {{ col.shortLabel }}
                 </text>
                 <text
                   :x="col.x + col.w / 2"
-                  y="200"
+                  y="173"
                   text-anchor="middle"
-                  class="fill-[var(--inv-faint)] text-[8.5px]"
+                  class="fill-[var(--inv-faint)] text-[8px]"
                 >
                   {{ col.sublabel }}
                 </text>
               </g>
 
-              <line x1="34" y1="168" x2="458" y2="168" stroke="var(--inv-border-strong)" />
+              <line x1="16" y1="145" x2="458" y2="145" stroke="var(--inv-border-strong)" />
             </svg>
           </div>
+        </section>
 
-          <!-- 右：Tornado Sensitivity Attribution -->
-          <div class="inv-econ-panel">
-            <div class="inv-econ-head">
-              <div>
-                <h2 class="inv-section-title">月度净毛利龙卷风敏感度归因 (Tornado Elasticity)</h2>
-                <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                  在 {{ simInput.seats }} 席固定包月契约基线（月利 {{ formatCny(tornadoBars[0]?.baselineProfitCny ?? 0, 0) }}）下，单变量扰动的双向冲击排序。
-                </p>
-              </div>
+        <!-- 下排宽屏双列 2×3：哪些因素最影响每月利润 -->
+        <section class="inv-bento-card">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>哪些因素最影响你的每月利润？（影响大小排行）</span>
+              <ChartHelpPopover
+                title="利润影响因素排行怎么看？"
+                what="排在越前面的因素，一旦发生波动，对你每月少赚或多赚的影响越大，帮你抓大放小。"
+                :how="[
+                  '中间竖线代表当前基准每月利润；',
+                  '往左的红条越长，代表这件事变差时你会少赚越多（比如客户端不走缓存、或者被迫降价）；',
+                  '往右的蓝条越长，代表这件事做好后你能多赚越多。你会发现「控制客户端缓存率」比「买号便宜几块钱」重要得多！',
+                ]"
+              />
             </div>
+            <span class="text-xs tabular-nums" style="color: var(--inv-muted)">
+              按 {{ simInput.seats }} 人团队基准测算（月净赚 {{ formatCny(tornadoBars[0]?.baselineProfitCny ?? 0, 0) }}）
+            </span>
+          </div>
 
-            <div class="flex flex-col gap-3 mt-1">
-              <div v-for="bar in tornadoBars" :key="bar.key" class="flex flex-col gap-1">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-medium" style="color: var(--inv-ink)">{{ bar.label }}</span>
-                  <span class="font-mono text-[11px] tabular-nums" style="color: var(--inv-muted)">
-                    振幅 Δ¥{{ Math.round(bar.swingCny).toLocaleString() }}
-                  </span>
-                </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5">
+            <div v-for="(bar, idx) in tornadoBars" :key="bar.key" class="flex flex-col gap-0.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium" style="color: var(--inv-ink)">
+                  <span class="font-mono text-[11px] mr-1" style="color: var(--inv-faint)">#{{ idx + 1 }}</span>
+                  {{ bar.label }}
+                </span>
+                <span class="font-mono text-[11px] tabular-nums" style="color: var(--inv-muted)">
+                  波动差 ¥{{ Math.round(bar.swingCny).toLocaleString() }}
+                </span>
+              </div>
 
-                <div class="relative h-5 w-full rounded-md overflow-hidden" style="background: var(--inv-surface-subtle)">
-                  <!-- 中心基线轴 -->
-                  <div
-                    class="absolute top-0 bottom-0 w-px z-10"
-                    style="left: 50%; background: var(--inv-ink); opacity: 0.32"
-                  ></div>
+              <div class="relative h-4 w-full rounded overflow-hidden" style="background: var(--inv-surface-subtle)">
+                <div
+                  class="absolute top-0 bottom-0 w-px z-10"
+                  style="left: 50%; background: var(--inv-ink); opacity: 0.3"
+                ></div>
 
-                  <!-- 负向冲击条 (左) -->
-                  <div
-                    v-if="bar.deltaDownCny < 0"
-                    class="absolute top-1 bottom-1 rounded-l"
-                    :style="{
-                      right: '50%',
-                      width: `${Math.min(48, (Math.abs(bar.deltaDownCny) / tornadoMaxAbs) * 48)}%`,
-                      background: 'var(--inv-rose)',
-                      opacity: 0.82,
-                    }"
-                  ></div>
+                <div
+                  v-if="bar.deltaDownCny < 0"
+                  class="absolute top-0.5 bottom-0.5 rounded-l"
+                  :style="{
+                    right: '50%',
+                    width: `${Math.min(48, (Math.abs(bar.deltaDownCny) / tornadoMaxAbs) * 48)}%`,
+                    background: 'var(--inv-rose)',
+                    opacity: 0.82,
+                  }"
+                ></div>
 
-                  <!-- 正向收益条 (右) -->
-                  <div
-                    v-if="bar.deltaUpCny > 0"
-                    class="absolute top-1 bottom-1 rounded-r"
-                    :style="{
-                      left: '50%',
-                      width: `${Math.min(48, (bar.deltaUpCny / tornadoMaxAbs) * 48)}%`,
-                      background: 'var(--inv-accent)',
-                      opacity: 0.86,
-                    }"
-                  ></div>
-                </div>
+                <div
+                  v-if="bar.deltaUpCny > 0"
+                  class="absolute top-0.5 bottom-0.5 rounded-r"
+                  :style="{
+                    left: '50%',
+                    width: `${Math.min(48, (bar.deltaUpCny / tornadoMaxAbs) * 48)}%`,
+                    background: 'var(--inv-accent)',
+                    opacity: 0.86,
+                  }"
+                ></div>
+              </div>
 
-                <div class="flex justify-between text-[10.5px] tabular-nums" style="color: var(--inv-faint)">
-                  <span>
-                    ↓ {{ bar.lowScenarioLabel }} ({{ bar.deltaDownCny >= 0 ? '+' : '' }}¥{{ Math.round(bar.deltaDownCny).toLocaleString() }})
-                  </span>
-                  <span>
-                    ↑ {{ bar.highScenarioLabel }} (+¥{{ Math.round(bar.deltaUpCny).toLocaleString() }})
-                  </span>
-                </div>
+              <div class="flex justify-between text-[10.5px] tabular-nums" style="color: var(--inv-faint)">
+                <span>
+                  ↓ {{ bar.lowScenarioLabel }} ({{ bar.deltaDownCny >= 0 ? '+' : '' }}¥{{ Math.round(bar.deltaDownCny).toLocaleString() }})
+                </span>
+                <span>
+                  ↑ {{ bar.highScenarioLabel }} (+¥{{ Math.round(bar.deltaUpCny).toLocaleString() }})
+                </span>
               </div>
             </div>
           </div>
         </section>
       </template>
 
-      <!-- ==================== TAB 2：二维定价毛利等高线相图与扩容沙盘 ==================== -->
-      <section v-else-if="activeTab === 'phase'" class="inv-cost-split inv-cost-split--sandbox">
-        <!-- 左：团队参数与自动扩容 BOM 清单 -->
-        <div class="inv-panel-subtle flex flex-col gap-5 self-start">
+      <!-- ==================== 视图 2：定价与缓存盈亏速查表（宽屏 4 + 8 单屏） ==================== -->
+      <section v-else-if="activeTab === 'phase'" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左 4 列：团队规模与成本滑块 -->
+        <div class="inv-bento-card lg:col-span-4 justify-between gap-3">
           <div>
-            <h2 class="inv-section-title">目标负载与成本边界参数</h2>
-            <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-              拖动滑块实时重算右侧二维盈亏等高线相图与零利润临界线 (π = 0)。
-            </p>
+            <div class="inv-bento-head">
+              <div class="inv-bento-title">
+                <span>客户规模与拿货成本试算</span>
+                <ChartHelpPopover
+                  title="左边这组滑块怎么用？"
+                  what="准备接新团队或改价前，拖一下人数、调用频率和买号单价，系统自动帮你算需要配多少个 Plus 号和代理 IP。"
+                  :how="[
+                    '右侧的盈亏速查表会跟着你的滑块实时重算；',
+                    '默认严格按「1 个住宅代理 IP 最多绑 4 个号」配齐防封代理成本。',
+                  ]"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-x-3.5 gap-y-3 mt-1">
+              <label class="inv-slider-group">
+                <div class="flex justify-between text-xs">
+                  <span style="color: var(--inv-muted)">使用人数</span>
+                  <span class="font-semibold tabular-nums">{{ simInput.seats }} 人</span>
+                </div>
+                <input v-model.number="simInput.seats" type="range" min="5" max="300" step="5" class="inv-range" />
+              </label>
+
+              <label class="inv-slider-group">
+                <div class="flex justify-between text-xs">
+                  <span style="color: var(--inv-muted)">每人每天调用</span>
+                  <span class="font-semibold tabular-nums">{{ simInput.dailyReqsPerSeat }} 次</span>
+                </div>
+                <input v-model.number="simInput.dailyReqsPerSeat" type="range" min="40" max="500" step="10" class="inv-range" />
+              </label>
+
+              <label class="inv-slider-group">
+                <div class="flex justify-between text-xs">
+                  <span style="color: var(--inv-muted)">预计缓存率</span>
+                  <span class="font-semibold tabular-nums">{{ simInput.cacheHitPct }}%</span>
+                </div>
+                <input v-model.number="simInput.cacheHitPct" type="range" min="50" max="98" step="1" class="inv-range" />
+              </label>
+
+              <label class="inv-slider-group">
+                <div class="flex justify-between text-xs">
+                  <span style="color: var(--inv-muted)">超长对话占比</span>
+                  <span class="font-semibold tabular-nums">{{ simInput.longContextPct }}%</span>
+                </div>
+                <input v-model.number="simInput.longContextPct" type="range" min="0" max="45" step="1" class="inv-range" />
+              </label>
+
+              <label class="inv-slider-group">
+                <div class="flex justify-between text-xs">
+                  <span style="color: var(--inv-muted)">每月掉线预留</span>
+                  <span class="font-semibold tabular-nums">{{ simInput.attritionPct }}%</span>
+                </div>
+                <input v-model.number="simInput.attritionPct" type="range" min="0" max="40" step="2" class="inv-range" />
+              </label>
+
+              <label class="inv-slider-group">
+                <div class="flex justify-between text-xs">
+                  <span style="color: var(--inv-muted)">Plus 拿货单价</span>
+                  <span class="font-semibold tabular-nums">¥{{ simInput.plusUnitCostCny.toFixed(1) }}</span>
+                </div>
+                <input v-model.number="simInput.plusUnitCostCny" type="range" min="4" max="35" step="0.5" class="inv-range" />
+              </label>
+            </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label class="inv-slider-group">
-              <div class="flex justify-between text-xs">
-                <span style="color: var(--inv-muted)">接入研发席位</span>
-                <span class="font-semibold tabular-nums">{{ simInput.seats }} 人</span>
-              </div>
-              <input v-model.number="simInput.seats" type="range" min="5" max="300" step="5" class="inv-range" />
-            </label>
-
-            <label class="inv-slider-group">
-              <div class="flex justify-between text-xs">
-                <span style="color: var(--inv-muted)">人均日调用频次</span>
-                <span class="font-semibold tabular-nums">{{ simInput.dailyReqsPerSeat }} 次/日</span>
-              </div>
-              <input v-model.number="simInput.dailyReqsPerSeat" type="range" min="40" max="500" step="10" class="inv-range" />
-            </label>
-
-            <label class="inv-slider-group">
-              <div class="flex justify-between text-xs">
-                <span style="color: var(--inv-muted)">基准缓存命中率</span>
-                <span class="font-semibold tabular-nums">{{ simInput.cacheHitPct }}%</span>
-              </div>
-              <input v-model.number="simInput.cacheHitPct" type="range" min="50" max="98" step="1" class="inv-range" />
-            </label>
-
-            <label class="inv-slider-group">
-              <div class="flex justify-between text-xs">
-                <span style="color: var(--inv-muted)">&gt;272K 长上下文占比</span>
-                <span class="font-semibold tabular-nums">{{ simInput.longContextPct }}%</span>
-              </div>
-              <input v-model.number="simInput.longContextPct" type="range" min="0" max="45" step="1" class="inv-range" />
-            </label>
-
-            <label class="inv-slider-group">
-              <div class="flex justify-between text-xs">
-                <span style="color: var(--inv-muted)">401 战损冗余预留</span>
-                <span class="font-semibold tabular-nums">{{ simInput.attritionPct }}%</span>
-              </div>
-              <input v-model.number="simInput.attritionPct" type="range" min="0" max="40" step="2" class="inv-range" />
-            </label>
-
-            <label class="inv-slider-group">
-              <div class="flex justify-between text-xs">
-                <span style="color: var(--inv-muted)">Plus 单号采购价</span>
-                <span class="font-semibold tabular-nums">¥{{ simInput.plusUnitCostCny.toFixed(1) }}</span>
-              </div>
-              <input v-model.number="simInput.plusUnitCostCny" type="range" min="4" max="35" step="0.5" class="inv-range" />
-            </label>
-          </div>
-
-          <div class="inv-sim-divider"></div>
-
-          <div class="flex flex-col gap-2.5 text-xs tabular-nums">
+          <div class="p-3 rounded-xl flex flex-col gap-1.5 text-xs tabular-nums" style="background: var(--inv-surface-subtle); border: 1px solid var(--inv-border)">
             <div class="flex justify-between">
-              <span style="color: var(--inv-muted)">基准 BOM 号源与住宅 IP</span>
+              <span style="color: var(--inv-muted)">建议配号与代理</span>
               <strong style="color: var(--inv-ink)">
-                {{ simResult.recommendedPlusAccounts }} Plus + {{ simResult.recommendedResidentialIps }} 住宅 IP (≤{{ MAX_ACCOUNTS_PER_PROXY }}号/IP)
+                {{ simResult.recommendedPlusAccounts }} 个 Plus + {{ simResult.recommendedResidentialIps }} 个住宅 IP
               </strong>
             </div>
             <div class="flex justify-between">
-              <span style="color: var(--inv-muted)">交付并发 / 5H 瞬时容量</span>
-              <span>{{ simResult.concurrencySlots }} 路 · ${{ simResult.peak5hCapacityUsd }}</span>
+              <span style="color: var(--inv-muted)">可扛并发 / 月总成本</span>
+              <span>{{ simResult.concurrencySlots }} 路并发 · 成本 {{ formatCny(simResult.totalMonthlyCostCny) }}/月</span>
             </div>
-            <div class="flex justify-between">
-              <span style="color: var(--inv-muted)">单笔官方消耗 / 月度总成本</span>
-              <span>${{ simResult.costPerReqUsd }} / 笔 · {{ formatCny(simResult.totalMonthlyCostCny) }}/月</span>
-            </div>
-            <div class="flex justify-between pt-1 text-sm">
-              <span class="font-medium" style="color: var(--inv-accent)">0.30x 基准月净利 (折合 ¥{{ simResult.monthlySeatEquivalentCny }}/席)</span>
+            <div class="flex justify-between pt-1 border-t text-[13px]" style="border-color: var(--inv-hairline)">
+              <span class="font-medium" style="color: var(--inv-accent)">按 0.30x 卖每月净赚</span>
               <strong style="color: var(--inv-accent)">
-                {{ formatCny(simResult.monthlyProfitCny, 0) }} ({{ simResult.grossMarginPct }}%)
+                {{ formatCny(simResult.monthlyProfitCny, 0) }} (利润率 {{ simResult.grossMarginPct }}%)
               </strong>
             </div>
           </div>
         </div>
 
-        <!-- 右：二维盈亏热力相图 (Prompt Cache Hit % × 定价档位) -->
-        <div class="inv-econ-panel">
-          <div class="inv-econ-head">
-            <div>
-              <h2 class="inv-section-title">二维盈亏等高线相图 (Prompt 缓存率 × 商业定价)</h2>
-              <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                定量揭示缓存退化如何击穿包月合同成本边界：红色为亏损破发区 (π &lt; 0)，琥珀为微利临界带，靛蓝为高毛利安全包络。
-              </p>
+        <!-- 右 8 列：不同缓存率与定价下的每月盈亏速查表 -->
+        <div class="inv-bento-card lg:col-span-8">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>不同缓存率与定价下的每月盈亏速查表</span>
+              <ChartHelpPopover
+                title="这张定价盈亏表怎么看？"
+                what="帮你直观防坑：给企业报包月价或按量折扣时，万一对方用的客户端缓存很差（比如只有 60%），你会不会亏本倒贴？"
+                :how="[
+                  '每一行代表客户不同的缓存命中率（越往上越省额度，越往下越费号）；',
+                  '每一列代表你收客户的价格（右上角可切换「按人包月」或「按量倍率」）；',
+                  '红色格子 = 亏本倒贴，黄色 = 微利保本，深蓝 = 稳赚高毛利；最右列直接告诉你保本最低不能低于多少钱。',
+                ]"
+                align="right"
+              />
             </div>
+
             <div class="inv-segmented" role="tablist">
               <button
                 type="button"
-                class="inv-segmented-btn"
+                class="inv-segmented-btn !py-1 !px-2.5 !text-xs"
                 :class="{ 'inv-segmented-btn--active': phaseMode === 'seat_monthly' }"
                 @click="phaseMode = 'seat_monthly'"
               >
-                ToB 包月席位制
+                按人包月收费
               </button>
               <button
                 type="button"
-                class="inv-segmented-btn"
+                class="inv-segmented-btn !py-1 !px-2.5 !text-xs"
                 :class="{ 'inv-segmented-btn--active': phaseMode === 'usage_multiplier' }"
                 @click="phaseMode = 'usage_multiplier'"
               >
-                按量倍率制 (含空置)
+                按量倍率收费
               </button>
             </div>
           </div>
@@ -603,17 +673,17 @@
             <table class="inv-phase-grid">
               <thead>
                 <tr>
-                  <th class="text-left">缓存率 \ 定价</th>
+                  <th class="text-left">缓存命中率 \ 你的定价</th>
                   <th v-for="col in phaseMatrix.priceCols" :key="col.key">{{ col.label }}</th>
-                  <th class="text-right">π=0 保本底线</th>
+                  <th class="text-right">保本最低价</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="(row, rIdx) in phaseMatrix.cells" :key="phaseMatrix.cacheRows[rIdx]">
-                  <td class="font-mono font-semibold text-xs whitespace-nowrap">
-                    η = {{ phaseMatrix.cacheRows[rIdx] }}%
-                    <span class="block font-normal text-[10.5px]" style="color: var(--inv-faint)">
-                      需 {{ row[0]?.requiredPlusAccounts }} Plus
+                  <td class="font-mono font-semibold text-xs whitespace-nowrap pr-2">
+                    缓存 {{ phaseMatrix.cacheRows[rIdx] }}%
+                    <span class="block font-normal text-[10px]" style="color: var(--inv-faint)">
+                      需配 {{ row[0]?.requiredPlusAccounts }} 个号
                     </span>
                   </td>
                   <td
@@ -626,12 +696,12 @@
                       {{ cell.monthlyProfitCny >= 0 ? '+' : '-' }}¥{{ formatCompactK(cell.monthlyProfitCny) }}
                     </div>
                     <div class="font-mono text-[10px] opacity-80">
-                      {{ cell.marginPct >= -99 ? `${cell.marginPct}%` : '亏损' }}
+                      {{ cell.monthlyProfitCny < 0 ? '亏钱' : `赚 ${cell.marginPct}%` }}
                     </div>
                   </td>
-                  <td class="text-right font-mono text-xs whitespace-nowrap" style="color: var(--inv-ink)">
+                  <td class="text-right font-mono text-xs font-semibold whitespace-nowrap pl-2" style="color: var(--inv-ink)">
                     <template v-if="phaseMode === 'seat_monthly'">
-                      ¥{{ phaseMatrix.breakEvenFrontier[rIdx]?.breakEvenPrice }}/席
+                      ¥{{ phaseMatrix.breakEvenFrontier[rIdx]?.breakEvenPrice }}/人
                     </template>
                     <template v-else>
                       {{ phaseMatrix.breakEvenFrontier[rIdx]?.breakEvenPrice.toFixed(3) }}x
@@ -644,63 +714,70 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 3：分批采购损益台账与批次存活效率 ==================== -->
-      <section v-else class="inv-cost-split">
-        <!-- 左：7 笔真实采购损益台账 -->
-        <div>
-          <div class="inv-section-header">
-            <div>
-              <h2 class="inv-section-title">分批采购损益台账</h2>
-              <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                共 {{ report.rows.length }} 笔支出 · 关联账号区间自动同步在线存活、401 战损与单批次实测 ROI
-              </p>
+      <!-- ==================== 视图 3：采购账单明细与各批次对比（宽屏 8 + 4 单屏） ==================== -->
+      <section v-else class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左 8 列：采购账单明细 -->
+        <div class="inv-bento-card lg:col-span-8">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>真实采购账单与回本明细</span>
+              <ChartHelpPopover
+                title="采购账单明细怎么看？"
+                what="记录你买每一批账号、代理 IP、服务器和域名花的真金白银，并自动关联线上账号看哪批最赚钱。"
+                :how="[
+                  '「在线/掉线」自动读取你关联的账号 ID 区间实时状态；',
+                  '「已跑出额度」是这批号上线以来实际贡献的官方等价美金；',
+                  '「回本倍数」越高，说明这批号买得越值！点右上角「+ 记一笔支出」可随时录入新买的一批号。',
+                ]"
+              />
             </div>
+
             <button
               type="button"
               class="text-xs transition-opacity hover:opacity-80"
               style="color: var(--inv-muted)"
               @click="resetDefaultLedger"
             >
-              恢复初始校准台账
+              恢复初始 ¥1,272.41 账单
             </button>
           </div>
 
           <div class="inv-table-wrap">
-            <table class="inv-table">
+            <table class="inv-table inv-table--compact">
               <thead>
                 <tr>
                   <th>采购项目</th>
-                  <th>实付 (¥)</th>
-                  <th>关联存活</th>
-                  <th>估算产出</th>
-                  <th>单刀成本</th>
-                  <th class="text-right">ROI / 操作</th>
+                  <th>实付金额</th>
+                  <th>在线 / 掉线</th>
+                  <th>已跑出额度</th>
+                  <th>每 $1 成本</th>
+                  <th class="text-right">回本倍数 / 操作</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="row in report.rows" :key="row.item.id">
                   <td>
-                    <div class="font-medium">{{ row.item.name }}</div>
-                    <div v-if="row.item.detail" class="text-xs mt-0.5" style="color: var(--inv-faint)">
-                      {{ row.item.detail }}
-                    </div>
+                    <span class="font-medium">{{ row.item.name }}</span>
+                    <span v-if="row.item.detail" class="text-xs ml-1.5" style="color: var(--inv-faint)">
+                      ({{ row.item.detail }})
+                    </span>
                   </td>
                   <td class="font-medium">{{ formatCny(row.item.amountCny) }}</td>
                   <td>
                     <template v-if="row.matchedTotal > 0">
-                      <span class="inline-flex items-center gap-1.5 text-xs">
+                      <span class="inline-flex items-center gap-1 text-xs">
                         <span
                           class="inv-dot"
                           :class="row.errorCount > 0 ? 'inv-dot--amber' : 'inv-dot--emerald'"
                         ></span>
-                        <span>{{ row.aliveCount }} 活</span>
+                        <span>{{ row.aliveCount }} 在线</span>
                         <span v-if="row.errorCount > 0" style="color: var(--inv-faint)">
-                          / {{ row.errorCount }} 损
+                          / {{ row.errorCount }} 掉线
                         </span>
                       </span>
                     </template>
                     <span v-else class="text-xs" style="color: var(--inv-faint)">
-                      {{ row.item.cycleDays >= 360 ? '年度分摊' : '月度基建' }}
+                      {{ row.item.cycleDays >= 360 ? '按年固定开支' : '按月固定开支' }}
                     </span>
                   </td>
                   <td>
@@ -718,10 +795,10 @@
                   <td class="text-right">
                     <span
                       v-if="row.roiMultiple !== null"
-                      class="font-medium mr-3"
+                      class="font-semibold mr-2.5"
                       style="color: var(--inv-accent)"
                     >
-                      {{ row.roiMultiple.toFixed(1) }}×
+                      {{ row.roiMultiple.toFixed(1) }}倍
                     </span>
                     <button
                       type="button"
@@ -729,7 +806,7 @@
                       style="color: var(--inv-faint)"
                       @click="removeItem(row.item.id)"
                     >
-                      移除
+                      删除
                     </button>
                   </td>
                 </tr>
@@ -738,39 +815,48 @@
           </div>
         </div>
 
-        <!-- 右：批次存活率与边际扩仓选品前沿 (Cohort Efficiency Frontier) -->
-        <aside class="inv-panel-subtle flex flex-col gap-4 self-start">
-          <div>
-            <h2 class="inv-section-title">号源批次存活与扩仓选品前沿</h2>
-            <p class="text-xs mt-0.5" style="color: var(--inv-faint)">
-              对比各批次单号采购价、401 存活率与单号产出美金，指导自动扩容最优 SKU 策略。
-            </p>
+        <!-- 右 4 列：各批次账号性价比与补号建议 -->
+        <div class="inv-bento-card lg:col-span-4">
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>各批次账号性价比对比</span>
+              <ChartHelpPopover
+                title="以后补号买哪种最划算？"
+                what="把你买过的不同渠道、不同套餐（试用 Plus、标准 Plus、Pro 5x 大号）拉出来比一比单价、存活率和回本倍数。"
+                :how="[
+                  '日常自动扩容首选「¥10 左右标准 Plus 号」：存活率高、回本快；',
+                  '「¥4.3 试用号」利润率极高，但要做好约 18% 掉线重补的准备；',
+                  '「Pro 5x 大号」没有 5 小时限额，适合留 1 个专门扛突发高峰。',
+                ]"
+                align="right"
+              />
+            </div>
           </div>
 
-          <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-2">
             <div
               v-for="cohort in cohortFrontier"
               :key="cohort.id"
-              class="p-3.5 rounded-xl flex flex-col gap-2"
-              style="background: var(--inv-stage-bg); border: 1px solid var(--inv-border)"
+              class="p-2.5 rounded-xl flex flex-col gap-1"
+              style="background: var(--inv-surface-subtle); border: 1px solid var(--inv-border)"
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-semibold" style="color: var(--inv-ink)">
                   {{ cohort.name }}
                 </span>
                 <span class="font-mono text-xs font-semibold" style="color: var(--inv-accent)">
-                  ROI {{ cohort.roiMultiple.toFixed(1) }}×
+                  已赚 {{ cohort.roiMultiple.toFixed(1) }} 倍
                 </span>
               </div>
 
               <div class="grid grid-cols-3 gap-2 text-xs tabular-nums">
                 <div>
-                  <div class="text-[10.5px]" style="color: var(--inv-faint)">单号成本</div>
-                  <div class="font-mono font-medium">¥{{ cohort.unitAcquisitionCny }}</div>
+                  <span class="text-[10px] mr-1" style="color: var(--inv-faint)">单价</span>
+                  <span class="font-mono font-medium">¥{{ cohort.unitAcquisitionCny }}</span>
                 </div>
                 <div>
-                  <div class="text-[10.5px]" style="color: var(--inv-faint)">存活率</div>
-                  <div
+                  <span class="text-[10px] mr-1" style="color: var(--inv-faint)">存活</span>
+                  <span
                     class="font-mono font-medium"
                     :style="{
                       color:
@@ -778,20 +864,20 @@
                     }"
                   >
                     {{ cohort.survivalRatePct }}%
-                  </div>
+                  </span>
                 </div>
                 <div>
-                  <div class="text-[10.5px]" style="color: var(--inv-faint)">单号已产出</div>
-                  <div class="font-mono font-medium">${{ cohort.producedUsdPerAccount }}</div>
+                  <span class="text-[10px] mr-1" style="color: var(--inv-faint)">单号产出</span>
+                  <span class="font-mono font-medium">${{ cohort.producedUsdPerAccount }}</span>
                 </div>
               </div>
 
-              <div class="text-[11px] pt-1 border-t" style="border-color: var(--inv-hairline); color: var(--inv-muted)">
-                定位：{{ cohort.roleTag }}
+              <div class="text-[11px]" style="color: var(--inv-muted)">
+                {{ cohort.roleTag }}
               </div>
             </div>
           </div>
-        </aside>
+        </div>
       </section>
 
       <!-- 新增采购支出弹窗 -->
@@ -810,7 +896,7 @@
           @submit.prevent="submitNewItem"
         >
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-semibold">记录新采购支出</h3>
+            <h3 class="text-base font-semibold">记一笔新采购支出</h3>
             <button
               type="button"
               class="text-sm"
@@ -852,7 +938,7 @@
               v-model.trim="draft.name"
               type="text"
               required
-              placeholder="例如：Plus 自动扩容批次 × 12"
+              placeholder="例如：新补 10 个 Plus 号"
               class="input py-2 text-sm"
             />
           </label>
@@ -889,7 +975,7 @@
             <button type="button" class="inv-btn-ghost" @click="showAddModal = false">
               取消
             </button>
-            <button type="submit" class="inv-btn-primary">保存入账</button>
+            <button type="submit" class="inv-btn-primary">保存记账</button>
           </div>
         </form>
       </div>
@@ -901,13 +987,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
 import { adminAPI } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import type { AccountListItem, AccountUsageInfo, DashboardStats, TrendDataPoint } from '@/types'
 import {
   DEFAULT_FX_CNY_PER_USD,
   DEFAULT_SELL_MULTIPLIER,
-  MAX_ACCOUNTS_PER_PROXY,
   createDefaultCostLedger,
   evaluateLedgerWithTelemetry,
   loadCostLedgerFromStorage,
@@ -946,7 +1032,7 @@ const phaseMode = ref<PhasePricingMode>('seat_monthly')
 const showAddModal = ref(false)
 
 const ledgerStore = ref(loadCostLedgerFromStorage())
-const stats = ref<DashboardStats & { uptime?: number } | null>(null)
+const stats = ref<(DashboardStats & { uptime?: number }) | null>(null)
 const hourlyTrend = ref<TrendDataPoint[]>([])
 const accounts = ref<AccountListItem[]>([])
 const usageMap = ref<Record<string, AccountUsageInfo>>({})
@@ -986,9 +1072,7 @@ const draft = reactive<{
   accountIdEnd: null,
 })
 
-const poolHeadroom = computed(() =>
-  summarizePoolHeadroom(accounts.value, usageMap.value),
-)
+const poolHeadroom = computed(() => summarizePoolHeadroom(accounts.value, usageMap.value))
 
 const report = computed(() =>
   evaluateLedgerWithTelemetry(ledgerStore.value, {
@@ -1060,14 +1144,14 @@ const phaseMatrix = computed(() =>
 
 const cohortFrontier = computed(() => buildCohortEfficiencyFrontier(report.value))
 
-// ==================== SVG 几何坐标计算 ====================
+// ==================== SVG 几何坐标计算（宽屏紧凑高宽比） ====================
 
 const beGeom = computed(() => {
   const pts = breakeven.value.points
-  const left = 58
-  const right = 904
-  const top = 20
-  const bottom = 220
+  const left = 48
+  const right = 726
+  const top = 16
+  const bottom = 160
   const w = right - left
   const h = bottom - top
 
@@ -1081,7 +1165,7 @@ const beGeom = computed(() => {
   const xOf = (idx: number) => left + (idx / Math.max(1, pts.length - 1)) * w
   const yOf = (v: number) => bottom - (Math.max(0, Math.min(niceMax, v)) / niceMax) * h
 
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((r) => {
+  const yTicks = [0, 0.5, 1].map((r) => {
     const val = Math.round(niceMax * r)
     const label = val >= 10000 ? `${(val / 1000).toFixed(0)}k` : String(val)
     return { val, label, y: yOf(val) }
@@ -1095,12 +1179,18 @@ const beGeom = computed(() => {
   })
 
   const accruedLinePath = pts
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(p.cumulativeAccruedCostCny).toFixed(1)}`)
+    .map(
+      (p, i) =>
+        `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(p.cumulativeAccruedCostCny).toFixed(1)}`,
+    )
     .join(' ')
 
   const histPts = pts.map((p, idx) => ({ p, idx })).filter(({ p }) => !p.isForecast)
   const histRevPath = histPts
-    .map(({ p, idx }, i) => `${i === 0 ? 'M' : 'L'} ${xOf(idx).toFixed(1)} ${yOf(p.cumulativeRevenueCny).toFixed(1)}`)
+    .map(
+      ({ p, idx }, i) =>
+        `${i === 0 ? 'M' : 'L'} ${xOf(idx).toFixed(1)} ${yOf(p.cumulativeRevenueCny).toFixed(1)}`,
+    )
     .join(' ')
 
   const nowIdx = pts.findIndex((p) => p.isNow)
@@ -1108,7 +1198,10 @@ const beGeom = computed(() => {
     .map((p, idx) => ({ p, idx }))
     .filter(({ p, idx }) => p.isForecast || idx === nowIdx)
   const forecastRevPath = forePts
-    .map(({ p, idx }, i) => `${i === 0 ? 'M' : 'L'} ${xOf(idx).toFixed(1)} ${yOf(p.cumulativeRevenueCny).toFixed(1)}`)
+    .map(
+      ({ p, idx }, i) =>
+        `${i === 0 ? 'M' : 'L'} ${xOf(idx).toFixed(1)} ${yOf(p.cumulativeRevenueCny).toFixed(1)}`,
+    )
     .join(' ')
 
   const upFan = forePts.map(
@@ -1119,7 +1212,6 @@ const beGeom = computed(() => {
     .map(({ p, idx }) => `${xOf(idx).toFixed(1)},${yOf(p.revenueLowerCny).toFixed(1)}`)
   const forecastFanPath = upFan.length > 1 ? `M ${[...upFan, ...lowFan].join(' L ')} Z` : ''
 
-  // 定位盈亏交汇拐点坐标
   let crossover: { x: number; y: number } | null = null
   let lastNeg = -1
   for (let i = 0; i < pts.length; i += 1) {
@@ -1135,7 +1227,13 @@ const beGeom = computed(() => {
     crossover = { x: cx, y: cy }
   }
 
-  const xLabels = [0, Math.floor(Math.max(1, nowIdx) / 2), Math.max(0, nowIdx), pts.length - 4, pts.length - 1]
+  const xLabels = [
+    0,
+    Math.floor(Math.max(1, nowIdx) / 2),
+    Math.max(0, nowIdx),
+    pts.length - 4,
+    pts.length - 1,
+  ]
     .filter((v, i, arr) => v >= 0 && v < pts.length && arr.indexOf(v) === i)
     .map((idx) => ({
       idx,
@@ -1159,17 +1257,21 @@ const beGeom = computed(() => {
 
 const waterfallGeom = computed(() => {
   const steps = waterfallSteps.value
-  const left = 40
-  const right = 454
-  const top = 26
-  const bottom = 168
+  const left = 18
+  const right = 456
+  const top = 22
+  const bottom = 145
   const w = right - left
   const h = bottom - top
 
   const maxVal = Math.max(0.8, ...steps.map((s) => Math.max(s.startCny, s.endCny))) * 1.12
   const slotW = w / Math.max(1, steps.length)
   const barW = Math.min(36, slotW * 0.58)
-  const yOf = (v: number) => bottom - (Math.max(0, Math.min(maxVal, v)) / maxVal) * h
+  // 采用 0.52 幂次视觉缩放，既保留真实阶梯递进关系，又让几分钱的分项成本与 ¥2.02 实收柱同屏清晰可读
+  const yOf = (v: number) => {
+    const ratio = Math.max(0, Math.min(1, v / maxVal))
+    return bottom - Math.pow(ratio, 0.52) * h
+  }
 
   const fillMap = {
     slate: 'var(--inv-muted)',
@@ -1195,8 +1297,8 @@ const waterfallGeom = computed(() => {
       barH,
       fill: fillMap[s.tone],
       valText: `${prefix}¥${s.deltaCny.toFixed(s.deltaCny < 0.1 ? 3 : 2)}`,
-      shortLabel: s.label.slice(0, 6),
-      sublabel: s.sublabel.slice(0, 9),
+      shortLabel: s.label,
+      sublabel: s.sublabel,
     }
   })
 
@@ -1255,7 +1357,15 @@ function resetDefaultLedger() {
 }
 
 function exportLedgerCsv() {
-  const header = ['项目名称', '类别', '实付金额(CNY)', '权责分摊(CNY)', '估算产出(USD)', '单刀成本(CNY/USD)', 'ROI倍数']
+  const header = [
+    '项目名称',
+    '类别',
+    '实付金额(CNY)',
+    '按天分摊(CNY)',
+    '已跑出额度(USD)',
+    '每$1成本(CNY/USD)',
+    '回本倍数',
+  ]
   const lines = report.value.rows.map((r) => [
     `"${r.item.name.replace(/"/g, '""')}"`,
     r.item.category,
@@ -1326,118 +1436,21 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.inv-inner-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1.75rem;
-  border-bottom: 1px solid var(--inv-hairline);
-  margin-top: -1rem;
-}
-
-.inv-inner-tab {
-  position: relative;
-  padding: 0.5rem 0.125rem 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 480;
-  color: var(--inv-muted);
-  transition: color 0.15s ease;
-}
-
-.inv-inner-tab:hover {
-  color: var(--inv-ink);
-}
-
-.inv-inner-tab--active {
-  color: var(--inv-ink);
-  font-weight: 580;
-}
-
-.inv-inner-tab--active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--inv-accent);
-}
-
-.inv-econ-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.25rem 1.35rem;
-  border-radius: var(--inv-radius-lg);
-  border: 1px solid var(--inv-border);
-  background: var(--inv-stage-bg);
-}
-
-.inv-econ-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.inv-formula-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.5rem;
-  border-radius: 6px;
-  background: var(--inv-surface-subtle);
-  border: 1px solid var(--inv-border);
-  color: var(--inv-muted);
-  font-family: var(--inv-font-mono);
-  font-size: 0.6875rem;
-  white-space: nowrap;
-}
-
-.inv-cost-split {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2.25rem;
-}
-
-@media (min-width: 1120px) {
-  .inv-cost-split {
-    grid-template-columns: minmax(0, 1.58fr) minmax(310px, 1fr);
-    gap: 2.25rem;
-  }
-
-  .inv-cost-split--sandbox {
-    grid-template-columns: minmax(315px, 0.88fr) minmax(0, 1.48fr);
-    gap: 2rem;
-  }
-}
-
-.inv-cost-split .inv-table th,
-.inv-cost-split .inv-table td {
-  padding-left: 0.5rem;
-  padding-right: 0.5rem;
-  font-size: 0.8125rem;
-}
-
-.inv-cost-split .inv-table th:first-child,
-.inv-cost-split .inv-table td:first-child {
-  padding-left: 0;
-}
-
-.inv-cost-split .inv-table th:last-child,
-.inv-cost-split .inv-table td:last-child {
-  padding-right: 0;
+.inv-table--compact th,
+.inv-table--compact td {
+  padding-top: 0.48rem;
+  padding-bottom: 0.48rem;
+  font-size: 0.78125rem;
 }
 
 .inv-phase-grid {
   width: 100%;
   border-collapse: separate;
-  border-spacing: 5px;
+  border-spacing: 4px;
 }
 
 .inv-phase-grid th {
-  padding: 0.35rem 0.4rem;
+  padding: 0.28rem 0.35rem;
   font-size: 0.72rem;
   font-weight: 560;
   color: var(--inv-muted);
@@ -1445,11 +1458,10 @@ onMounted(() => {
 }
 
 .inv-phase-cell {
-  padding: 0.5rem 0.45rem;
-  border-radius: 8px;
+  padding: 0.38rem 0.4rem;
+  border-radius: 7px;
   text-align: center;
   border: 1px solid transparent;
-  transition: transform 0.12s ease;
 }
 
 .inv-phase-cell--loss {
@@ -1479,7 +1491,7 @@ onMounted(() => {
 .inv-slider-group {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.32rem;
 }
 
 .inv-range {
@@ -1488,10 +1500,5 @@ onMounted(() => {
   border-radius: 9999px;
   accent-color: var(--inv-accent);
   cursor: pointer;
-}
-
-.inv-sim-divider {
-  height: 1px;
-  background: var(--inv-hairline);
 }
 </style>
