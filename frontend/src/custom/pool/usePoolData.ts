@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { adminAPI } from '@/api/admin'
-import type { AccountListItem, AccountUsageInfo, AdminGroup } from '@/types'
+import type { AccountListItem, AccountUsageInfo, AdminGroup, Proxy } from '@/types'
 
 const ACCOUNTS_PAGE_SIZE = 200
 // 防御性上限，避免接口返回异常 pages 时无限翻页；正常账号量远小于此值。
@@ -29,6 +29,7 @@ async function fetchAllAccounts(): Promise<AccountListItem[]> {
 export function usePoolData(isAllowed: () => boolean) {
   const accounts = ref<AccountListItem[]>([])
   const groups = ref<AdminGroup[]>([])
+  const proxies = ref<Proxy[]>([])
   const usageByAccountId = ref<Record<string, AccountUsageInfo>>({})
   const loading = ref(false)
   const usageLoading = ref(false)
@@ -45,9 +46,15 @@ export function usePoolData(isAllowed: () => boolean) {
     errorMessage.value = ''
 
     try {
-      const [groupsResult, accountsResult] = await Promise.allSettled([
+      const fetchProxies =
+        typeof adminAPI.proxies?.getAll === 'function'
+          ? adminAPI.proxies.getAll()
+          : Promise.resolve([] as Proxy[])
+
+      const [groupsResult, accountsResult, proxiesResult] = await Promise.allSettled([
         adminAPI.groups.getAllIncludingInactive(),
         fetchAllAccounts(),
+        fetchProxies,
       ])
       if (seq !== requestSeq) return
       if (accountsResult.status === 'rejected') {
@@ -59,6 +66,9 @@ export function usePoolData(isAllowed: () => boolean) {
         groups.value = groupsResult.value
       } else {
         console.error('Failed to load pool groups:', groupsResult.reason)
+      }
+      if (proxiesResult.status === 'fulfilled' && Array.isArray(proxiesResult.value)) {
+        proxies.value = proxiesResult.value
       }
 
       const accountIds = accounts.value.map((account) => account.id)
@@ -96,6 +106,7 @@ export function usePoolData(isAllowed: () => boolean) {
   return {
     accounts,
     groups,
+    proxies,
     usageByAccountId,
     loading,
     usageLoading,
