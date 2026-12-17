@@ -123,6 +123,10 @@ export default defineConfig(({ mode }) => {
         replacement: resolve(__dirname, 'src/custom/layout/AppLayout.vue')
       },
       {
+        find: /^@\/components\/layout\/AuthLayout\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/AuthLayout.vue')
+      },
+      {
         find: /^@\/components\/layout\/AppSidebar\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/AppSidebar.vue')
       },
