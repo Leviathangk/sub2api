@@ -6,7 +6,7 @@
         :class="scrolled ? 'h-16' : 'h-20'"
       >
         <RouterLink to="/home" class="flex items-center gap-2.5 group" aria-label="返回首页">
-          <img :src="logoUrl" alt="ZhuanFan API" class="hm-logo" />
+          <img :src="logoUrl" alt="Inverge AI" class="hm-logo" />
           <span class="font-display tracking-tight transition-all duration-500 text-2xl">
             {{ brandName }}
           </span>

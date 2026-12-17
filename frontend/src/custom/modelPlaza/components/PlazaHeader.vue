@@ -22,7 +22,7 @@
           <RouterLink to="/" class="group flex min-w-0 items-center gap-2.5">
             <img
               src="/brand-logo.png"
-              :alt="siteName || 'ZhuanFan API'"
+              :alt="siteName || 'Inverge AI'"
               class="size-7 shrink-0 rounded-lg bg-white object-contain transition-all duration-300 group-hover:scale-105"
             />
             <span

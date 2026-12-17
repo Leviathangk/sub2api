@@ -1,0 +1,347 @@
+/*
+ * Inverge AI（转反智能）全站共享设计令牌与大气极简排版原语
+ * 设计哲学：95% 建筑感中性色 + 单一钴靛蓝主色 (#4338CA) + 雕塑感大尺度数字对比 + 充足呼吸留白
+ */
+
+:root {
+  --inv-outer-bg: #f2f4f8;
+  --inv-stage-bg: #ffffff;
+  --inv-surface-subtle: #f8f9fc;
+  --inv-surface-hover: #f1f3f8;
+  --inv-ink: #090d16;
+  --inv-ink-secondary: #334155;
+  --inv-muted: #64748b;
+  --inv-faint: #94a3b8;
+  --inv-border: rgba(15, 23, 42, 0.075);
+  --inv-border-strong: rgba(15, 23, 42, 0.14);
+  --inv-hairline: #eceff4;
+  --inv-accent: #4338ca;
+  --inv-accent-bright: #4f46e5;
+  --inv-accent-soft: rgba(67, 56, 202, 0.07);
+  --inv-emerald: #10b981;
+  --inv-amber: #f59e0b;
+  --inv-coral: #ef4444;
+  --inv-stage-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.025),
+    0 18px 48px -16px rgba(15, 23, 42, 0.06);
+  --inv-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --inv-font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
+}
+
+html.dark {
+  --inv-outer-bg: #08090c;
+  --inv-stage-bg: #101217;
+  --inv-surface-subtle: #161922;
+  --inv-surface-hover: #1c202b;
+  --inv-ink: #f4f6fb;
+  --inv-ink-secondary: #cbd5e1;
+  --inv-muted: #8b95a7;
+  --inv-faint: #5b6475;
+  --inv-border: rgba(255, 255, 255, 0.075);
+  --inv-border-strong: rgba(255, 255, 255, 0.15);
+  --inv-hairline: rgba(255, 255, 255, 0.065);
+  --inv-accent: #6366f1;
+  --inv-accent-bright: #818cf8;
+  --inv-accent-soft: rgba(99, 102, 241, 0.13);
+  --inv-stage-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 24px 56px -20px rgba(0, 0, 0, 0.65);
+}
+
+/* 大气页面容器与页眉原语 */
+.inv-page {
+  max-width: 1480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  padding-bottom: 2.5rem;
+}
+
+.inv-masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.inv-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--inv-muted);
+  font-family: var(--inv-font-mono);
+}
+
+.inv-title {
+  margin-top: 0.375rem;
+  font-size: clamp(1.5rem, 2vw, 1.875rem);
+  font-weight: 620;
+  letter-spacing: -0.028em;
+  line-height: 1.2;
+  color: var(--inv-ink);
+}
+
+.inv-subtitle {
+  margin-top: 0.375rem;
+  font-size: 0.84375rem;
+  color: var(--inv-muted);
+  line-height: 1.5;
+}
+
+/* 雕塑感无框核心指标带（大气的高级感核心：尺度对比 + 呼吸间距 + 细线分割） */
+.inv-kpi-band {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1.75rem 2.5rem;
+  padding: 1.875rem 0;
+  border-top: 1px solid var(--inv-hairline);
+  border-bottom: 1px solid var(--inv-hairline);
+}
+
+.inv-kpi-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .inv-kpi-item:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    left: -1.25rem;
+    top: 0.25rem;
+    bottom: 0.25rem;
+    width: 1px;
+    background: var(--inv-hairline);
+  }
+}
+
+.inv-kpi-label {
+  font-size: 0.78125rem;
+  font-weight: 480;
+  color: var(--inv-muted);
+  letter-spacing: 0.01em;
+}
+
+.inv-kpi-value {
+  margin-top: 0.5rem;
+  font-size: clamp(1.875rem, 2.5vw, 2.375rem);
+  font-weight: 580;
+  letter-spacing: -0.038em;
+  line-height: 1.08;
+  color: var(--inv-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-kpi-unit {
+  font-size: 0.95rem;
+  font-weight: 480;
+  letter-spacing: -0.01em;
+  color: var(--inv-muted);
+  margin-left: 0.25rem;
+}
+
+.inv-kpi-meta {
+  margin-top: 0.5rem;
+  font-size: 0.78125rem;
+  color: var(--inv-faint);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* 6px 极简状态信标点（拒绝五颜六色的胶囊牛皮癣） */
+.inv-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background-color: var(--inv-faint);
+}
+
+.inv-dot--emerald {
+  background-color: var(--inv-emerald);
+}
+
+.inv-dot--indigo {
+  background-color: var(--inv-accent);
+}
+
+.inv-dot--amber {
+  background-color: var(--inv-amber);
+}
+
+.inv-dot--coral {
+  background-color: var(--inv-coral);
+}
+
+/* 呼吸感单行极简数据表格 */
+.inv-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-table th {
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--inv-faint);
+  border-bottom: 1px solid var(--inv-hairline);
+  white-space: nowrap;
+}
+
+.inv-table th:first-child,
+.inv-table td:first-child {
+  padding-left: 0;
+}
+
+.inv-table th:last-child,
+.inv-table td:last-child {
+  padding-right: 0;
+}
+
+.inv-table td {
+  padding: 1.05rem 1rem;
+  font-size: 0.84375rem;
+  color: var(--inv-ink);
+  border-bottom: 1px solid var(--inv-hairline);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.inv-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+.inv-table tbody tr:hover {
+  background-color: var(--inv-surface-subtle);
+}
+
+/* 克制分段控制器与按钮 */
+.inv-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--inv-surface-subtle);
+  border: 1px solid var(--inv-border);
+  gap: 2px;
+}
+
+.inv-segmented-btn {
+  padding: 0.35rem 0.75rem;
+  border-radius: 7px;
+  font-size: 0.78125rem;
+  font-weight: 500;
+  color: var(--inv-muted);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.inv-segmented-btn:hover {
+  color: var(--inv-ink);
+}
+
+.inv-segmented-btn--active {
+  background: var(--inv-stage-bg);
+  color: var(--inv-ink);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.inv-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  background: var(--inv-ink);
+  color: var(--inv-stage-bg);
+  transition: opacity 0.15s ease, transform 0.12s ease;
+}
+
+.inv-btn-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.inv-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.inv-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.48rem 0.875rem;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: var(--inv-stage-bg);
+  color: var(--inv-ink-secondary);
+  border: 1px solid var(--inv-border);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.inv-btn-ghost:hover:not(:disabled) {
+  border-color: var(--inv-border-strong);
+  background: var(--inv-surface-subtle);
+  color: var(--inv-ink);
+}
+
+.inv-panel-subtle {
+  background: var(--inv-surface-subtle);
+  border: 1px solid var(--inv-border);
+  border-radius: 16px;
+  padding: 1.5rem 1.75rem;
+}
+
+.inv-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.125rem;
+}
+
+.inv-section-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--inv-ink);
+}
+
+.inv-link-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78125rem;
+  font-weight: 520;
+  color: var(--inv-accent);
+  transition: opacity 0.15s ease;
+}
+
+.inv-link-action:hover {
+  opacity: 0.78;
+}

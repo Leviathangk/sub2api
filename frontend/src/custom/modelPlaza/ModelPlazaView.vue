@@ -334,6 +334,7 @@ import PlazaModelDetailDrawer from './components/PlazaModelDetailDrawer.vue'
 import PlazaModelTable from './components/PlazaModelTable.vue'
 import PlazaSearchBar from './components/PlazaSearchBar.vue'
 import PlazaToolbar from './components/PlazaToolbar.vue'
+import { resolveBrandDisplayName } from '@/custom/shared/brand'
 
 const PAGE_SIZE = 12
 const catalog = catalogJson as Catalog
@@ -356,7 +357,7 @@ const isEmbedded = computed(
   () => route.query.embedded === '1' && authStore.isAuthenticated
 )
 const siteName = computed(
-  () => appStore.cachedPublicSettings?.site_name || appStore.siteName || 'ZhuanFan API'
+  () => resolveBrandDisplayName(appStore.cachedPublicSettings?.site_name || appStore.siteName)
 )
 const isLoggedIn = computed(() => authStore.isAuthenticated)
 const userEmail = computed(() => authStore.user?.email || undefined)

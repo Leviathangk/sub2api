@@ -5,7 +5,7 @@
       <div class="py-16 lg:py-24">
         <div class="max-w-md">
           <RouterLink to="/home" class="inline-flex items-center gap-2.5 mb-6">
-            <img :src="logoUrl" alt="ZhuanFan API" class="hm-logo hm-logo-lg" />
+            <img :src="logoUrl" alt="Inverge AI" class="hm-logo hm-logo-lg" />
             <span class="text-2xl font-display">{{ brandName }}</span>
           </RouterLink>
           <p class="text-muted-foreground leading-relaxed mb-8 max-w-xs">

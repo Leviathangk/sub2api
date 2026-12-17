@@ -46,9 +46,9 @@ export interface HomeSecurityCard {
   icon: 'lock' | 'key' | 'shield' | 'file'
 }
 
-export const BRAND_NAME = 'ZhuanFan API'
-export const BRAND_SUBTITLE = '专注 GPT 与 Codex 的 API 中转站'
-export const BRAND_DESCRIPTION = '专注 GPT 与 Codex 的 API 中转站。官方账号池直连、分组倍率透明、按量计费。'
+export const BRAND_NAME = 'Inverge AI'
+export const BRAND_SUBTITLE = '转反智能 · 企业级 GPT 与 Codex 算力调度网关'
+export const BRAND_DESCRIPTION = '转反智能（Inverge AI）专注 GPT 与 Codex 的高可用 API 网关。官方账号池直连、分组倍率透明、按量计费。'
 
 export const homeNavItems: HomeNavItem[] = [
   { label: '功能特性', href: '#features' },
@@ -119,7 +119,7 @@ export function buildStepCodeLines(apiBase: string): string[][] {
       'resp = client.chat.completions.create(',
       '    model="gpt-6-luna",',
       '    messages=[',
-      '        {"role": "user", "content": "你好，ZhuanFan"},',
+      '        {"role": "user", "content": "你好，Inverge AI"},',
       '    ],',
       ')',
       'print(resp.choices[0].message.content)'
