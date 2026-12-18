@@ -8,6 +8,6 @@ export const costAnalyticsRoute: RouteRecordRaw = {
   meta: {
     requiresAuth: true,
     requiresAdmin: true,
-    title: '成本与扩容沙盘',
+    title: '成本与报价核算',
   },
 }

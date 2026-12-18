@@ -405,8 +405,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'pro5x_mix',
-      label: 'Pro大号',
-      sublabel: '抗峰分摊',
+      label: 'Pro 5x',
+      sublabel: '峰值分摊',
       kind: 'add',
       startCny: s1,
       endCny: s2,
@@ -448,8 +448,8 @@ export function buildUnitCostWaterfall(params: {
       label: '折算合同价',
       sublabel:
         netMargin >= 0
-          ? `预估赚¥${netMargin.toFixed(2)}`
-          : `倒贴¥${Math.abs(netMargin).toFixed(2)}`,
+          ? `净差 +¥${netMargin.toFixed(2)}`
+          : `净差 -¥${Math.abs(netMargin).toFixed(2)}`,
       kind: 'revenue',
       startCny: 0,
       endCny: Math.max(0.01, unitRevenue),
@@ -512,8 +512,8 @@ export function buildTornadoSensitivity(baseInput: PodSimulationInput): TornadoF
     {
       key: 'cache_hit',
       label: '客户端缓存命中率',
-      lowLabel: '掉到 65%（特费额度）',
-      highLabel: '升到 97%（特省额度）',
+      lowLabel: '降至 65%（高消耗）',
+      highLabel: '升至 97%（高复用）',
       lowProfit: evalFixedContractProfit({ cacheHitPct: 65 }),
       highProfit: evalFixedContractProfit({ cacheHitPct: 97 }),
     },
@@ -740,10 +740,10 @@ export function buildCohortEfficiencyFrontier(
 
       const roleTag =
         planType === 'prolite'
-          ? '抗高峰大号（无 5 小时限额，买号成本高）'
+          ? '高并发储备号（无 5 小时窗口上限，适合承载突发流量）'
           : unitAcq < 6
-            ? '低价高赚试用号（回本极快，约 18% 掉线）'
-            : '日常主力标准号（存活稳，适合自动补号）'
+            ? '低成本批次（单位成本低，约 18% 凭证失效率）'
+            : '主力标准批次（在线稳定性高，适合常规补充）'
 
       return {
         id: r.item.id,

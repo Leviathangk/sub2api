@@ -1,14 +1,15 @@
 <template>
   <AppLayout>
     <div v-if="isAdmin" class="inv-cockpit">
-      <!-- 顶栏：标题 + 一句话省流与保活总结 + 时间窗切换 -->
+      <!-- 顶栏：标题 + 缓存降本与容灾摘要 + 时间窗切换 -->
       <header class="inv-cockpit-head">
         <div class="inv-cockpit-title-row">
-          <h1 class="inv-cockpit-title">性能与缓存分析</h1>
+          <h1 class="inv-cockpit-title">缓存与响应性能</h1>
           <span class="inv-eff-banner">
             <span class="inv-dot inv-dot--emerald"></span>
             <span>
-              缓存命中已帮你省下约 ${{ coupling.estimatedSavedOfficialUsd.toLocaleString() }} 官方额度 · 自动换号帮客户挡掉 {{ failover.totalAbsorbedFaults }}/{{ failover.totalUpstreamFaults }} 次上游报错
+              上下文缓存累计节省约 ${{ coupling.estimatedSavedOfficialUsd.toLocaleString() }} 等价额度 ·
+              容灾重试吸收 {{ failover.totalAbsorbedFaults }}/{{ failover.totalUpstreamFaults }} 次上游波动
             </span>
           </span>
         </div>
@@ -33,57 +34,54 @@
             :disabled="loading"
             @click="loadEfficiencyData"
           >
-            <span>{{ loading ? '刷新中…' : '刷新数据' }}</span>
+            <span>{{ loading ? '同步中…' : '刷新数据' }}</span>
           </button>
 
-          <a
-            href="/admin/ops"
+          <router-link
+            to="/admin/ops"
             class="inv-btn-ghost !py-1.5 !px-3 !text-xs"
-            @click.prevent="router.push('/admin/ops')"
           >
-            <span>运维日志 →</span>
-          </a>
+            <span>实时运维 →</span>
+          </router-link>
         </div>
       </header>
 
-      <!-- 第一排：4 张大白话体验与省流指标卡 -->
-      <section class="inv-kpi-strip" aria-label="响应速度与缓存省流核心指标">
+      <!-- 第一排：4 项性能与缓存核心指标卡 -->
+      <section class="inv-kpi-strip" aria-label="响应速度与缓存核心指标">
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>首字响应速度（客户体感快不快）</span>
+            <span>首字响应耗时 (TTFT P50)</span>
             <ChartHelpPopover
-              title="首字响应速度是什么意思？"
-              what="客户按下回车发送问题后，要等几秒钟屏幕上才开始蹦出第一个字。"
+              title="首字响应耗时与输出速率"
+              what="衡量从请求到达网关至首个流式 Token 返回的中位等待耗时，以及长尾 P95 耗时。"
               :how="[
-                '前面大数字是一半以上请求的等待秒数（约 3.4 秒即开始吐字，体验很顺滑）；',
-                '后面「慢请求」代表最慢那 5% 的复杂长推理要等几秒；',
-                '吐字速度代表开始回答后每秒钟往外蹦多少个词（Token）。',
+                'P50 反映常规请求响应体验，P95 反映复杂长上下文推理的首字等待；',
+                '底部同时统计完整响应中位耗时与平均流式生成速率。',
               ]"
             />
           </div>
           <div class="inv-kpi-card-val">
-            {{ (latency.ttftP50Ms / 1000).toFixed(2) }} 秒
+            {{ (latency.ttftP50Ms / 1000).toFixed(2) }}s
             <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
-              (慢请求 {{ (latency.ttftP95Ms / 1000).toFixed(1) }}s)
+              (P95 {{ (latency.ttftP95Ms / 1000).toFixed(1) }}s)
             </span>
           </div>
           <div class="inv-kpi-card-sub">
-            <span>完整回答约 {{ (latency.e2eP50Ms / 1000).toFixed(1) }} 秒</span>
+            <span>完整耗时 P50 {{ (latency.e2eP50Ms / 1000).toFixed(1) }}s</span>
             <span>·</span>
-            <span>吐字 {{ latency.outputTpsP50 }} Token/秒</span>
+            <span>输出速率 {{ latency.outputTpsP50 }} Token/s</span>
           </div>
         </div>
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>缓存命中率（省号池额度的关键）</span>
+            <span>上下文缓存命中率</span>
             <ChartHelpPopover
-              title="为什么缓存命中率直接决定你赚不赚钱？"
-              what="写代码连续对话时，前面聊过的几十万字如果命中 OpenAI 缓存，官方只扣 1 折额度！"
+              title="上下文缓存命中率"
+              what="多轮对话中命中上游 Prompt 缓存的输入 Token 占比。命中部分通常仅按标准输入单价的 10% 计减额度。"
               :how="[
-                '缓存率 95% 时，跑一次请求只花号池约 $0.10 额度；',
-                '如果碰到不走缓存的烂客户端（缓存率掉到 20%），跑一次要花 $0.90，一个 Plus 号 20 下就被刷爆了！',
-                '保持 90% 以上缓存率，相当于让你的号池容量白白放大了 5~8 倍。',
+                '高缓存命中率可大幅压低单次请求的平均额度消耗；',
+                '当命中率跌破 85% 时，单次请求的额度成本会显著上升。',
               ]"
             />
           </div>
@@ -92,21 +90,21 @@
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--indigo"></span>
-            <span>平均每次仅花 ${{ coupling.overallCostPerReqUsd }}</span>
+            <span>单次均耗 ${{ coupling.overallCostPerReqUsd }}</span>
             <span>·</span>
-            <span>已省约 ${{ coupling.estimatedSavedOfficialUsd.toLocaleString() }}</span>
+            <span>累计节省 ${{ coupling.estimatedSavedOfficialUsd.toLocaleString() }}</span>
           </div>
         </div>
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>连续对话不换号比例（粘性）</span>
+            <span>会话路由粘性率</span>
             <ChartHelpPopover
-              title="为什么要尽量让同一段对话走同一个账号？"
-              what="因为 OpenAI 的上下文缓存存在具体某一个账号名下——中途乱换号会导致缓存失效、重新按全价扣额度。"
+              title="会话路由粘性率"
+              what="同一连续会话始终命中同一上游账号完成调用的比例，用于保障上游上下文缓存不被跨账号打断。"
               :how="[
-                '网关会自动把同一个会话锁定在同一个 Plus 号上（目前 80.4% 全程不换号）；',
-                '只有当那个号 5 小时额度正好用满了（剩余 19.6%），网关才会平滑切到新号避免报错。',
+                '网关默认基于会话指纹执行粘性绑定；',
+                '仅当原绑定账号触发窗口限流或异常时，才会自动平滑切换至备用账号。',
               ]"
             />
           </div>
@@ -114,21 +112,21 @@
             {{ stickiness.singleAccountStickinessPct.toFixed(1) }}%
           </div>
           <div class="inv-kpi-card-sub">
-            <span>{{ stickiness.sessionIdCoveragePct }}% 请求带会话标记</span>
+            <span>会话标识覆盖 {{ stickiness.sessionIdCoveragePct }}%</span>
             <span>·</span>
-            <span>满额自动换号 {{ stickiness.failoverSwitchedSessionPct }}%</span>
+            <span>限流切换 {{ stickiness.failoverSwitchedSessionPct }}%</span>
           </div>
         </div>
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>客户最终成功率（自动切号保活）</span>
+            <span>请求交付成功率</span>
             <ChartHelpPopover
-              title="为什么号池里有号限流/掉线，客户成功率还能接近 100%？"
-              what="体现你这套多号池网关的核心价值：底层单个号满了或掉了，网关在后台毫秒级自动换另一个健康号重试，客户完全无感。"
+              title="请求交付成功率与容灾重试"
+              what="统计下游调用方实际感知的最终请求成功率，以及网关底层自动切换健康账号所屏蔽的上游错误。"
               :how="[
-                '如果客户自己买单个号直连，遇到额度满或波动只有约 99.26% 成功率；',
-                '经过网关自动切号兜底后，最终交付给客户的成功率提升到了 99.98%。',
+                '上游单号出现 429 限流或短暂网络异常时，网关会在首字节返回前自动重路由；',
+                '对比单账号直连基准可直观衡量多账号池的高可用增益。',
               ]"
               align="right"
             />
@@ -138,28 +136,19 @@
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--emerald"></span>
-            <span>无感救回 {{ failover.totalAbsorbedFaults }}/{{ failover.totalUpstreamFaults }} 次异常</span>
+            <span>容灾切换 {{ failover.totalAbsorbedFaults }}/{{ failover.totalUpstreamFaults }} 次</span>
             <span>·</span>
-            <span>单号直连仅 {{ failover.rawUpstreamSuccessPct }}%</span>
+            <span>单号直连基准 {{ failover.rawUpstreamSuccessPct }}%</span>
           </div>
         </div>
       </section>
 
-      <!-- 第二排（宽屏 7 + 5 双栏）：左 7 列「缓存率 vs 单次请求花费对比」 + 右 5 列「自动切号保活拦截明细」 -->
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左 7 列：缓存命中率 vs 单次请求花费 -->
+      <!-- 第二排（宽屏弹性 7 + 5）：左「缓存命中率与单次请求成本趋势」 + 右「上游异常拦截与容灾统计」 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-[1.12] min-h-0">
         <div class="inv-bento-card lg:col-span-7">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>缓存命中率 vs 单次请求花费对比（一眼定位费号时段）</span>
-              <ChartHelpPopover
-                title="这张缓存与单次花费对比图怎么看？"
-                what="把「每小时缓存命中率（蓝线）」和「平均每次请求花掉多少额度（柱子）」叠在一起看，一眼抓出哪个时段有异常客户端在猛吃额度。"
-                :how="[
-                  '正常时段：蓝线稳在 85% 黄线以上，底下柱子很矮（每次只花 $0.10 左右）；',
-                  '异常时段（红点+高红柱）：一旦蓝线掉下去，红色柱子立刻飙高 6~8 倍！遇到这种情况去右下角看是哪个客户端软件干的。',
-                ]"
-              />
+              <span>缓存命中率与单次请求成本趋势</span>
             </div>
 
             <div class="hidden sm:flex items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
@@ -169,229 +158,259 @@
               </span>
               <span class="inline-flex items-center gap-1">
                 <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-rose)"></span>
-                <span>低缓存费号时段 ($/次)</span>
+                <span>低缓存高消耗时段 ($/次)</span>
               </span>
               <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-faint); opacity: 0.45"></span>
-                <span>正常单次花费 ($/次)</span>
+                <span
+                  class="inline-block h-2 w-2 rounded-xs"
+                  style="background: var(--inv-faint); opacity: 0.45"
+                ></span>
+                <span>常规单次消耗 ($/次)</span>
               </span>
             </div>
           </div>
 
-          <svg class="w-full h-[176px] overflow-visible select-none" viewBox="0 0 740 176">
-            <g v-for="tk in couplingGeom.yTicks" :key="tk.pct">
+          <div ref="couplingBoxRef" class="relative flex-1 min-h-[180px]">
+            <svg
+              class="w-full h-full overflow-visible select-none"
+              :viewBox="`0 0 ${couplingBoxW} ${couplingBoxH}`"
+            >
+              <g v-for="tk in couplingGeom.yTicks" :key="tk.pct">
+                <line
+                  :x1="couplingGeom.left"
+                  :y1="tk.y"
+                  :x2="couplingGeom.right"
+                  :y2="tk.y"
+                  stroke="var(--inv-hairline)"
+                />
+                <text
+                  :x="couplingGeom.left - 6"
+                  :y="tk.y + 3.5"
+                  text-anchor="end"
+                  fill="var(--inv-faint)"
+                  font-size="10"
+                  style="font-family: var(--inv-font-mono)"
+                >
+                  {{ tk.pct }}%
+                </text>
+                <text
+                  :x="couplingGeom.right + 6"
+                  :y="tk.y + 3.5"
+                  text-anchor="start"
+                  fill="var(--inv-faint)"
+                  font-size="10"
+                  style="font-family: var(--inv-font-mono)"
+                >
+                  ${{ tk.cpr }}
+                </text>
+              </g>
+
               <line
-                x1="40"
-                :y1="tk.y"
-                x2="696"
-                :y2="tk.y"
-                stroke="var(--inv-hairline)"
+                :x1="couplingGeom.left"
+                :y1="couplingGeom.warnY"
+                :x2="couplingGeom.right"
+                :y2="couplingGeom.warnY"
+                stroke="var(--inv-amber)"
+                stroke-width="1.15"
+                stroke-dasharray="4 4"
+                opacity="0.8"
               />
               <text
-                x="35"
-                :y="tk.y + 3.5"
+                :x="couplingGeom.right - 4"
+                :y="couplingGeom.warnY + 12"
                 text-anchor="end"
-                class="fill-[var(--inv-faint)] text-[9.5px] font-mono"
+                fill="var(--inv-amber)"
+                font-size="9.5"
               >
-                {{ tk.pct }}%
+                85% 基准线
               </text>
-              <text
-                x="702"
-                :y="tk.y + 3.5"
-                text-anchor="start"
-                class="fill-[var(--inv-faint)] text-[9.5px] font-mono"
-              >
-                ${{ tk.cpr }}
-              </text>
-            </g>
 
-            <!-- 85% 省流合格线 -->
-            <line
-              x1="40"
-              :y1="couplingGeom.warnY"
-              x2="696"
-              :y2="couplingGeom.warnY"
-              stroke="var(--inv-amber)"
-              stroke-width="1.15"
-              stroke-dasharray="4 4"
-              opacity="0.8"
-            />
-            <text
-              x="692"
-              :y="couplingGeom.warnY + 12"
-              text-anchor="end"
-              class="fill-[var(--inv-amber)] text-[9px] font-medium"
-            >
-              85% 省流合格线
-            </text>
+              <g v-for="bar in couplingGeom.bars" :key="bar.idx">
+                <rect
+                  :x="bar.x"
+                  :y="bar.y"
+                  :width="bar.w"
+                  :height="bar.h"
+                  rx="2.5"
+                  :fill="bar.isAnomaly ? 'var(--inv-rose)' : 'var(--inv-accent)'"
+                  :opacity="bar.isAnomaly ? 0.62 : 0.2"
+                />
+              </g>
 
-            <!-- 单次花费柱子 -->
-            <g v-for="bar in couplingGeom.bars" :key="bar.idx">
-              <rect
-                :x="bar.x"
-                :y="bar.y"
-                :width="bar.w"
-                :height="bar.h"
-                rx="2.5"
-                :fill="bar.isAnomaly ? 'var(--inv-rose)' : 'var(--inv-accent)'"
-                :opacity="bar.isAnomaly ? 0.62 : 0.22"
+              <path
+                :d="couplingGeom.cacheLinePath"
+                fill="none"
+                stroke="var(--inv-accent)"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
               />
-            </g>
 
-            <!-- 缓存命中率蓝线 -->
-            <path
-              :d="couplingGeom.cacheLinePath"
-              fill="none"
-              stroke="var(--inv-accent)"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
+              <circle
+                v-for="nd in couplingGeom.nodes"
+                :key="nd.idx"
+                :cx="nd.x"
+                :cy="nd.y"
+                :r="nd.isAnomaly ? 3.5 : 2.3"
+                :fill="nd.isAnomaly ? 'var(--inv-rose)' : 'var(--inv-stage-bg)'"
+                :stroke="nd.isAnomaly ? 'var(--inv-stage-bg)' : 'var(--inv-accent)'"
+                stroke-width="1.6"
+              />
 
-            <circle
-              v-for="nd in couplingGeom.nodes"
-              :key="nd.idx"
-              :cx="nd.x"
-              :cy="nd.y"
-              :r="nd.isAnomaly ? 3.5 : 2.3"
-              :fill="nd.isAnomaly ? 'var(--inv-rose)' : 'var(--inv-stage-bg)'"
-              :stroke="nd.isAnomaly ? 'var(--inv-stage-bg)' : 'var(--inv-accent)'"
-              stroke-width="1.6"
-            />
-
-            <text
-              v-for="xl in couplingGeom.xLabels"
-              :key="xl.idx"
-              :x="xl.x"
-              y="169"
-              text-anchor="middle"
-              class="fill-[var(--inv-faint)] text-[9.5px] font-mono"
-            >
-              {{ xl.label }}
-            </text>
-          </svg>
+              <text
+                v-for="xl in couplingGeom.xLabels"
+                :key="xl.idx"
+                :x="xl.x"
+                :y="couplingGeom.bottom + 18"
+                text-anchor="middle"
+                fill="var(--inv-faint)"
+                font-size="10"
+                style="font-family: var(--inv-font-mono)"
+              >
+                {{ xl.label }}
+              </text>
+            </svg>
+          </div>
         </div>
 
-        <!-- 右 5 列：自动切号保活统计（帮客户挡掉了多少上游报错） -->
         <div class="inv-bento-card lg:col-span-5">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>自动切号保活统计（上游报错拦截）</span>
-              <ChartHelpPopover
-                title="自动切号保活统计怎么看？"
-                what="统计底层 OpenAI 账号出现限流、拥堵或掉线时，网关自动换号重试成功了多少次、有没有漏给客户报错。"
-                :how="[
-                  '「429 单号额度用满」最常见，属于正常轮换，网关 100% 自动换号接力，客户完全感知不到；',
-                  '只有极个别网络中途闪断（已开始吐字后断开）无法重试，客户才会感知到。',
-                ]"
-                align="right"
-              />
+              <span>上游异常重路由与容灾统计</span>
             </div>
             <span class="text-[11px] font-medium" style="color: var(--inv-emerald)">
-              拦截率 {{ ((failover.totalAbsorbedFaults / Math.max(1, failover.totalUpstreamFaults)) * 100).toFixed(1) }}%
+              自动恢复率
+              {{
+                (
+                  (failover.totalAbsorbedFaults / Math.max(1, failover.totalUpstreamFaults)) *
+                  100
+                ).toFixed(1)
+              }}%
             </span>
           </div>
 
-          <div class="flex flex-col gap-2">
-            <div
-              v-for="cat in failover.categories"
-              :key="cat.codeLabel"
-              class="inv-failover-row"
-            >
+          <div class="flex-1 flex flex-col justify-around gap-2">
+            <div v-for="cat in failover.categories" :key="cat.codeLabel" class="inv-failover-row">
               <div class="flex items-center justify-between text-xs">
-                <span class="inline-flex items-center gap-1.5 font-semibold" style="color: var(--inv-ink)">
-                  <span class="inv-dot" :class="`inv-dot--${cat.tone === 'slate' ? 'indigo' : cat.tone}`"></span>
+                <span
+                  class="inline-flex items-center gap-1.5 font-semibold"
+                  style="color: var(--inv-ink)"
+                >
+                  <span
+                    class="inv-dot"
+                    :class="`inv-dot--${cat.tone === 'slate' ? 'indigo' : cat.tone}`"
+                  ></span>
                   <span>{{ cat.codeLabel }}</span>
                 </span>
                 <div class="flex items-center gap-2 font-mono text-[11px] tabular-nums">
-                  <span style="color: var(--inv-muted)">遇到 {{ cat.totalOccurrences }} 次</span>
-                  <span style="color: var(--inv-emerald)">救回 {{ cat.absorbedByFailover }} 次</span>
+                  <span style="color: var(--inv-muted)">触发 {{ cat.totalOccurrences }} 次</span>
+                  <span style="color: var(--inv-emerald)">自动切换 {{ cat.absorbedByFailover }} 次</span>
                 </div>
               </div>
-              <div class="flex items-center justify-between text-[11px] mt-0.5" style="color: var(--inv-faint)">
+              <div
+                class="flex items-center justify-between text-[11px] mt-0.5"
+                style="color: var(--inv-faint)"
+              >
                 <span class="truncate mr-2">{{ cat.description }}</span>
                 <span v-if="cat.leakedToClient > 0" class="shrink-0" style="color: var(--inv-rose)">
-                  客户报错 {{ cat.leakedToClient }} 次
+                  透传错误 {{ cat.leakedToClient }} 次
                 </span>
-                <span v-else class="shrink-0" style="color: var(--inv-emerald)">客户 0 报错</span>
+                <span v-else class="shrink-0" style="color: var(--inv-emerald)">零错误透传</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 第三排（宽屏 4 + 4 + 4 三栏）：左「响应快慢分布与模型耗时」 + 中「不同对话长度消耗占比」 + 右「各客户端省流表现排行」 -->
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左 4 列：请求响应快慢分布与主力模型耗时 -->
-        <div class="inv-bento-card lg:col-span-4">
-          <div class="inv-bento-head">
-            <div class="inv-bento-title">
-              <span>响应快慢分布与模型耗时</span>
-              <ChartHelpPopover
-                title="响应快慢分布怎么看？"
-                what="上面柱子看多少比例的请求在几秒内完成，下面横条看主力模型时间花在「等第一个字」还是「往外吐字」。"
-                :how="[
-                  '柱子主要集中在 2~10s，说明绝大部分请求在 10 秒内就跑完了；',
-                  '下面蓝段是「等第一个字时间」，绿段是「持续吐字生成时间」。',
-                ]"
-              />
+      <!-- 第三排（宽屏弹性 4 + 4 + 4）：左「耗时分布与模型阶段拆解」 + 中「上下文长度消耗结构」 + 右「调用客户端缓存效率」 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-1 min-h-0">
+        <div class="inv-bento-card lg:col-span-4 justify-between">
+          <div>
+            <div class="inv-bento-head">
+              <div class="inv-bento-title">
+                <span>响应耗时分布与阶段拆解</span>
+              </div>
+            </div>
+
+            <div ref="histBoxRef" class="relative h-[120px]">
+              <svg
+                class="w-full h-full overflow-visible select-none"
+                :viewBox="`0 0 ${histBoxW} ${histBoxH}`"
+              >
+                <line
+                  x1="20"
+                  :y1="histGeom.top"
+                  :x2="histGeom.right"
+                  :y2="histGeom.top"
+                  stroke="var(--inv-hairline)"
+                />
+                <line
+                  x1="20"
+                  :y1="histGeom.bottom"
+                  :x2="histGeom.right"
+                  :y2="histGeom.bottom"
+                  stroke="var(--inv-hairline)"
+                />
+
+                <g v-for="b in histGeom.bars" :key="b.range">
+                  <rect
+                    :x="b.x"
+                    :y="b.y"
+                    :width="b.w"
+                    :height="b.h"
+                    rx="3"
+                    fill="var(--inv-accent)"
+                    opacity="0.22"
+                  />
+                  <text
+                    :x="b.cx"
+                    :y="Math.max(11, b.y - 3)"
+                    text-anchor="middle"
+                    fill="var(--inv-muted)"
+                    font-size="9"
+                    style="font-family: var(--inv-font-mono)"
+                  >
+                    {{ b.sharePct }}%
+                  </text>
+                  <text
+                    :x="b.cx"
+                    :y="histGeom.bottom + 14"
+                    text-anchor="middle"
+                    fill="var(--inv-faint)"
+                    font-size="9.5"
+                    style="font-family: var(--inv-font-mono)"
+                  >
+                    {{ b.range }}
+                  </text>
+                </g>
+
+                <path
+                  :d="histGeom.cdfPath"
+                  fill="none"
+                  stroke="var(--inv-accent)"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
             </div>
           </div>
 
-          <svg class="w-full h-[108px] overflow-visible select-none" viewBox="0 0 420 108">
-            <line x1="20" y1="14" x2="404" y2="14" stroke="var(--inv-hairline)" />
-            <line x1="20" y1="90" x2="404" y2="90" stroke="var(--inv-hairline)" />
-
-            <g v-for="b in histGeom.bars" :key="b.range">
-              <rect
-                :x="b.x"
-                :y="b.y"
-                :width="b.w"
-                :height="b.h"
-                rx="3"
-                fill="var(--inv-accent)"
-                opacity="0.24"
-              />
-              <text
-                :x="b.cx"
-                :y="Math.max(11, b.y - 3)"
-                text-anchor="middle"
-                class="fill-[var(--inv-muted)] text-[8.5px] font-mono"
-              >
-                {{ b.sharePct }}%
-              </text>
-              <text
-                :x="b.cx"
-                y="103"
-                text-anchor="middle"
-                class="fill-[var(--inv-faint)] text-[9px] font-mono"
-              >
-                {{ b.range }}
-              </text>
-            </g>
-
-            <path
-              :d="histGeom.cdfPath"
-              fill="none"
-              stroke="var(--inv-accent)"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            />
-          </svg>
-
-          <div class="mt-auto pt-2 border-t flex flex-col gap-1.5" style="border-color: var(--inv-hairline)">
-            <div
-              v-for="mp in displayModels"
-              :key="mp.model"
-              class="flex flex-col gap-0.5"
-            >
+          <div
+            class="mt-2.5 pt-2.5 border-t flex flex-col gap-2"
+            style="border-color: var(--inv-hairline)"
+          >
+            <div v-for="mp in displayModels" :key="mp.model" class="flex flex-col gap-1">
               <div class="flex items-center justify-between text-[11px] tabular-nums">
                 <span class="font-mono font-medium truncate mr-2">{{ mp.model }}</span>
                 <span class="shrink-0" style="color: var(--inv-muted)">
-                  首字 {{ (mp.ttftMs / 1000).toFixed(1) }}s + 输出 {{ (mp.decodeDurationMs / 1000).toFixed(1) }}s
+                  首字 {{ (mp.ttftMs / 1000).toFixed(1) }}s · 生成
+                  {{ (mp.decodeDurationMs / 1000).toFixed(1) }}s
                 </span>
               </div>
-              <div class="h-1.5 w-full rounded-full overflow-hidden flex" style="background: var(--inv-surface-subtle)">
+              <div
+                class="h-1.5 w-full rounded-full overflow-hidden flex"
+                style="background: var(--inv-surface-subtle)"
+              >
                 <div
                   class="h-full"
                   :style="{
@@ -412,103 +431,99 @@
           </div>
         </div>
 
-        <!-- 中 4 列：对话长度消耗占比（超长对话预警） -->
-        <div class="inv-bento-card lg:col-span-4">
-          <div class="inv-bento-head">
-            <div class="inv-bento-title">
-              <span>对话长度消耗占比（超长对话预警）</span>
-              <ChartHelpPopover
-                title="为什么要盯紧 >272K 的超长对话？"
-                what="OpenAI 有个阶梯扣费规则：单次上下文一旦超过 272K Token，官方会按双倍单价扣你账号窗口额度！"
-                :how="[
-                  '每一档有上下两条线：上面灰条是「请求次数占多少」，下面彩条是「吃掉的额度占多少」；',
-                  '最下面红色那档（>272K 超长对话）次数不到 10%，却吃掉了近 30% 的号池额度！提醒客户开启自动压缩上下文最省号。',
-                ]"
-              />
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-2.5">
-            <div
-              v-for="cb in stickiness.contextBuckets"
-              :key="cb.bucket"
-              class="flex flex-col gap-1"
-            >
-              <div class="flex items-center justify-between text-[11px] tabular-nums">
-                <span
-                  class="font-medium truncate"
-                  :style="{ color: cb.isPremiumTier ? 'var(--inv-rose)' : 'var(--inv-ink)' }"
-                >
-                  {{ cb.bucket }}
-                </span>
-                <span style="color: var(--inv-muted)">
-                  请求 {{ cb.requestSharePct }}% → 占消耗
-                  <strong :style="{ color: cb.isPremiumTier ? 'var(--inv-rose)' : 'var(--inv-ink)' }">
-                    {{ cb.costSharePct }}%
-                  </strong>
-                </span>
+        <div class="inv-bento-card lg:col-span-4 justify-between">
+          <div>
+            <div class="inv-bento-head">
+              <div class="inv-bento-title">
+                <span>上下文长度消耗结构</span>
               </div>
+            </div>
 
-              <div class="grid grid-cols-2 gap-1.5">
-                <div class="h-1.5 rounded-full overflow-hidden" style="background: var(--inv-surface-subtle)" title="请求量占比">
-                  <div
-                    class="h-full rounded-full"
-                    :style="{
-                      width: `${Math.max(4, cb.requestSharePct)}%`,
-                      background: 'var(--inv-muted)',
-                      opacity: 0.5,
-                    }"
-                  ></div>
+            <div class="flex flex-col gap-2.5">
+              <div
+                v-for="cb in stickiness.contextBuckets"
+                :key="cb.bucket"
+                class="flex flex-col gap-1"
+              >
+                <div class="flex items-center justify-between text-[11px] tabular-nums">
+                  <span
+                    class="font-medium truncate"
+                    :style="{ color: cb.isPremiumTier ? 'var(--inv-rose)' : 'var(--inv-ink)' }"
+                  >
+                    {{ cb.bucket }}
+                  </span>
+                  <span style="color: var(--inv-muted)">
+                    请求 {{ cb.requestSharePct }}% · 额度占比
+                    <strong
+                      :style="{ color: cb.isPremiumTier ? 'var(--inv-rose)' : 'var(--inv-ink)' }"
+                    >
+                      {{ cb.costSharePct }}%
+                    </strong>
+                  </span>
                 </div>
-                <div class="h-1.5 rounded-full overflow-hidden" style="background: var(--inv-surface-subtle)" title="消耗额度占比">
+
+                <div class="grid grid-cols-2 gap-1.5">
                   <div
-                    class="h-full rounded-full"
-                    :style="{
-                      width: `${Math.max(4, cb.costSharePct)}%`,
-                      background: cb.isPremiumTier ? 'var(--inv-rose)' : 'var(--inv-accent)',
-                    }"
-                  ></div>
+                    class="h-1.5 rounded-full overflow-hidden"
+                    style="background: var(--inv-surface-subtle)"
+                    title="请求量占比"
+                  >
+                    <div
+                      class="h-full rounded-full"
+                      :style="{
+                        width: `${Math.max(4, cb.requestSharePct)}%`,
+                        background: 'var(--inv-muted)',
+                        opacity: 0.48,
+                      }"
+                    ></div>
+                  </div>
+                  <div
+                    class="h-1.5 rounded-full overflow-hidden"
+                    style="background: var(--inv-surface-subtle)"
+                    title="消耗额度占比"
+                  >
+                    <div
+                      class="h-full rounded-full"
+                      :style="{
+                        width: `${Math.max(4, cb.costSharePct)}%`,
+                        background: cb.isPremiumTier ? 'var(--inv-rose)' : 'var(--inv-accent)',
+                      }"
+                    ></div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           <div
-            class="mt-auto pt-2 border-t text-[11px]"
+            class="mt-2.5 pt-2.5 border-t text-[11px]"
             style="border-color: var(--inv-hairline); color: var(--inv-muted)"
           >
-            <strong style="color: var(--inv-ink)">省号提示：</strong>
-            超长对话 (&gt;272K) 仅占 {{ stickiness.contextBuckets[3]?.requestSharePct ?? 9.6 }}% 次数，却吃掉
-            <strong style="color: var(--inv-rose)">{{ stickiness.contextBuckets[3]?.costSharePct ?? 28.1 }}%</strong>
-            额度；引导开启自动压缩可省约 18% 号池开销。
+            <strong style="color: var(--inv-ink)">结构提示：</strong>
+            超长上下文 (&gt;272K) 占 {{ stickiness.contextBuckets[3]?.requestSharePct ?? 9.6 }}%
+            请求，消耗
+            <strong style="color: var(--inv-rose)">
+              {{ stickiness.contextBuckets[3]?.costSharePct ?? 28.1 }}%
+            </strong>
+            窗口额度；启用客户端自动上下文压缩可降低约 18% 额度开销。
           </div>
         </div>
 
-        <!-- 右 4 列：各客户端软件省流表现排行 -->
         <div class="inv-bento-card lg:col-span-4">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>各客户端软件省流表现排行</span>
-              <ChartHelpPopover
-                title="各客户端省流排行有什么用？"
-                what="看你的客户都在用什么编程工具调 API，以及哪款工具因为没做好缓存而在狂吃你的号池额度。"
-                :how="[
-                  '标绿「特省额度」的客户端（如 T3 Code、Codex Desktop）缓存率 95%+，你接这种客户利润极高；',
-                  '标红「特费额度」的客户端缓存率极低，单次花费是正常工具的 8~9 倍，如果卖包月一定要限制这类客户端！',
-                ]"
-                align="right"
-              />
+              <span>客户端缓存效率分布</span>
             </div>
           </div>
 
-          <div class="inv-table-wrap">
+          <div class="inv-table-wrap flex-1">
             <table class="inv-table inv-table--mini">
               <thead>
                 <tr>
-                  <th>客户端工具</th>
+                  <th>客户端标识</th>
                   <th>缓存率</th>
-                  <th>每次花费</th>
-                  <th class="text-right">评价</th>
+                  <th>单次均耗</th>
+                  <th class="text-right">状态</th>
                 </tr>
               </thead>
               <tbody>
@@ -517,7 +532,7 @@
                     {{ cl.clientFamily }}
                   </td>
                   <td
-                    class="font-semibold"
+                    class="font-semibold font-mono"
                     :style="{
                       color:
                         cl.status === 'cache_killer'
@@ -529,15 +544,15 @@
                   >
                     {{ cl.cacheHitPct }}%
                   </td>
-                  <td>${{ cl.costPerReqUsd }}</td>
+                  <td class="font-mono">${{ cl.costPerReqUsd }}</td>
                   <td class="text-right">
                     <span class="inv-badge-mini" :class="`inv-badge-mini--${cl.status}`">
                       {{
                         cl.status === 'cache_killer'
-                          ? '特费额度'
+                          ? '低缓存'
                           : cl.status === 'optimal'
-                            ? '特省额度'
-                            : '一般'
+                            ? '高效'
+                            : '常规'
                       }}
                     </span>
                   </td>
@@ -571,6 +586,7 @@ import {
   buildCacheBurnCouplingSeries,
   buildLatencySpectrum,
 } from '@/custom/shared/efficiencyAnalytics'
+import { useChartBox } from '@/custom/shared/useChartBox'
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -580,7 +596,7 @@ const loading = ref(false)
 const activeRange = ref<'24h' | '7d'>('7d')
 const rangeOptions: Array<{ key: '24h' | '7d'; label: string }> = [
   { key: '24h', label: '近 24 小时' },
-  { key: '7d', label: '近 7 天' },
+  { key: '7d', label: '近 7 日' },
 ]
 
 const trendPoints = ref<TrendDataPoint[]>([])
@@ -591,6 +607,18 @@ const latencyHistogram = ref<OpsLatencyHistogramResponse | null>(null)
 const tokenStats = ref<OpsOpenAITokenStatsItem[]>([])
 const sampleLogs = ref<AdminUsageLog[]>([])
 const upstreamErrors = ref<OpsErrorLog[]>([])
+
+const {
+  containerRef: couplingBoxRef,
+  width: couplingBoxW,
+  height: couplingBoxH,
+} = useChartBox(720, 195, 168)
+
+const {
+  containerRef: histBoxRef,
+  width: histBoxW,
+  height: histBoxH,
+} = useChartBox(420, 118, 100)
 
 const coupling = computed(() => buildCacheBurnCouplingSeries(trendPoints.value))
 
@@ -648,16 +676,16 @@ const failover = computed(() =>
   }),
 )
 
-// ==================== SVG 几何计算（宽屏紧凑高宽比） ====================
-
 const couplingGeom = computed(() => {
   const pts = coupling.value.points
-  const left = 40
-  const right = 696
+  const W = Math.max(360, couplingBoxW.value)
+  const H = Math.max(168, couplingBoxH.value)
+  const left = 44
+  const right = W - 44
   const top = 16
-  const bottom = 152
-  const w = right - left
-  const h = bottom - top
+  const bottom = H - 26
+  const w = Math.max(100, right - left)
+  const h = Math.max(80, bottom - top)
 
   const maxCpr = Math.max(0.4, ...pts.map((p) => p.costPerReqUsd)) * 1.15
   const xOf = (idx: number) =>
@@ -672,7 +700,7 @@ const couplingGeom = computed(() => {
   }))
 
   const slotW = w / Math.max(1, pts.length)
-  const barW = Math.max(7, Math.min(20, slotW * 0.56))
+  const barW = Math.max(7, Math.min(22, slotW * 0.56))
 
   const bars = pts.map((p, idx) => {
     const cx = xOf(idx)
@@ -709,6 +737,10 @@ const couplingGeom = computed(() => {
     )
 
   return {
+    left,
+    right,
+    top,
+    bottom,
     yTicks,
     warnY: yPct(85),
     bars,
@@ -720,16 +752,18 @@ const couplingGeom = computed(() => {
 
 const histGeom = computed(() => {
   const list = latency.value.histogram
+  const W = Math.max(260, histBoxW.value)
+  const H = Math.max(100, histBoxH.value)
   const left = 22
-  const right = 402
+  const right = W - 16
   const top = 14
-  const bottom = 90
-  const w = right - left
-  const h = bottom - top
+  const bottom = H - 20
+  const w = Math.max(80, right - left)
+  const h = Math.max(50, bottom - top)
 
   const maxShare = Math.max(35, ...list.map((b) => b.sharePct)) * 1.15
   const slotW = w / Math.max(1, list.length)
-  const barW = Math.min(34, slotW * 0.56)
+  const barW = Math.min(36, slotW * 0.56)
 
   const bars = list.map((b, idx) => {
     const cx = left + (idx + 0.5) * slotW
@@ -749,8 +783,15 @@ const histGeom = computed(() => {
     .map((b, i) => `${i === 0 ? 'M' : 'L'} ${b.cx.toFixed(1)} ${b.cdfY.toFixed(1)}`)
     .join(' ')
 
-  return { bars, cdfPath }
+  return { right, top, bottom, bars, cdfPath }
 })
+
+function formatLocalDate(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
 
 async function switchRange(rng: '24h' | '7d') {
   activeRange.value = rng
@@ -763,8 +804,8 @@ async function loadEfficiencyData() {
   try {
     const now = new Date()
     const days = activeRange.value === '24h' ? 1 : 7
-    const startDate = new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10)
-    const endDate = now.toISOString().slice(0, 10)
+    const startDate = formatLocalDate(new Date(now.getTime() - days * 86_400_000))
+    const endDate = formatLocalDate(now)
     const opsWindow = '24h'
 
     const [dashRes, opsSnapRes, histRes, tokRes, usageRes, errRes] = await Promise.allSettled([
@@ -841,16 +882,16 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.22rem 0.65rem;
+  padding: 0.24rem 0.68rem;
   border-radius: 9999px;
   background: var(--inv-surface-subtle);
   border: 1px solid var(--inv-border);
-  font-size: 0.73rem;
+  font-size: 0.735rem;
   color: var(--inv-ink-secondary);
 }
 
 .inv-failover-row {
-  padding: 0.42rem 0.65rem;
+  padding: 0.48rem 0.68rem;
   border-radius: 9px;
   background: var(--inv-surface-subtle);
   border: 1px solid var(--inv-border);
@@ -858,8 +899,8 @@ onMounted(() => {
 
 .inv-table--mini th,
 .inv-table--mini td {
-  padding: 0.36rem 0.3rem;
-  font-size: 0.74rem;
+  padding: 0.42rem 0.35rem;
+  font-size: 0.75rem;
 }
 
 .inv-table--mini th:first-child,
@@ -875,7 +916,7 @@ onMounted(() => {
 .inv-badge-mini {
   display: inline-flex;
   align-items: center;
-  padding: 0.1rem 0.4rem;
+  padding: 0.12rem 0.44rem;
   border-radius: 5px;
   font-size: 0.68rem;
   font-weight: 560;

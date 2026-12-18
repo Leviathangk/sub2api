@@ -116,18 +116,15 @@ defineExpose({ replayTour })
 .inv-stage-main {
   position: relative;
   flex: 1 1 auto;
-  padding: 1rem 1.15rem 1.5rem;
-}
-
-@media (min-width: 768px) {
-  .inv-stage-main {
-    padding: 1.15rem 1.65rem 1.5rem;
-  }
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.05rem var(--inv-stage-pad-x) 1.35rem;
 }
 
 @media (min-width: 1280px) {
   .inv-stage-main {
-    padding: 1.15rem 2rem 1.4rem;
+    padding: 1.2rem var(--inv-stage-pad-x) 1.45rem;
   }
 }
 </style>

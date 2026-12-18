@@ -228,7 +228,7 @@ const domainContext = computed(() => {
         const sub = item.subTabs.find((s) => s.path === route.path)
         return {
           groupTitle: g.title,
-          pageTitle: sub ? `${item.label} · ${sub.label}` : item.label,
+          pageTitle: sub && sub.label !== item.label ? `${item.label} · ${sub.label}` : item.label,
         }
       }
     }
@@ -287,25 +287,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .inv-header {
-  padding: 0 1.5rem;
+  padding: 0 var(--inv-stage-pad-x);
   border-bottom: 1px solid var(--inv-hairline);
 }
 
-@media (min-width: 768px) {
-  .inv-header {
-    padding: 0 2.5rem;
-  }
-}
-
-@media (min-width: 1280px) {
-  .inv-header {
-    padding: 0 3rem;
-  }
-}
-
 .inv-header-inner {
-  max-width: 1480px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   height: 3.75rem;
   display: flex;
   align-items: center;

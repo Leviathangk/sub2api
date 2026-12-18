@@ -160,15 +160,15 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background-color: #f1f0ec;
-  color: #0a0a0c;
+  background-color: #f3f5f9;
+  color: #090d16;
   font-family: var(--inv-font-sans);
   overflow: hidden;
 }
 
 .inv-auth-canvas--dark {
-  background-color: #08080a;
-  color: #f5f5f3;
+  background-color: #07090e;
+  color: #f8fafc;
 }
 
 .inv-auth-ambient {
@@ -176,14 +176,14 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(820px 380px at 50% -6%, rgba(255, 255, 255, 0.85), transparent 72%),
-    radial-gradient(600px 340px at 50% 100%, rgba(10, 10, 12, 0.03), transparent 70%);
+    radial-gradient(860px 380px at 50% -6%, rgba(37, 99, 235, 0.085), transparent 72%),
+    radial-gradient(600px 340px at 50% 100%, rgba(15, 23, 42, 0.03), transparent 70%);
 }
 
 .inv-auth-canvas--dark .inv-auth-ambient {
   background:
-    radial-gradient(840px 380px at 50% -8%, rgba(255, 255, 255, 0.068), transparent 72%),
-    radial-gradient(560px 320px at 50% 105%, rgba(255, 255, 255, 0.025), transparent 72%);
+    radial-gradient(860px 380px at 50% -8%, rgba(59, 130, 246, 0.14), transparent 72%),
+    radial-gradient(560px 320px at 50% 105%, rgba(59, 130, 246, 0.05), transparent 72%);
 }
 
 .inv-auth-optics {
@@ -312,13 +312,13 @@ onBeforeUnmount(() => {
 .inv-auth-card {
   border-radius: 17px;
   padding: 2.125rem 2rem 1.875rem;
-  background: #fcfbf9;
-  border: 1px solid rgba(10, 10, 12, 0.06);
-  box-shadow: 0 1px 2px rgba(10, 10, 12, 0.02);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
 }
 
 .inv-auth-canvas--dark .inv-auth-card {
-  background: linear-gradient(180deg, #121215 0%, #0c0c0e 100%);
+  background: linear-gradient(180deg, #111622 0%, #0c1018 100%);
   border-color: rgba(255, 255, 255, 0.085);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.065);
 }
@@ -380,8 +380,8 @@ onBeforeUnmount(() => {
 }
 
 .inv-auth-slot :deep(.input:focus) {
-  border-color: #0a0a0c !important;
-  box-shadow: 0 0 0 3px rgba(10, 10, 12, 0.075) !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12) !important;
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.input) {
@@ -397,8 +397,8 @@ onBeforeUnmount(() => {
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.input:focus) {
   background-color: rgba(255, 255, 255, 0.06);
-  border-color: #e4e4e7 !important;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1) !important;
+  border-color: #60a5fa !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18) !important;
 }
 
 .inv-auth-slot :deep(.btn-primary) {
@@ -408,30 +408,32 @@ onBeforeUnmount(() => {
   font-weight: 600;
   letter-spacing: -0.01em;
   background-image: none !important;
-  background-color: #0a0a0c !important;
-  color: #f5f5f3 !important;
-  border: 1px solid #0a0a0c !important;
+  background-color: #1d4ed8 !important;
+  color: #ffffff !important;
+  border: 1px solid #1d4ed8 !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 4px 12px -2px rgba(10, 10, 12, 0.22) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 14px -2px rgba(29, 78, 216, 0.28) !important;
   transition:
-    opacity 0.15s ease,
+    filter 0.15s ease,
     transform 0.12s ease;
 }
 
 .inv-auth-slot :deep(.btn-primary:hover:not(:disabled)) {
-  opacity: 0.9;
+  filter: brightness(1.07);
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.btn-primary) {
-  background-color: #f5f5f3 !important;
-  color: #0a0a0c !important;
-  border-color: #f5f5f3 !important;
-  box-shadow: 0 4px 16px -2px rgba(255, 255, 255, 0.15) !important;
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #3b82f6 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 16px -2px rgba(37, 99, 235, 0.38) !important;
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.btn-primary svg) {
-  color: #0a0a0c !important;
+  color: #ffffff !important;
 }
 
 .inv-auth-slot :deep(.btn-secondary) {

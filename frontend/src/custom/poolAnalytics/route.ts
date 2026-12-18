@@ -8,6 +8,6 @@ export const poolAnalyticsRoute: RouteRecordRaw = {
   meta: {
     requiresAuth: true,
     requiresAdmin: true,
-    title: '容量与扩容预测',
+    title: '号池容量与负载',
   },
 }

@@ -523,6 +523,7 @@ onBeforeUnmount(() => {
 }
 
 .inv-nav-link {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.6875rem;
@@ -541,15 +542,27 @@ onBeforeUnmount(() => {
 
 .inv-nav-link:hover {
   color: var(--inv-ink);
-  background-color: color-mix(in oklab, var(--inv-stage-bg) 58%, transparent);
+  background-color: color-mix(in oklab, var(--inv-stage-bg) 68%, transparent);
 }
 
 .inv-nav-link--active {
   background-color: var(--inv-stage-bg);
-  color: var(--inv-ink);
-  font-weight: 580;
-  border-color: var(--inv-border);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  color: var(--inv-accent);
+  font-weight: 600;
+  border-color: var(--inv-accent-border);
+  box-shadow: 0 1px 3px rgba(29, 78, 216, 0.07);
+}
+
+.inv-nav-link--active::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 15px;
+  border-radius: 999px;
+  background-color: var(--inv-accent);
 }
 
 .inv-nav-link--active .inv-nav-icon {

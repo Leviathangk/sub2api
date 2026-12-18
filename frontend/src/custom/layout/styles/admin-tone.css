@@ -1,6 +1,6 @@
 /*
  * 后台与用户端通用上游页面基调收口：
- * 1. 统一将上游默认青绿色 (teal primary-*) 映射为 Inverge AI 钴靛蓝 (#4338CA) 与深石板色；
+ * 1. 统一将上游默认高饱和色块收敛为暖石白 / 曜石碳黑灰阶与低饱和矿物语义色；
  * 2. 收敛卡片圆角、边框细线与深色模式炭黑表面，确保所有未单独重写页面也拥有一致的高级质感。
  */
 
@@ -23,18 +23,20 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 上游主按钮统一改为沉稳黑曜石 / 深色高对比主按钮，彻底告别廉价渐变青色 */
+/* 上游主按钮统一改为克制深海钴蓝品牌主按钮，彻底告别廉价荧光青色与死板纯黑 */
 .app-shell.app-shell .btn-primary {
   background-image: none !important;
-  background-color: var(--inv-ink) !important;
-  color: var(--inv-stage-bg) !important;
+  background-color: var(--inv-btn-bg) !important;
+  color: var(--inv-btn-fg) !important;
   border-color: transparent !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 1px 2px rgba(29, 78, 216, 0.2) !important;
   border-radius: 0.625rem;
 }
 
 .app-shell.app-shell .btn-primary:hover:not(:disabled) {
-  opacity: 0.88;
+  filter: brightness(1.07);
 }
 
 .app-shell.app-shell .btn-secondary {
@@ -162,4 +164,30 @@ html.dark
     [class~='dark:bg-dark-950']
   ) {
   background-color: var(--app-surface);
+}
+
+/* 上游统计卡片（如 /admin/usage、/usage）去彩虹化：彩色图标块统一收敛为清透冰蓝点缀底色 */
+.app-shell.app-shell .card :is(
+    [class~='bg-blue-100'],
+    [class~='bg-purple-100'],
+    [class~='bg-amber-100'],
+    [class~='bg-green-100'],
+    [class~='bg-emerald-100'],
+    [class~='bg-indigo-100']
+  ) {
+  background-color: var(--inv-accent-soft) !important;
+  color: var(--inv-accent) !important;
+  border: 1px solid var(--inv-accent-border);
+}
+
+.app-shell.app-shell :is([class~='text-green-600'], [class~='text-emerald-600'], [class~='dark:text-green-400'], [class~='dark:text-emerald-400']) {
+  color: var(--inv-emerald) !important;
+}
+
+.app-shell.app-shell :is([class~='text-amber-600'], [class~='text-orange-500'], [class~='dark:text-amber-400'], [class~='dark:text-orange-400']) {
+  color: var(--inv-amber) !important;
+}
+
+.app-shell.app-shell :is([class~='text-red-500'], [class~='text-red-600'], [class~='dark:text-red-400']) {
+  color: var(--inv-rose) !important;
 }

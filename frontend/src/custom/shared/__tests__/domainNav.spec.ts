@@ -13,9 +13,9 @@ describe('双层信息架构分组导航 (domainNav)', () => {
     expect(ADMIN_DOMAIN_GROUPS.map((g) => g.title)).toEqual(['洞察', '资源', '运营', '治理'])
     expect(ADMIN_DOMAIN_GROUPS[0].items.map((i) => i.label)).toEqual([
       '全局总览',
-      '容量与扩容',
-      '成本与盈亏',
-      '性能与缓存',
+      '用量与排行',
+      '容量与性能',
+      '成本与报价',
     ])
     for (const g of ADMIN_DOMAIN_GROUPS.slice(1)) {
       expect(g.items).toHaveLength(2)
