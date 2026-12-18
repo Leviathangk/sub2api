@@ -41,7 +41,63 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13
 npm install -g pnpm
 ```
 
-## 三、CI/CD 流水线
+## 三、本地全栈开发标准流程
+
+> 原则：本地前端只连本地后端，本地后端只连本地 PostgreSQL/Redis；本地测试数据独立，不使用线上数据、线上管理员凭据或线上临时令牌。本地关闭验证码只在 debug 模式生效。
+
+### 1. 首次准备
+
+- macOS 使用 Podman：`brew install podman`；首次运行脚本会自动执行 `podman machine init --cpus 2 --memory 4096 --disk-size 30` 并启动，也可以手动执行 `podman machine init --now` / `podman machine start`；
+- 确认 `go` 和 `pnpm` 可用；
+- 本地环境文件由脚本首次运行时生成：`deploy/.env.dev.local`（权限 600、已 gitignore），包含随机本地数据库/Redis 密码、本地 JWT 密钥和本地测试管理员；
+- 如果 Podman 拉取 Docker Hub 镜像失败，可先从可用镜像源拉取并打成本地名标签：
+  ```bash
+  podman pull docker.1panel.live/library/postgres:18-alpine
+  podman tag docker.1panel.live/library/postgres:18-alpine postgres:18-alpine
+  podman pull docker.1panel.live/library/redis:8-alpine
+  podman tag docker.1panel.live/library/redis:8-alpine redis:8-alpine
+  ```
+
+### 2. 启动（TokenPool 根目录，两个终端）
+
+终端 A：启动本地 PostgreSQL + Redis + Go 后端（`127.0.0.1:8080`）
+
+```bash
+python3 scripts/dev_sub2api.py backend
+```
+
+终端 B：启动本地 Vite 前端（`127.0.0.1:3000`，`/api` 代理到本地后端）
+
+```bash
+python3 scripts/dev_sub2api.py frontend
+```
+
+浏览器打开 `http://127.0.0.1:3000`，本地测试账号为 `dev@local.test / dev123456`（仅本地数据库有效，以 `deploy/.env.dev.local` 为准）。
+
+本地后端以 `SERVER_MODE=debug` 运行并开启 `TURNSTILE_DEV_BYPASS=true`，本地登录不校验 Turnstile；**线上是 release 模式，始终强制校验，不受影响**。
+
+### 3. 验证改动
+
+- 改 Go 后端：终端 A `Ctrl-C` 后重新执行 `python3 scripts/dev_sub2api.py backend`，请求直接打到本地 `127.0.0.1:8080`；
+- 改前端：保存后 Vite 热更新，页面通过代理访问本地后端；
+- 后端单元测试：`cd sub2api/backend && go test -tags=unit ./...`；
+- 本地依赖只使用 `127.0.0.1:15432`（PostgreSQL）和 `127.0.0.1:16379`（Redis）；`.env.dev.local`、`backend/data/`、`deploy/postgres_data/`、`deploy/redis_data/` 均已忽略。
+
+### 4. 停止与重置
+
+```bash
+python3 scripts/dev_sub2api.py stop   # 停止本地 PostgreSQL/Redis 容器
+python3 scripts/dev_sub2api.py reset  # 停止并清空本地库/本地后端数据，下次启动自动重建本地管理员
+podman machine stop                   # 可选：不再使用 Podman 时停止本地虚拟机
+```
+
+不要提交 `deploy/.env.dev.local`、`backend/data/`；不要把本地前端代理到线上后端，也不要往本地塞线上管理员会话。
+
+### 5. 本地验收通过后上线
+
+本地验证通过、跑完单测和构建后，按 TokenPool 文档 [本地开发到上线标准流程](../docs/services/sub2api/deploy.md#本地开发到上线标准流程) 执行：检查 `custom/main` 工作区干净并提交 → 用户当轮确认后推送远程 → `python3 scripts/deploy_sub2api.py --server lisahost --dry-run` 预演 → `python3 scripts/deploy_sub2api.py --server lisahost` 部署 → 线上健康/页面/Turnstile 验收。本地 debug 和 `TURNSTILE_DEV_BYPASS` 不会进入线上，禁止线上开启绕过。
+
+## 四、CI/CD 流水线
 
 ### GitHub Actions Workflows
 
@@ -72,7 +128,7 @@ cd backend && golangci-lint run ./...
 cd frontend && pnpm install
 ```
 
-## 四、常见坑点 & 解决方案
+## 五、常见坑点 & 解决方案
 
 ### 坑 1：pnpm-lock.yaml 必须同步提交
 
@@ -240,8 +296,8 @@ git add ent/       # 生成的文件也要提交
 
 1. 前端本地开发（`pnpm dev`）已自动屏蔽 Turnstile/腾讯/阿里云验证码展示和站点密钥，不需要改生产配置；需要本地调试真实验证码时设置 `VITE_DEV_KEEP_CAPTCHA=true` 恢复。
 2. 后端本地调试使用 `SERVER_MODE=debug` 并设置 `TURNSTILE_DEV_BYPASS=true`（`deploy/docker-compose.dev.yml` 已默认配置），`VerifyCaptcha` / `VerifyActionCaptchaIfEnabled` 会直接放行；**release 模式始终忽略该开关，不能当生产绕过用**。
-3. 本地前端通过 `VITE_DEV_PROXY_TARGET=http://127.0.0.1:8080 pnpm dev --host 127.0.0.1 --port 3000` 连接本地后端，即可正常登录调试。
-4. 不要把本地前端直接代理到线上后端再指望绕过验证码：线上是 `release` 模式，仍强制校验 Turnstile；本地调试应使用本地后端 debug 模式。
+3. 直接按本文档「三、本地全栈开发标准流程」用 `python3 scripts/dev_sub2api.py backend` 和 `python3 scripts/dev_sub2api.py frontend` 启动本地全栈即可，前端会自动代理本地后端。
+4. 不要把本地前端直接代理到线上后端再指望绕过验证码：线上是 `release` 模式，仍强制校验 Turnstile；本地调试必须使用本地后端 debug 模式。
 
 ---
 
@@ -256,7 +312,7 @@ git add ent/       # 生成的文件也要提交
 - [ ] 所有 test stub 补全新接口方法（如果改了 interface）
 - [ ] Ent 生成的代码已提交（如果改了 schema）
 
-## 五、常用命令速查
+## 六、常用命令速查
 
 ### 数据库操作
 
@@ -323,7 +379,7 @@ go test -tags=integration ./...
 golangci-lint run ./...
 ```
 
-## 六、项目结构速览
+## 七、项目结构速览
 
 ```
 sub2api-bmai/
@@ -351,7 +407,7 @@ sub2api-bmai/
     └── CLAUDE.md            # 本文档
 ```
 
-## 七、参考资源
+## 八、参考资源
 
 - [上游仓库](https://github.com/Wei-Shaw/sub2api)
 - [Ent 文档](https://entgo.io/docs/getting-started)
