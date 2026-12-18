@@ -28,6 +28,8 @@ services:
       - SERVER_HOST=0.0.0.0
       - SERVER_PORT=8080
       - SERVER_MODE=debug
+      # 仅本地开发：debug 模式下跳过验证码校验，配合前端本地调试使用
+      - TURNSTILE_DEV_BYPASS=true
       - ENABLE_SERVER_TIMING=${ENABLE_SERVER_TIMING:-false}
       - MCP_PUBLIC_URL=${MCP_PUBLIC_URL:-}
       - RUN_MODE=${RUN_MODE:-standard}

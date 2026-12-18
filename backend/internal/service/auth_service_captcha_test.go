@@ -186,3 +186,34 @@ func TestVerifyActionCaptchaIfEnabledFailsClosedOnSettingReadError(t *testing.T)
 
 	require.ErrorIs(t, err, ErrServiceUnavailable)
 }
+
+func TestVerifyCaptchaDevBypassOnlyAppliesOutsideRelease(t *testing.T) {
+	settings := map[string]string{
+		SettingKeyTurnstileEnabled:   "true",
+		SettingKeyTurnstileSecretKey: "turnstile-secret",
+	}
+	verifier := &turnstileVerifierSpy{}
+	svc := newAuthServiceForCaptchaTest(settings, true, verifier, nil)
+	svc.cfg.Server.Mode = "debug"
+	svc.cfg.Turnstile.DevBypass = true
+
+	err := svc.VerifyCaptcha(context.Background(), CaptchaProof{}, "203.0.113.10")
+	require.NoError(t, err)
+	require.Zero(t, verifier.called)
+
+	svc.cfg.Server.Mode = "release"
+	err = svc.VerifyCaptcha(context.Background(), CaptchaProof{TurnstileToken: "turnstile-token"}, "203.0.113.10")
+	require.NoError(t, err)
+	require.Equal(t, 1, verifier.called)
+}
+
+func TestVerifyActionCaptchaDevBypassSkipsInDebugMode(t *testing.T) {
+	verifier := &tencentCaptchaVerifierStub{response: &TencentCaptchaVerifyResponse{CaptchaCode: 1}}
+	svc := newAuthServiceForCaptchaTest(tencentCaptchaSettings(), false, nil, verifier)
+	svc.cfg.Server.Mode = "debug"
+	svc.cfg.Turnstile.DevBypass = true
+
+	err := svc.VerifyActionCaptchaIfEnabled(context.Background(), CaptchaProof{}, "203.0.113.10")
+	require.NoError(t, err)
+	require.Zero(t, verifier.calls)
+}

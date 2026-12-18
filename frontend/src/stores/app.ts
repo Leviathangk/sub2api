@@ -8,6 +8,7 @@ import { ref, computed } from 'vue'
 import type { Toast, ToastType, PublicSettings } from '@/types'
 import { i18n } from '@/i18n'
 import { DEFAULT_SITE_LOGO } from '@/utils/branding'
+import { applyDevCaptchaBypass } from '@/utils/devCaptcha'
 import {
   checkUpdates as checkUpdatesAPI,
   type VersionInfo,
@@ -290,7 +291,8 @@ export const useAppStore = defineStore('app', () => {
   /**
    * Apply settings to store state (internal helper to avoid code duplication)
    */
-  function applySettings(config: PublicSettings): void {
+  function applySettings(rawConfig: PublicSettings): void {
+    const config = applyDevCaptchaBypass(rawConfig)
     if (typeof window !== 'undefined') {
       window.__APP_CONFIG__ = { ...config }
     }

@@ -1809,6 +1809,8 @@ type TotpConfig struct {
 
 type TurnstileConfig struct {
 	Required bool `mapstructure:"required"`
+	// DevBypass 仅在非 release 模式（本地调试）下跳过验证码校验，release 模式始终忽略。
+	DevBypass bool `mapstructure:"dev_bypass"`
 }
 
 type DefaultConfig struct {
@@ -2278,6 +2280,7 @@ func setDefaults() {
 
 	// Turnstile
 	viper.SetDefault("turnstile.required", false)
+	viper.SetDefault("turnstile.dev_bypass", false)
 
 	// LinuxDo Connect OAuth 登录
 	viper.SetDefault("linuxdo_connect.enabled", false)

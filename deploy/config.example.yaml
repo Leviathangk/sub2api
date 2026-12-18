@@ -1276,6 +1276,10 @@ turnstile:
   # Require Turnstile in release mode (when enabled, login/register will fail if not configured)
   # 在 release 模式下要求 Turnstile 验证（启用后，若未配置则登录/注册会失败）
   required: false
+  # Skip captcha checks in non-release (debug) mode for local development only.
+  # release mode always ignores this flag; never enable it as a production bypass.
+  # 仅本地调试（非 release 模式）跳过验证码校验；release 模式始终忽略，禁止当作生产绕过开关。
+  dev_bypass: false
 
 # =============================================================================
 # Gemini OAuth (Required for Gemini accounts)

@@ -232,7 +232,20 @@ git add ent/       # 生成的文件也要提交
 
 ---
 
-### 坑 11：PR 提交前检查清单
+### 坑 11：本地调试被 Turnstile 拦住
+
+**问题**：本地 `pnpm dev` 访问 `localhost` 时，公开设置里的 Cloudflare Turnstile 已开启；localhost 不在 Turnstile 允许域名里，验证码无法通过，登录和第三方登录都没法调试。
+
+**解决**：
+
+1. 前端本地开发（`pnpm dev`）已自动屏蔽 Turnstile/腾讯/阿里云验证码展示和站点密钥，不需要改生产配置；需要本地调试真实验证码时设置 `VITE_DEV_KEEP_CAPTCHA=true` 恢复。
+2. 后端本地调试使用 `SERVER_MODE=debug` 并设置 `TURNSTILE_DEV_BYPASS=true`（`deploy/docker-compose.dev.yml` 已默认配置），`VerifyCaptcha` / `VerifyActionCaptchaIfEnabled` 会直接放行；**release 模式始终忽略该开关，不能当生产绕过用**。
+3. 本地前端通过 `VITE_DEV_PROXY_TARGET=http://127.0.0.1:8080 pnpm dev --host 127.0.0.1 --port 3000` 连接本地后端，即可正常登录调试。
+4. 不要把本地前端直接代理到线上后端再指望绕过验证码：线上是 `release` 模式，仍强制校验 Turnstile；本地调试应使用本地后端 debug 模式。
+
+---
+
+### 坑 12：PR 提交前检查清单
 
 提交 PR 前务必本地验证：
 

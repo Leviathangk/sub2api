@@ -414,7 +414,14 @@ func (s *AuthService) VerifyCaptchaForRegister(ctx context.Context, proof Captch
 	return s.VerifyCaptcha(ctx, proof, remoteIP)
 }
 
+func (s *AuthService) captchaDevBypassEnabled() bool {
+	return s != nil && s.cfg != nil && s.cfg.Server.Mode != "release" && s.cfg.Turnstile.DevBypass
+}
+
 func (s *AuthService) VerifyCaptcha(ctx context.Context, proof CaptchaProof, remoteIP string) error {
+	if s.captchaDevBypassEnabled() {
+		return nil
+	}
 	required := s.cfg != nil && s.cfg.Server.Mode == "release" && s.cfg.Turnstile.Required
 	if s.settingService == nil {
 		if required {
@@ -474,6 +481,9 @@ func captchaProvidersConflict(enabled ...bool) bool {
 func (s *AuthService) VerifyActionCaptchaIfEnabled(ctx context.Context, proof CaptchaProof, remoteIP string) error {
 	if s == nil || s.settingService == nil {
 		return ErrServiceUnavailable
+	}
+	if s.captchaDevBypassEnabled() {
+		return nil
 	}
 
 	providerConfig, err := s.settingService.GetCaptchaProviderConfig(ctx)
