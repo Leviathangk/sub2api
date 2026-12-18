@@ -6,10 +6,10 @@
       { '-translate-x-full lg:translate-x-0': !mobileOpen },
     ]"
   >
-    <!-- 品牌头部：点击统一回到公开首页 /home -->
+    <!-- 品牌头部：点击回到当前视角总览页 -->
     <div class="inv-sidebar-brand">
       <router-link
-        to="/home"
+        :to="isAdminPerspective ? '/admin/dashboard' : '/dashboard'"
         class="inv-sidebar-brand-link"
         :title="brandTitle"
         @click="closeMobileIfOpen"

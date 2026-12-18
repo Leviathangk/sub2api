@@ -6,7 +6,7 @@
       <div class="inv-auth-aside-grid" aria-hidden="true"></div>
 
       <div class="relative z-10 flex items-center justify-between">
-        <router-link to="/home" class="inline-flex items-center gap-3 group">
+        <router-link to="/login" class="inline-flex items-center gap-3 group">
           <InvergeLogo :size="28" :show-wordmark="false" />
           <div class="flex items-baseline gap-1.5">
             <span class="text-lg font-semibold tracking-tight text-white">Inverge</span>
@@ -30,15 +30,15 @@
 
         <div class="mt-10 grid grid-cols-3 gap-6 border-t border-white/10 pt-7">
           <div>
-            <div class="text-2xl font-semibold tracking-tight text-white tabular-nums">0.30x</div>
-            <div class="mt-1 text-xs text-slate-400">透明分组倍率</div>
+            <div class="text-2xl font-semibold tracking-tight text-white tabular-nums">12+</div>
+            <div class="mt-1 text-xs text-slate-400">在线旗舰模型</div>
           </div>
           <div>
             <div class="text-2xl font-semibold tracking-tight text-white tabular-nums">95.1%</div>
             <div class="mt-1 text-xs text-slate-400">实测缓存命中</div>
           </div>
           <div>
-            <div class="text-2xl font-semibold tracking-tight text-white tabular-nums">99.9%</div>
+            <div class="text-2xl font-semibold tracking-tight text-white tabular-nums">99.98%</div>
             <div class="mt-1 text-xs text-slate-400">无感切号可用率</div>
           </div>
         </div>
@@ -54,14 +54,12 @@
     <main class="inv-auth-stage">
       <!-- 顶部轻量快捷栏 -->
       <header class="inv-auth-topbar">
-        <router-link to="/home" class="lg:hidden inline-flex items-center">
+        <router-link to="/login" class="lg:hidden inline-flex items-center">
           <InvergeLogo :size="24" subtitle="转反智能" />
         </router-link>
         <div class="hidden lg:block"></div>
 
         <nav class="flex items-center gap-5 text-xs" style="color: var(--inv-muted)">
-          <router-link to="/home" class="hover:opacity-80 transition-opacity">首页</router-link>
-          <router-link to="/model-plaza" class="hover:opacity-80 transition-opacity">模型广场</router-link>
           <router-link to="/key-usage" class="hover:opacity-80 transition-opacity">查额度</router-link>
           <button
             type="button"
