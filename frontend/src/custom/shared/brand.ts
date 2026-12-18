@@ -7,7 +7,7 @@ export const INVERGE_BRAND = {
   namePrefix: 'Inverge',
   nameAccent: 'AI',
   nameZh: '转反智能',
-  tagline: '企业级 GPT & Codex 算力调度网关',
+  tagline: '企业级统一大模型 API 网关',
   defaultEndpoint: 'https://api.zhuanfan.top/v1',
   defaultMultiplier: 0.3,
 } as const

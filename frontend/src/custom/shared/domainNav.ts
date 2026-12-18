@@ -98,11 +98,11 @@ export const ADMIN_DOMAIN_GROUPS: DomainNavGroup[] = [
   },
   {
     key: 'compute',
-    title: '算力',
+    title: '资源',
     items: [
       {
         key: 'admin-pool',
-        label: '算力号池',
+        label: '账号池',
         iconName: 'pool',
         defaultPath: TRANSPARENT_POOL_ROUTE_PATH,
         subTabs: [

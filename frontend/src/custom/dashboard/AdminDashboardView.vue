@@ -102,12 +102,12 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>已交付官方等价算力 &amp; 单位成本</span>
+            <span>已交付官方等价额度 &amp; 单位成本</span>
             <ChartHelpPopover
-              title="真实产出算力与每 $1 成本"
-              what="上线以来号池实际帮 B 端客户跑出了价值多少美金的 OpenAI 官方算力，以及每跑出 $1 算力花掉你多少人民币。"
+              title="真实产出额度与每 $1 成本"
+              what="上线以来账号池实际帮 B 端客户交付了价值多少美金的厂商官方等价额度，以及每跑出 $1 额度花掉你多少人民币。"
               :how="[
-                '「按天分摊」下，每交付 $1 官方算力你的真实成本仅 ¥0.079（相当于官方原价 0.12 折！）；',
+                '「按天分摊」下，每交付 $1 官方额度你的真实成本仅 ¥0.079（相当于官方原价 0.12 折！）；',
                 '就算按「总付现」把 ¥1,272 全算进来，每 $1 成本也才 ¥0.452（官方 0.67 折）；',
                 '这就是你出去谈 ToB 包月或折扣报价最硬的底牌。',
               ]"
@@ -122,7 +122,7 @@
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--emerald"></span>
             <span>
-              每 $1 算力真实成本 ¥{{ activeUnitCostCny.toFixed(3) }}（官方
+              每 $1 额度真实成本 ¥{{ activeUnitCostCny.toFixed(3) }}（官方
               {{
                 (costMode === 'accrued'
                   ? ledgerReport.accruedEffectiveMultiplier
@@ -198,16 +198,16 @@
         </div>
       </section>
 
-      <!-- 第二排（宽屏横向三栏 5 + 4 + 3）：左「调用量与算力消耗走势」 + 中「号池 6 小时额度预测」 + 右「账号与代理 IP 体检」 -->
+      <!-- 第二排（宽屏横向三栏 5 + 4 + 3）：左「调用量与额度消耗走势」 + 中「号池 6 小时额度预测」 + 右「账号与代理 IP 体检」 -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左 5 列：真实调用量与算力产出/真实成本走势 -->
+        <!-- 左 5 列：真实调用量与额度产出/真实成本走势 -->
         <div class="inv-bento-card lg:col-span-5">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>调用量与官方算力产出走势</span>
+              <span>调用量与官方额度消耗走势</span>
               <ChartHelpPopover
-                title="怎么看调用量与算力产出走势？"
-                what="100% 来自生产真实调用日志：看每小时客户发了多少次请求、跑出了多少官方等价算力，以及花掉你多少真实号池成本。"
+                title="怎么看调用量与额度消耗走势？"
+                what="100% 来自生产真实调用日志：看每小时客户发了多少次请求、消耗了多少官方等价额度，以及花掉你多少真实号池成本。"
                 :how="[
                   '浅色柱子：每小时请求次数；',
                   '蓝紫色曲线：每小时跑出的官方等价美金（括弧里按真实单刀成本折算了花掉你几块钱成本）；',
@@ -225,7 +225,7 @@
               <strong style="color: var(--inv-ink)">{{ activeTrendPoint.labelFull }}</strong>
               <span>请求 {{ activeTrendPoint.raw.requests.toLocaleString() }} 次</span>
               <span style="color: var(--inv-accent)">
-                官方算力 {{ formatUsd(activeTrendPoint.raw.cost) }}（真实成本约 {{
+                官方额度 {{ formatUsd(activeTrendPoint.raw.cost) }}（真实成本约 {{
                   formatCny(activeTrendPoint.raw.cost * activeUnitCostCny, 1)
                 }}）
               </span>
@@ -550,7 +550,7 @@
         </div>
       </section>
 
-      <!-- 第三排（宽屏横向三等分 4 + 4 + 4）：左「ToB 报价回本快速试算器」 + 中「主力模型真实成本占比」 + 右「企业客户算力与真实成本分摊」 -->
+      <!-- 第三排（宽屏横向三等分 4 + 4 + 4）：左「ToB 报价回本快速试算器」 + 中「主力模型真实成本占比」 + 右「企业客户用量与真实成本分摊」 -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
         <!-- 左 4 列：ToB 线下签约回本与盈利快速试算器 -->
         <div class="inv-bento-card lg:col-span-4 justify-between">
@@ -701,16 +701,16 @@
           </div>
         </div>
 
-        <!-- 中 4 列：主力模型算力产出与真实成本归属 -->
+        <!-- 中 4 列：主力模型额度消耗与真实成本归属 -->
         <div class="inv-bento-card lg:col-span-4">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>主力模型消耗与真实成本分摊</span>
               <ChartHelpPopover
                 title="主力模型消耗与真实成本"
-                what="看 B 端客户主要在调哪款模型，以及每款模型跑掉的算力实际花掉你多少人民币真金白银成本。"
+                what="看 B 端客户主要在调哪款模型，以及每款模型跑掉的额度实际花掉你多少人民币真金白银成本。"
                 :how="[
-                  '前面美金是该模型交付的官方等价算力；',
+                  '前面美金是该模型交付的官方等价额度；',
                   '后面人民币是按你真实单位成本分摊到该模型上的实际买号+代理成本。',
                 ]"
               />
@@ -747,7 +747,7 @@
           </div>
         </div>
 
-        <!-- 右 4 列：B端客户 / 项目组算力用量与真实成本分摊 -->
+        <!-- 右 4 列：B端客户 / 项目组额度用量与真实成本分摊 -->
         <div class="inv-bento-card lg:col-span-4">
           <div class="inv-bento-head">
             <div class="inv-bento-title">

@@ -18,6 +18,8 @@
   --inv-accent: #4338ca;
   --inv-accent-bright: #4f46e5;
   --inv-accent-soft: rgba(67, 56, 202, 0.07);
+  --inv-logo-deep: #3730a3;
+  --inv-logo-bright: #4f46e5;
   --inv-emerald: #10b981;
   --inv-amber: #f59e0b;
   --inv-coral: #ef4444;
@@ -45,6 +47,8 @@ html.dark {
   --inv-accent: #6366f1;
   --inv-accent-bright: #818cf8;
   --inv-accent-soft: rgba(99, 102, 241, 0.13);
+  --inv-logo-deep: #6366f1;
+  --inv-logo-bright: #a5b4fc;
   --inv-rose: #fb7185;
   --inv-stage-shadow:
     0 1px 2px rgba(0, 0, 0, 0.4),

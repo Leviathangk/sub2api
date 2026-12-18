@@ -1,130 +1,139 @@
 <template>
-  <div class="inv-auth-shell">
-    <!-- 左侧桌面端建筑感品牌叙事舱 -->
-    <aside class="inv-auth-aside hidden lg:flex">
-      <div class="inv-auth-aside-glow" aria-hidden="true"></div>
-      <div class="inv-auth-aside-grid" aria-hidden="true"></div>
+  <div class="inv-auth-canvas" :class="{ 'inv-auth-canvas--dark': isDark }">
+    <!-- 建筑感环境光与精密光学坐标背景（极克制低对比度，不抢主体） -->
+    <div class="inv-auth-ambient" aria-hidden="true"></div>
+    <div class="inv-auth-grid" aria-hidden="true"></div>
+    <svg
+      class="inv-auth-optics"
+      viewBox="0 0 1200 800"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <circle cx="600" cy="400" r="245" stroke="currentColor" stroke-width="1" />
+      <circle
+        cx="600"
+        cy="400"
+        r="375"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-dasharray="3 7"
+      />
+      <line x1="120" y1="400" x2="1080" y2="400" stroke="currentColor" stroke-width="1" />
+      <line x1="600" y1="60" x2="600" y2="740" stroke="currentColor" stroke-width="1" />
+    </svg>
 
-      <div class="relative z-10 flex items-center justify-between">
-        <router-link to="/login" class="inline-flex items-center gap-3 group">
-          <InvergeLogo :size="28" :show-wordmark="false" />
-          <div class="flex items-baseline gap-1.5">
-            <span class="text-lg font-semibold tracking-tight text-white">Inverge</span>
-            <span class="text-lg font-bold tracking-tight text-indigo-400">AI</span>
-            <span class="ml-1.5 text-xs text-slate-400">转反智能</span>
-          </div>
-        </router-link>
-      </div>
+    <!-- 顶部轻量悬浮栏 -->
+    <header class="inv-auth-header">
+      <router-link to="/login" class="inline-flex items-center transition-opacity hover:opacity-85">
+        <InvergeLogo :size="24" subtitle="转反智能" />
+      </router-link>
 
-      <div class="relative z-10 my-auto max-w-md py-12">
-        <div class="inline-flex items-center gap-2 text-[11px] font-mono tracking-[0.16em] uppercase text-indigo-300/90">
-          <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-          <span>ENTERPRISE COMPUTE GATEWAY</span>
-        </div>
-        <h1 class="mt-4 text-3xl xl:text-[2.15rem] font-semibold tracking-[-0.03em] leading-[1.22] text-white">
-          高可用 GPT 与 Codex<br />算力调度基础设施
-        </h1>
-        <p class="mt-4 text-sm leading-relaxed text-slate-400">
-          官方多账号池智能负载均衡、独立静态住宅代理隔离、毫秒级无感故障切换，面向研发团队提供透明可审计的按量算力服务。
-        </p>
-
-        <div class="mt-10 grid grid-cols-3 gap-6 border-t border-white/10 pt-7">
-          <div>
-            <div class="text-2xl font-semibold tracking-tight text-white tabular-nums">12+</div>
-            <div class="mt-1 text-xs text-slate-400">在线旗舰模型</div>
-          </div>
-          <div>
-            <div class="text-2xl font-semibold tracking-tight text-white tabular-nums">95.1%</div>
-            <div class="mt-1 text-xs text-slate-400">实测缓存命中</div>
-          </div>
-          <div>
-            <div class="text-2xl font-semibold tracking-tight text-white tabular-nums">99.98%</div>
-            <div class="mt-1 text-xs text-slate-400">无感切号可用率</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="relative z-10 flex items-center justify-between text-xs text-slate-500">
-        <span>&copy; {{ currentYear }} {{ brandName }} · 转反智能</span>
-        <span>OpenAI Responses &amp; Chat Compatible</span>
-      </div>
-    </aside>
-
-    <!-- 右侧极简高留白登录主舞台 -->
-    <main class="inv-auth-stage">
-      <!-- 顶部轻量快捷栏 -->
-      <header class="inv-auth-topbar">
-        <router-link to="/login" class="lg:hidden inline-flex items-center">
-          <InvergeLogo :size="24" subtitle="转反智能" />
-        </router-link>
-        <div class="hidden lg:block"></div>
-
-        <nav class="flex items-center gap-5 text-xs" style="color: var(--inv-muted)">
-          <router-link to="/key-usage" class="hover:opacity-80 transition-opacity">查额度</router-link>
-          <button
-            type="button"
-            class="p-1.5 rounded-lg border transition-colors"
-            style="border-color: var(--inv-border); color: var(--inv-ink-secondary)"
-            :title="isDark ? '切换浅色模式' : '切换深色模式'"
-            @click="toggleTheme"
+      <nav class="flex items-center gap-2.5">
+        <router-link to="/key-usage" class="inv-auth-pill-link">
+          <svg
+            class="h-3.5 w-3.5 opacity-75"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
           >
-            <svg v-if="isDark" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
-            <svg v-else class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-            </svg>
-          </button>
-        </nav>
-      </header>
+            <path d="M12 20V10M18 20V4M6 20v-4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Key 额度查询</span>
+        </router-link>
 
-      <!-- 居中认证卡片区 -->
-      <div class="inv-auth-center">
-        <div class="inv-auth-box">
-          <div class="mb-7 flex flex-col items-center lg:items-start">
-            <div class="mb-4 hidden lg:inline-flex items-center gap-2.5">
-              <InvergeLogo :size="26" :show-wordmark="false" />
-              <span class="text-xs font-mono uppercase tracking-[0.14em]" style="color: var(--inv-muted)">
-                {{ brandName }} Console
-              </span>
+        <button
+          type="button"
+          class="inv-auth-theme-btn"
+          :title="isDark ? '切换浅色模式' : '切换深色模式'"
+          :aria-label="isDark ? '切换浅色模式' : '切换深色模式'"
+          @click="toggleTheme"
+        >
+          <svg
+            v-if="isDark"
+            class="h-3.5 w-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            />
+          </svg>
+          <svg
+            v-else
+            class="h-3.5 w-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <!-- 居中双层精工认证主舱 -->
+    <main class="inv-auth-main">
+      <div class="inv-auth-bezel">
+        <div class="inv-auth-card">
+          <div class="inv-auth-crown">
+            <div class="inv-auth-jewel">
+              <InvergeLogo :size="24" :show-wordmark="false" />
             </div>
-            <p v-if="siteSubtitle" class="text-xs" style="color: var(--inv-faint)">
-              {{ siteSubtitle }}
-            </p>
           </div>
 
           <div class="inv-auth-slot">
             <slot />
           </div>
 
-          <div v-if="$slots.footer" class="mt-6 pt-5 border-t text-center text-sm" style="border-color: var(--inv-hairline)">
+          <div v-if="$slots.footer" class="inv-auth-card-footer">
             <slot name="footer" />
           </div>
         </div>
       </div>
-
-      <footer class="lg:hidden py-4 text-center text-xs" style="color: var(--inv-faint)">
-        &copy; {{ currentYear }} {{ brandName }} · 转反智能
-      </footer>
     </main>
+
+    <!-- 底部安静网关身份说明栏 -->
+    <footer class="inv-auth-footer">
+      <div class="inv-auth-status-pill">
+        <span class="inv-auth-status-dot"></span>
+        <span>{{ siteSubtitle }}</span>
+        <span class="inv-auth-sep">·</span>
+        <span>多模型标准协议统一路由</span>
+        <span class="inv-auth-sep hidden sm:inline">·</span>
+        <span class="hidden sm:inline">&copy; {{ currentYear }} {{ brandName }}</span>
+      </div>
+    </footer>
   </div>
 </template>
 
 <script setup lang="ts">
 import '@/custom/shared/executive.css'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAppStore } from '@/stores'
 import InvergeLogo from '@/custom/shared/InvergeLogo.vue'
 import { INVERGE_BRAND, resolveBrandDisplayName } from '@/custom/shared/brand'
 
 const appStore = useAppStore()
 const isDark = ref(document.documentElement.classList.contains('dark'))
+let themeObserver: MutationObserver | null = null
 
 const brandName = computed(() => resolveBrandDisplayName(appStore.siteName))
 const siteSubtitle = computed(() => {
   const raw = appStore.cachedPublicSettings?.site_subtitle?.trim()
-  if (!raw || raw.includes('Subscription to API')) return INVERGE_BRAND.tagline
+  if (
+    !raw ||
+    raw.includes('Subscription to API') ||
+    raw.includes('算力') ||
+    raw.toLowerCase().includes('gpt')
+  ) {
+    return INVERGE_BRAND.tagline
+  }
   return raw
 })
 
@@ -137,126 +146,415 @@ function toggleTheme() {
 }
 
 onMounted(() => {
+  isDark.value = document.documentElement.classList.contains('dark')
+  themeObserver = new MutationObserver(() => {
+    isDark.value = document.documentElement.classList.contains('dark')
+  })
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
   appStore.fetchPublicSettings()
+})
+
+onBeforeUnmount(() => {
+  themeObserver?.disconnect()
 })
 </script>
 
 <style scoped>
-.inv-auth-shell {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: 1fr;
-  background-color: var(--inv-stage-bg);
-  color: var(--inv-ink);
-  font-family: var(--inv-font-sans);
-}
-
-@media (min-width: 1024px) {
-  .inv-auth-shell {
-    grid-template-columns: minmax(420px, 46%) 1fr;
-  }
-}
-
-.inv-auth-aside {
+.inv-auth-canvas {
   position: relative;
+  min-height: 100vh;
+  display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 2.5rem 3.25rem;
-  background-color: #090b11;
+  background-color: #f4f5f8;
+  color: var(--inv-ink);
+  font-family: var(--inv-font-sans);
   overflow: hidden;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.inv-auth-aside-glow {
+.inv-auth-canvas--dark {
+  background-color: #07080d;
+}
+
+.inv-auth-ambient {
   pointer-events: none;
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(640px 420px at 18% 16%, rgba(79, 70, 229, 0.24), transparent 70%),
-    radial-gradient(520px 380px at 85% 88%, rgba(67, 56, 202, 0.18), transparent 72%);
+    radial-gradient(860px 400px at 50% -6%, rgba(79, 70, 229, 0.085), transparent 70%),
+    radial-gradient(640px 360px at 85% 95%, rgba(99, 102, 241, 0.045), transparent 72%);
 }
 
-.inv-auth-aside-grid {
+.inv-auth-canvas--dark .inv-auth-ambient {
+  background:
+    radial-gradient(
+      900px 440px at 50% -8%,
+      rgba(99, 102, 241, 0.22),
+      rgba(56, 189, 248, 0.04) 48%,
+      transparent 74%
+    ),
+    radial-gradient(620px 340px at 50% 105%, rgba(67, 56, 202, 0.13), transparent 72%);
+}
+
+.inv-auth-grid {
   pointer-events: none;
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse at center, black 35%, transparent 85%);
+    linear-gradient(rgba(15, 23, 42, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.032) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 56% 52% at 50% 50%, black 20%, transparent 82%);
 }
 
-.inv-auth-stage {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  background-color: var(--inv-stage-bg);
+.inv-auth-canvas--dark .inv-auth-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
 }
 
-.inv-auth-topbar {
+.inv-auth-optics {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1120px;
+  height: 746px;
+  transform: translate(-50%, -50%);
+  color: rgba(15, 23, 42, 0.055);
+  mask-image: radial-gradient(circle at 50% 50%, black 30%, transparent 74%);
+}
+
+.inv-auth-canvas--dark .inv-auth-optics {
+  color: rgba(255, 255, 255, 0.07);
+}
+
+.inv-auth-header {
+  position: relative;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.5rem 2rem;
+  padding: 1.25rem 2.25rem;
 }
 
-.inv-auth-center {
+.inv-auth-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 520;
+  color: var(--inv-ink-secondary);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(10px);
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.inv-auth-pill-link:hover {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+.inv-auth-canvas--dark .inv-auth-pill-link {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.inv-auth-canvas--dark .inv-auth-pill-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.inv-auth-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  color: var(--inv-ink-secondary);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(10px);
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.inv-auth-theme-btn:hover {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+.inv-auth-canvas--dark .inv-auth-theme-btn {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.inv-auth-canvas--dark .inv-auth-theme-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.inv-auth-main {
+  position: relative;
+  z-index: 10;
   flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem 1.75rem 3rem;
+  padding: 0.75rem 1.25rem;
 }
 
-.inv-auth-box {
+/* 双层精工外框（Double-Bezel Machined Architecture） */
+.inv-auth-bezel {
   width: 100%;
-  max-width: 400px;
+  max-width: 424px;
+  padding: 6px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(15, 23, 42, 0.065);
+  box-shadow:
+    0 24px 60px -18px rgba(15, 23, 42, 0.1),
+    0 2px 6px rgba(15, 23, 42, 0.03);
+  backdrop-filter: blur(16px);
 }
 
-/* 覆写上游 LoginView 内部的青色按钮、输入框焦点与标题层级 */
+.inv-auth-canvas--dark .inv-auth-bezel {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 32px 72px -20px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.inv-auth-card {
+  border-radius: 19px;
+  padding: 1.875rem 2rem 1.75rem;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.055);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+}
+
+.inv-auth-canvas--dark .inv-auth-card {
+  background: linear-gradient(180deg, #131622 0%, #0c0e15 100%);
+  border-color: rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.075);
+}
+
+.inv-auth-crown {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.125rem;
+}
+
+.inv-auth-jewel {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f6fb 100%);
+  border: 1px solid rgba(67, 56, 202, 0.14);
+  box-shadow:
+    0 6px 16px -4px rgba(67, 56, 202, 0.14),
+    inset 0 1px 0 #ffffff;
+}
+
+.inv-auth-canvas--dark .inv-auth-jewel {
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.2) 0%, rgba(17, 20, 29, 0.94) 100%);
+  border-color: rgba(129, 140, 248, 0.3);
+  box-shadow:
+    0 8px 22px -4px rgba(99, 102, 241, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.inv-auth-card-footer {
+  margin-top: 1.375rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid var(--inv-hairline);
+  text-align: center;
+  font-size: 0.8125rem;
+}
+
+/* 精细接管上游认证视图排版与表单质感 */
 .inv-auth-slot :deep(h2) {
-  text-align: left;
-  font-size: 1.625rem;
-  font-weight: 620;
+  text-align: center;
+  font-size: 1.375rem;
+  font-weight: 650;
   letter-spacing: -0.025em;
+  line-height: 1.25;
   color: var(--inv-ink);
 }
 
-.inv-auth-slot :deep(.text-center) {
-  text-align: left;
+.inv-auth-slot :deep(h2 + p) {
+  text-align: center;
+  font-size: 0.8125rem;
+  margin-top: 0.35rem;
+  color: var(--inv-muted);
 }
 
-.inv-auth-slot :deep(.btn-primary) {
-  background-image: none !important;
-  background-color: var(--inv-ink) !important;
-  color: var(--inv-stage-bg) !important;
-  border-color: transparent !important;
-  border-radius: 0.65rem;
-  height: 2.75rem;
-  font-weight: 560;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
-}
-
-.inv-auth-slot :deep(.btn-primary:hover:not(:disabled)) {
-  opacity: 0.88;
+.inv-auth-slot :deep(.input-label) {
+  display: block;
+  font-size: 0.78125rem;
+  font-weight: 550;
+  margin-bottom: 0.375rem;
+  color: var(--inv-ink-secondary);
 }
 
 .inv-auth-slot :deep(.input) {
-  background-color: var(--inv-stage-bg);
-  border-color: var(--inv-border-strong);
-  color: var(--inv-ink);
-  border-radius: 0.65rem;
-  height: 2.75rem;
+  height: 2.6875rem;
+  border-radius: 0.6875rem;
+  font-size: 0.875rem;
+  background-color: #f8f9fc;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  color: #090d16;
+  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.02);
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.inv-auth-slot :deep(.input::placeholder) {
+  color: #94a3b8;
 }
 
 .inv-auth-slot :deep(.input:focus) {
-  border-color: var(--inv-accent) !important;
-  box-shadow: 0 0 0 3px var(--inv-accent-soft) !important;
+  background-color: #ffffff;
+  border-color: #4338ca !important;
+  box-shadow: 0 0 0 3.5px rgba(67, 56, 202, 0.11) !important;
+}
+
+.inv-auth-canvas--dark .inv-auth-slot :deep(.input) {
+  background-color: rgba(255, 255, 255, 0.042);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f4f6fb;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.3);
+}
+
+.inv-auth-canvas--dark .inv-auth-slot :deep(.input::placeholder) {
+  color: #647084;
+}
+
+.inv-auth-canvas--dark .inv-auth-slot :deep(.input:focus) {
+  background-color: rgba(255, 255, 255, 0.065);
+  border-color: #818cf8 !important;
+  box-shadow: 0 0 0 3.5px rgba(99, 102, 241, 0.2) !important;
+}
+
+.inv-auth-slot :deep(.btn-primary) {
+  height: 2.6875rem;
+  border-radius: 0.6875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  background-image: linear-gradient(180deg, #171c2b 0%, #090d16 100%) !important;
+  background-color: #090d16 !important;
+  color: #ffffff !important;
+  border: 1px solid #090d16 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 16px -4px rgba(9, 13, 22, 0.26) !important;
+  transition:
+    transform 0.12s ease,
+    opacity 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.inv-auth-slot :deep(.btn-primary:hover:not(:disabled)) {
+  opacity: 0.93;
+  transform: translateY(-0.5px);
+}
+
+.inv-auth-canvas--dark .inv-auth-slot :deep(.btn-primary) {
+  background-image: linear-gradient(180deg, #ffffff 0%, #e7ebf5 100%) !important;
+  background-color: #f8fafc !important;
+  color: #090d16 !important;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 20px -4px rgba(255, 255, 255, 0.16) !important;
+}
+
+.inv-auth-canvas--dark .inv-auth-slot :deep(.btn-primary svg) {
+  color: #090d16 !important;
+}
+
+.inv-auth-slot :deep(.btn-secondary) {
+  height: 2.5rem;
+  border-radius: 0.6875rem;
+  font-size: 0.8125rem;
+  background-color: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  color: var(--inv-ink);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+}
+
+.inv-auth-slot :deep(.btn-secondary:hover:not(:disabled)) {
+  background-color: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+.inv-auth-canvas--dark .inv-auth-slot :deep(.btn-secondary) {
+  background-color: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  box-shadow: none;
+}
+
+.inv-auth-canvas--dark .inv-auth-slot :deep(.btn-secondary:hover:not(:disabled)) {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.inv-auth-canvas--dark .inv-auth-slot :deep(.h-px) {
+  background-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .inv-auth-slot :deep([class~='text-primary-600']),
-.inv-auth-slot :deep([class~='text-primary-500']) {
+.inv-auth-slot :deep([class~='text-primary-500']),
+.inv-auth-card-footer :deep([class~='text-primary-600']) {
   color: var(--inv-accent) !important;
+}
+
+.inv-auth-footer {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 1.5rem 1.375rem;
+}
+
+.inv-auth-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--inv-muted);
+}
+
+.inv-auth-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+.inv-auth-sep {
+  opacity: 0.45;
 }
 </style>

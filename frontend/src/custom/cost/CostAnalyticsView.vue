@@ -110,7 +110,7 @@
               title="真实单位成本与保本报价底线"
               what="结合真实调用日志和左侧设定的缓存率、掉线率，算出你给 B 端客户报价时绝对不能跌破的成本红线。"
               :how="[
-                '大数字是实测每交付 $1 官方算力花掉你的真实人民币成本；',
+                '大数字是实测每交付 $1 官方额度花掉你的真实人民币成本；',
                 '下方「保本底线」直接告诉你：当前客户用法下，按人包月最低得收多少钱、或者按官方价打几折才不亏本。',
               ]"
             />
@@ -122,7 +122,7 @@
                 : report.cashUnitCnyPerUsd
               ).toFixed(3)
             }}
-            <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">/ $1 算力</span>
+            <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">/ $1 额度</span>
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--indigo"></span>
@@ -479,7 +479,7 @@
               class="flex justify-between pt-1 border-t"
               style="border-color: var(--inv-hairline)"
             >
-              <span style="color: var(--inv-muted)">预计月交付官方算力</span>
+              <span style="color: var(--inv-muted)">预计月交付官方额度</span>
               <strong style="color: var(--inv-ink)">
                 {{ formatUsd(tobSim.monthlyOfficialUsd, 0) }} / 月（稳态总成本 {{
                   formatCny(tobSim.steadyMonthlyCostCny, 0)
@@ -642,19 +642,19 @@
             </svg>
           </div>
 
-          <!-- 下部 4 + 4 并排：左「每 $1 算力真实成本 vs 折算合同价」 + 右「6 大变量对回本天数与月盈利的影响」 -->
+          <!-- 下部 4 + 4 并排：左「每 $1 额度真实成本 vs 折算合同价」 + 右「6 大变量对回本天数与月盈利的影响」 -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <!-- 左：每 $1 算力真实成本瀑布 vs 当前合同折算单价 -->
+            <!-- 左：每 $1 额度真实成本瀑布 vs 当前合同折算单价 -->
             <div class="inv-bento-card">
               <div class="inv-bento-head !mb-1">
                 <div class="inv-bento-title">
-                  <span>每 $1 算力真实成本 vs 折算合同价</span>
+                  <span>每 $1 额度真实成本 vs 折算合同价</span>
                   <ChartHelpPopover
                     title="单刀成本拆解图怎么看？"
-                    what="左边 6 根柱子是你录入的真实成本拆解到每 $1 官方算力上的花销，最右边那根柱子是你当前 ToB 合同折算到每 $1 算力收的钱。"
+                    what="左边 6 根柱子是你录入的真实成本拆解到每 $1 官方额度上的花销，最右边那根柱子是你当前 ToB 合同折算到每 $1 额度收的钱。"
                     :how="[
                       '最右边柱子比「真实总成本」高出越多，你的安全垫越厚；',
-                      '如果在左侧把报价拉得太低或缓存率太差，最右边柱子变红，说明每跑 $1 算力你都在倒贴钱。',
+                      '如果在左侧把报价拉得太低或缓存率太差，最右边柱子变红，说明每跑 $1 额度你都在倒贴钱。',
                     ]"
                   />
                 </div>
@@ -878,10 +878,10 @@
               <span>已录入真实采购成本台账（{{ formatCny(report.totalCashCny) }}）</span>
               <ChartHelpPopover
                 title="真实采购成本台账怎么看？"
-                what="只统计你真实录进去的每一笔采购支出和对应账号跑出来的真实官方算力，不掺杂任何虚构收入。"
+                what="只统计你真实录进去的每一笔采购支出和对应账号跑出来的真实官方额度，不掺杂任何虚构收入。"
                 :how="[
                   '「每 $1 真实成本」越低，说明这批号买得越划算（比如 ¥0.062 代表花 6 分钱就能跑出 $1 官方额度）；',
-                  '「相当官方几折」让你直观看到这批号的拿货成本相当于 OpenAI 官方原价的零头；',
+                  '「相当官方几折」让你直观看到这批号的拿货成本相当于厂商官方原价的零头；',
                   '每次新买号、续费服务器或代理 IP，点右上角「+ 录入成本」即可实时更新全局推演底座。',
                 ]"
               />
@@ -904,7 +904,7 @@
                   <th>采购成本项目</th>
                   <th>实付成本</th>
                   <th>在线 / 掉线</th>
-                  <th>已跑出算力</th>
+                  <th>已跑出额度</th>
                   <th>每 $1 成本</th>
                   <th class="text-right">折合官方 / 操作</th>
                 </tr>
@@ -1004,7 +1004,7 @@
                   {{ cohort.name }}
                 </span>
                 <span class="font-mono text-xs font-semibold" style="color: var(--inv-accent)">
-                  ¥{{ cohort.realizedUnitCostCnyPerUsd.toFixed(3) }} / $1 算力
+                  ¥{{ cohort.realizedUnitCostCnyPerUsd.toFixed(3) }} / $1 额度
                 </span>
               </div>
 
@@ -1524,7 +1524,7 @@ function exportLedgerCsv() {
     '类别',
     '实付成本(CNY)',
     '按天分摊(CNY)',
-    '已产出官方算力(USD)',
+    '已产出官方额度(USD)',
     '每$1真实成本(CNY/USD)',
     '折合官方倍率',
   ]

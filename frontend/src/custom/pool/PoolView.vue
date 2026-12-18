@@ -5,9 +5,9 @@
         <div>
           <div class="inv-eyebrow">
             <span class="inv-dot inv-dot--indigo"></span>
-            <span>COMPUTE POOL TELEMETRY · 美金加权真实算力舱</span>
+            <span>ACCOUNT POOL TELEMETRY · 账号池容量与风控概览</span>
           </div>
-          <h1 class="inv-title">算力号池态势</h1>
+          <h1 class="inv-title">账号池实时态势</h1>
           <p class="inv-subtitle">
             按实测窗口锚点折算真实可用并发、5H 瞬时美金余量与住宅代理关联风控。
           </p>

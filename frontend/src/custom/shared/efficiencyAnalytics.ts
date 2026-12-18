@@ -590,7 +590,7 @@ export function analyzeUpstreamFailoverFunnel(params: {
           : code === 401
             ? 'RT 吊销摘除并重路由至健康节点'
             : code === 503 || code === 529
-              ? 'OpenAI 算力峰值抖动透明重试'
+              ? '上游厂商接口抖动透明重试'
               : '代理握手超时或流中断'
       const tone: UpstreamFaultCategory['tone'] =
         code === 401 ? 'rose' : code === 429 ? 'indigo' : code === 503 ? 'amber' : 'slate'

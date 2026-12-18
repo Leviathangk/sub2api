@@ -6,11 +6,11 @@
         <div>
           <div class="inv-eyebrow">
             <span class="inv-dot inv-dot--emerald"></span>
-            <span>INVERGE DEVELOPER WORKBENCH · 低延迟专属算力通道</span>
+            <span>INVERGE DEVELOPER WORKBENCH · 统一大模型 API 接入工作台</span>
           </div>
           <h1 class="inv-title">工作台总览</h1>
           <p class="inv-subtitle">
-            兼容 OpenAI Responses / Chat 接口规范，实时追踪额度消耗与 Prompt 缓存降本收益。
+            多模型标准协议统一接入，实时追踪额度消耗与 Prompt 缓存降本收益。
           </p>
         </div>
 
