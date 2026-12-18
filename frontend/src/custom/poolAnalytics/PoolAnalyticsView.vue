@@ -105,7 +105,7 @@
               ]"
             />
           </div>
-          <div class="inv-kpi-card-val" style="color: var(--inv-emerald)">
+          <div class="inv-kpi-card-val">
             +{{ formatUsd(fluid5h.totalUpcomingInflowUsd, 0) }}
           </div>
           <div class="inv-kpi-card-sub">
@@ -207,7 +207,7 @@
                 <span class="inline-flex items-center gap-1">
                   <span
                     class="inline-block h-2 w-3 rounded-xs"
-                    style="background: rgba(67, 56, 202, 0.14); border: 1px dashed var(--inv-accent)"
+                    style="background: var(--inv-accent-soft); border: 1px dashed var(--inv-accent)"
                   ></span>
                   <span>波动范围</span>
                 </span>
@@ -672,7 +672,7 @@
             />
 
             <!-- 突发并发包络 -->
-            <path :d="concGeom.burstAreaPath" fill="rgba(67, 56, 202, 0.1)" />
+            <path :d="concGeom.burstAreaPath" fill="var(--inv-accent-soft)" />
             <path
               :d="concGeom.burstLinePath"
               fill="none"
@@ -1405,17 +1405,17 @@ onBeforeUnmount(() => {
 }
 
 .inv-action-pill--healthy {
-  background: rgba(16, 185, 129, 0.12);
+  background: var(--inv-emerald-soft);
   color: var(--inv-emerald);
 }
 
 .inv-action-pill--warning {
-  background: rgba(245, 158, 11, 0.14);
+  background: var(--inv-amber-soft);
   color: var(--inv-amber);
 }
 
 .inv-action-pill--critical {
-  background: rgba(225, 29, 72, 0.14);
+  background: var(--inv-rose-soft);
   color: var(--inv-rose);
 }
 
@@ -1433,11 +1433,11 @@ onBeforeUnmount(() => {
 }
 
 .inv-check-row--warning {
-  border-color: rgba(245, 158, 11, 0.34);
+  border-color: var(--inv-amber-border);
 }
 
 .inv-check-row--critical {
-  border-color: rgba(225, 29, 72, 0.42);
+  border-color: var(--inv-rose-border);
 }
 
 .inv-wave-footer {

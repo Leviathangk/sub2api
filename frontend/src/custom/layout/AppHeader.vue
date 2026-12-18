@@ -489,7 +489,12 @@ onBeforeUnmount(() => {
 }
 
 .inv-dropdown-item--danger:hover {
-  background: rgba(239, 68, 68, 0.08);
+  background: var(--inv-rose-soft);
   color: var(--inv-coral);
+}
+
+/* 隐藏顶栏语言切换器中的高饱和度国旗 Emoji，仅保留克制的单色 ZH / EN 字母缩写 */
+.inv-header :deep(button > .text-base) {
+  display: none;
 }
 </style>

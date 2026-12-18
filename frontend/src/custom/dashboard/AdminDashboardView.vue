@@ -23,6 +23,7 @@
             to="/admin/transparent-pool"
             class="inv-alert-chip"
           >
+            <span class="inv-dot inv-dot--rose"></span>
             <span>{{ errorCount }} 个账号掉线待重登 →</span>
           </router-link>
         </div>
@@ -178,15 +179,20 @@
           <div
             class="inv-kpi-card-val"
             :style="{
-              color:
-                tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)',
+              color: tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-ink)' : 'var(--inv-rose)',
             }"
           >
             <template v-if="tobSim.paybackDays !== null">
               {{ tobSim.paybackDays }} 天回本
             </template>
             <template v-else>无法回本</template>
-            <span class="text-xs font-semibold ml-1" style="color: var(--inv-ink)">
+            <span
+              class="text-xs font-medium ml-1"
+              :style="{
+                color:
+                  tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)',
+              }"
+            >
               ({{ tobSim.steadyMonthlyProfitCny >= 0 ? '+' : '' }}{{ formatCny(tobSim.steadyMonthlyProfitCny, 0) }}/月)
             </span>
           </div>
@@ -480,20 +486,20 @@
               </router-link>
             </div>
 
-            <div class="h-2.5 w-full rounded-full overflow-hidden flex my-2" style="background: var(--inv-surface-subtle)">
+            <div class="h-2 w-full rounded-full overflow-hidden flex my-2" style="background: var(--inv-surface-subtle)">
               <div
                 class="h-full"
                 :style="{
                   width: `${(poolSummary.healthyAccounts / Math.max(1, totalAccountsDisplay)) * 100}%`,
-                  background: 'var(--inv-emerald)',
+                  background: 'var(--inv-ink)',
                 }"
               ></div>
               <div
                 class="h-full"
                 :style="{
                   width: `${(cooldownCount / Math.max(1, totalAccountsDisplay)) * 100}%`,
-                  background: 'var(--inv-accent)',
-                  opacity: 0.55,
+                  background: 'var(--inv-faint)',
+                  opacity: 0.45,
                 }"
               ></div>
               <div
@@ -785,7 +791,11 @@
               <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--inv-surface-subtle)">
                 <div
                   class="h-full rounded-full"
-                  :style="{ width: `${Math.max(4, u.sharePct)}%`, background: 'var(--inv-emerald)' }"
+                  :style="{
+                    width: `${Math.max(4, u.sharePct)}%`,
+                    background: 'var(--inv-ink-secondary)',
+                    opacity: 0.72,
+                  }"
                 ></div>
               </div>
             </div>
@@ -1219,35 +1229,37 @@ onMounted(() => {
 }
 
 .inv-status-banner--warn {
-  border-color: rgba(245, 158, 11, 0.32);
+  border-color: var(--inv-border);
 }
 
 .inv-alert-chip {
   display: inline-flex;
   align-items: center;
-  padding: 0.24rem 0.62rem;
+  gap: 0.4rem;
+  padding: 0.26rem 0.65rem;
   border-radius: 9999px;
   font-size: 0.73rem;
-  font-weight: 600;
-  background: rgba(225, 29, 72, 0.1);
-  border: 1px solid rgba(225, 29, 72, 0.28);
-  color: var(--inv-rose);
-  transition: opacity 0.14s ease;
+  font-weight: 550;
+  background: var(--inv-surface-subtle);
+  border: 1px solid var(--inv-border-strong);
+  color: var(--inv-ink);
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
 .inv-alert-chip:hover {
-  opacity: 0.82;
+  background: var(--inv-surface-hover);
 }
 
 .inv-sim-tag {
   display: inline-flex;
   align-items: center;
-  padding: 0.08rem 0.38rem;
+  padding: 0.08rem 0.4rem;
   border-radius: 5px;
   font-size: 0.65rem;
-  font-weight: 600;
-  background: rgba(67, 56, 202, 0.1);
-  color: var(--inv-accent);
+  font-weight: 560;
+  background: var(--inv-surface-subtle);
+  border: 1px solid var(--inv-border);
+  color: var(--inv-muted);
 }
 
 .inv-mini-readout {

@@ -151,12 +151,7 @@
           <div
             class="inv-kpi-card-val"
             :style="{
-              color:
-                tobSim.paybackDays === null
-                  ? 'var(--inv-rose)'
-                  : tobSim.paybackDays <= 15
-                    ? 'var(--inv-emerald)'
-                    : 'var(--inv-amber)',
+              color: tobSim.paybackDays === null ? 'var(--inv-rose)' : 'var(--inv-ink)',
             }"
           >
             <template v-if="tobSim.paybackDays !== null">
@@ -190,12 +185,17 @@
           <div
             class="inv-kpi-card-val"
             :style="{
-              color:
-                tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)',
+              color: tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-ink)' : 'var(--inv-rose)',
             }"
           >
             {{ tobSim.steadyMonthlyProfitCny >= 0 ? '+' : '' }}{{ formatCny(tobSim.steadyMonthlyProfitCny, 0) }}
-            <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">
+            <span
+              class="text-xs font-medium ml-0.5"
+              :style="{
+                color:
+                  tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)',
+              }"
+            >
               / 月 ({{ tobSim.steadyMonthlyProfitCny >= 0 ? `毛利 ${tobSim.steadyGrossMarginPct}%` : '亏损' }})
             </span>
           </div>
@@ -1587,12 +1587,13 @@ onMounted(() => {
 .inv-sim-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.08rem 0.38rem;
+  padding: 0.08rem 0.4rem;
   border-radius: 5px;
   font-size: 0.65rem;
-  font-weight: 600;
-  background: rgba(67, 56, 202, 0.1);
-  color: var(--inv-accent);
+  font-weight: 560;
+  background: var(--inv-surface-subtle);
+  border: 1px solid var(--inv-border);
+  color: var(--inv-muted);
 }
 
 .inv-preset-chip {
@@ -1656,27 +1657,27 @@ onMounted(() => {
 }
 
 .inv-phase-cell--loss {
-  background: rgba(225, 29, 72, 0.11);
-  border-color: rgba(225, 29, 72, 0.28);
+  background: var(--inv-rose-soft);
+  border-color: var(--inv-rose-border);
   color: var(--inv-rose);
 }
 
 .inv-phase-cell--breakeven {
-  background: rgba(245, 158, 11, 0.11);
-  border-color: rgba(245, 158, 11, 0.28);
+  background: var(--inv-amber-soft);
+  border-color: var(--inv-amber-border);
   color: var(--inv-amber);
 }
 
 .inv-phase-cell--healthy {
-  background: rgba(67, 56, 202, 0.07);
-  border-color: rgba(67, 56, 202, 0.18);
+  background: var(--inv-surface-subtle);
+  border-color: var(--inv-border);
   color: var(--inv-ink);
 }
 
 .inv-phase-cell--prime {
-  background: rgba(67, 56, 202, 0.15);
-  border-color: rgba(67, 56, 202, 0.34);
-  color: var(--inv-accent);
+  background: var(--inv-emerald-soft);
+  border-color: var(--inv-emerald-border);
+  color: var(--inv-emerald);
 }
 
 .inv-slider-group {

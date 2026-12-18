@@ -87,7 +87,7 @@
               ]"
             />
           </div>
-          <div class="inv-kpi-card-val" style="color: var(--inv-accent)">
+          <div class="inv-kpi-card-val">
             {{ coupling.overallCacheHitPct.toFixed(1) }}%
           </div>
           <div class="inv-kpi-card-sub">
@@ -133,7 +133,7 @@
               align="right"
             />
           </div>
-          <div class="inv-kpi-card-val" style="color: var(--inv-emerald)">
+          <div class="inv-kpi-card-val">
             {{ failover.effectiveDownstreamSlaPct.toFixed(2) }}%
           </div>
           <div class="inv-kpi-card-sub">
@@ -168,11 +168,11 @@
                 <span>缓存命中率 (%)</span>
               </span>
               <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-2 w-2 rounded-xs" style="background: rgba(225, 29, 72, 0.6)"></span>
+                <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-rose)"></span>
                 <span>低缓存费号时段 ($/次)</span>
               </span>
               <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-2 w-2 rounded-xs" style="background: rgba(67, 56, 202, 0.25)"></span>
+                <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-faint); opacity: 0.45"></span>
                 <span>正常单次花费 ($/次)</span>
               </span>
             </div>
@@ -883,17 +883,17 @@ onMounted(() => {
 }
 
 .inv-badge-mini--optimal {
-  background: rgba(16, 185, 129, 0.12);
+  background: var(--inv-emerald-soft);
   color: var(--inv-emerald);
 }
 
 .inv-badge-mini--moderate {
-  background: rgba(245, 158, 11, 0.13);
+  background: var(--inv-amber-soft);
   color: var(--inv-amber);
 }
 
 .inv-badge-mini--cache_killer {
-  background: rgba(225, 29, 72, 0.13);
+  background: var(--inv-rose-soft);
   color: var(--inv-rose);
 }
 </style>
