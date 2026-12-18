@@ -42,10 +42,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* 桌面端：Flexbox 布局，筛选与操作合并到同一行 */
+/* 桌面端：明确高度 + Flexbox 弹性内滚，既撑满宽屏舞台又确保表格滚动区不坍缩 */
 .table-page-layout {
   @apply flex flex-col gap-4;
-  height: calc(100vh - 64px - 4rem); /* 减去 header + lg:p-8 的上下padding */
+  flex: 1 1 auto;
+  height: calc(100vh - 9.5rem);
+  min-height: 480px;
 }
 
 .layout-toolbar {
@@ -66,7 +68,7 @@ onUnmounted(() => {
 
 /* 表格滚动容器 - 增强版表体滚动方案 */
 .table-scroll-container {
-  @apply flex flex-col overflow-hidden h-full rounded-2xl border shadow-sm;
+  @apply flex flex-1 min-h-0 flex-col overflow-hidden h-full rounded-2xl border shadow-sm;
   background-color: var(--app-surface, #fff);
   border-color: var(--app-border, #e5e7eb);
 }
@@ -119,6 +121,11 @@ html.dark .table-pagination-footer {
 }
 
 /* 移动端：操作按钮排最前，筛选在下方，恢复正常滚动 */
+.table-page-layout.mobile-mode {
+  height: auto;
+  min-height: 0;
+}
+
 .table-page-layout.mobile-mode .layout-section-actions {
   order: -1;
 }

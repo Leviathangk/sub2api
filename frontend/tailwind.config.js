@@ -5,19 +5,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        // 主色调 - 曜石与暖石墨中性灰阶（彻底告别上游刺眼青绿）
+        // 主色调 - 深海皇家蓝 / 精密钴蓝（纯净蓝相，拒绝刺眼青绿与模板紫）
         primary: {
-          50: '#f8f7f4',
-          100: '#f0efea',
-          200: '#e4e3dd',
-          300: '#d1d0c9',
-          400: '#a1a1aa',
-          500: '#3f3f46',
-          600: '#27272a',
-          700: '#18181b',
-          800: '#111113',
-          900: '#0a0a0c',
-          950: '#050506'
+          50: '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#2563eb',
+          600: '#1d4ed8',
+          700: '#1e40af',
+          800: '#1e3a8a',
+          900: '#172554',
+          950: '#0f172a'
         },
         // 辅助色 - 纯净建筑锌灰
         accent: {
@@ -33,19 +33,19 @@ export default {
           900: '#18181b',
           950: '#09090b'
         },
-        // 深色模式背景 - 纯粹碳黑石墨（彻底消除冷蓝底色冲突）
+        // 深色模式背景 - 纯净冷碳黑（消除偏黄暗底）
         dark: {
-          50: '#fafafa',
-          100: '#f4f4f5',
-          200: '#e4e4e7',
-          300: '#d4d4d8',
-          400: '#9e9ea6',
-          500: '#71717a',
-          600: '#3f3f46',
-          700: '#26262b',
-          800: '#17171b',
-          900: '#111114',
-          950: '#09090b'
+          50: '#f8fafc',
+          100: '#f1f5f9',
+          200: '#e2e8f0',
+          300: '#cbd5e1',
+          400: '#94a3b8',
+          500: '#64748b',
+          600: '#334155',
+          700: '#1e222d',
+          800: '#151821',
+          900: '#0e1015',
+          950: '#07080a'
         }
       },
       fontFamily: {
@@ -67,20 +67,20 @@ export default {
       boxShadow: {
         glass: '0 8px 32px rgba(0, 0, 0, 0.08)',
         'glass-sm': '0 4px 16px rgba(0, 0, 0, 0.06)',
-        glow: '0 0 20px rgba(20, 184, 166, 0.25)',
-        'glow-lg': '0 0 40px rgba(20, 184, 166, 0.35)',
+        glow: '0 0 20px rgba(29, 78, 216, 0.22)',
+        'glow-lg': '0 0 40px rgba(29, 78, 216, 0.3)',
         card: '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06)',
         'card-hover': '0 10px 40px rgba(0, 0, 0, 0.08)',
         'inner-glow': 'inset 0 1px 0 rgba(255, 255, 255, 0.1)'
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'gradient-primary': 'linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)',
+        'gradient-primary': 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
         'gradient-dark': 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
         'gradient-glass':
           'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',
         'mesh-gradient':
-          'radial-gradient(at 40% 20%, rgba(20, 184, 166, 0.12) 0px, transparent 50%), radial-gradient(at 80% 0%, rgba(6, 182, 212, 0.08) 0px, transparent 50%), radial-gradient(at 0% 50%, rgba(20, 184, 166, 0.08) 0px, transparent 50%)'
+          'radial-gradient(at 40% 20%, rgba(37, 99, 235, 0.1) 0px, transparent 50%), radial-gradient(at 80% 0%, rgba(29, 78, 216, 0.07) 0px, transparent 50%), radial-gradient(at 0% 50%, rgba(37, 99, 235, 0.06) 0px, transparent 50%)'
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-out',

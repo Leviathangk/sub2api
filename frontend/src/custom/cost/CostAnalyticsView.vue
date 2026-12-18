@@ -4,16 +4,24 @@
       <!-- 顶栏：标题 + 三大子视图切换 + 成本口径与录入按钮（单行宽屏） -->
       <header class="inv-cockpit-head">
         <div class="inv-cockpit-title-row">
-          <h1 class="inv-cockpit-title">成本、回本与盈利推演</h1>
+          <h1 class="inv-cockpit-title">成本与报价核算</h1>
 
-          <div class="inv-segmented" role="tablist" aria-label="成本与推演视图">
+          <div class="inv-segmented" role="tablist" aria-label="成本与报价视图">
+            <button
+              type="button"
+              class="inv-segmented-btn"
+              :class="{ 'inv-segmented-btn--active': activeTab === 'ledger' }"
+              @click="activeTab = 'ledger'"
+            >
+              采购成本台账 ({{ report.rows.length }})
+            </button>
             <button
               type="button"
               class="inv-segmented-btn"
               :class="{ 'inv-segmented-btn--active': activeTab === 'breakeven' }"
               @click="activeTab = 'breakeven'"
             >
-              变量回本与盈利推演
+              报价与回本测算
             </button>
             <button
               type="button"
@@ -21,15 +29,7 @@
               :class="{ 'inv-segmented-btn--active': activeTab === 'phase' }"
               @click="activeTab = 'phase'"
             >
-              报价防坑速查表
-            </button>
-            <button
-              type="button"
-              class="inv-segmented-btn"
-              :class="{ 'inv-segmented-btn--active': activeTab === 'ledger' }"
-              @click="activeTab = 'ledger'"
-            >
-              真实成本台账 ({{ report.rows.length }})
+              报价敏感度矩阵
             </button>
           </div>
         </div>
@@ -76,13 +76,13 @@
       <section class="inv-kpi-strip" aria-label="真实成本底座与变量推演核心指标">
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>已录入真实成本底座</span>
+            <span>累计采购总成本</span>
             <ChartHelpPopover
-              title="已录入真实成本底座"
-              what="系统里 100% 确定真实的支出数据：你买号、买代理 IP、买服务器和域名录入的全部成本。"
+              title="累计采购总成本"
+              what="汇总已录入台账的账号批次、静态代理 IP、服务器与域名等全部实际采购支出。"
               :how="[
-                '大数字是目前台账里已掏出去的现金总额（¥1,272.41）；',
-                '如果左侧设定的客户规模超出现有 37 个号的承载力，下方会自动提示还需补买多少号、首月一共要收回多少成本。',
+                '主数值为当前台账累计付现总额；',
+                '当测算客户规模超出当前账号池承载上限时，系统会同步提示所需的增量扩容成本。',
               ]"
             />
           </div>
@@ -105,13 +105,13 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>真实单位成本 &amp; 保本报价底线</span>
+            <span>单位额度成本与保本基准</span>
             <ChartHelpPopover
-              title="真实单位成本与保本报价底线"
-              what="结合真实调用日志和左侧设定的缓存率、掉线率，算出你给 B 端客户报价时绝对不能跌破的成本红线。"
+              title="单位额度成本与保本基准"
+              what="结合线上累计产出额度与采购支出，核算每交付 $1 官方等价额度的实际人民币成本及签约保本基准线。"
               :how="[
-                '大数字是实测每交付 $1 官方额度花掉你的真实人民币成本；',
-                '下方「保本底线」直接告诉你：当前客户用法下，按人包月最低得收多少钱、或者按官方价打几折才不亏本。',
+                '主数值为实测每交付 $1 官方等价额度的单位成本；',
+                '底部列出当前负载假设下按席位包月、整包或折扣月结的保本临界报价。',
               ]"
             />
           </div>
@@ -133,101 +133,138 @@
           </div>
         </div>
 
-        <div class="inv-kpi-card">
-          <div class="inv-kpi-card-top">
-            <span class="inline-flex items-center gap-1.5">
-              <span>预计回本周期</span>
-              <span class="inv-sim-badge">随变量实时变</span>
-            </span>
-            <ChartHelpPopover
-              title="预计回本周期怎么算出来的？"
-              what="因为系统不知道你线下实际收了客户多少钱，这里按你在左侧设定的签约方式与负载变量，推算几天能把投入成本全部赚回来。"
-              :how="[
-                '拖动左侧任意滑块（比如把缓存率调低、把掉线率调高、或把单席报价调低），回本天数会立刻跟着拉长或缩短；',
-                '一旦月合同收入低于持续补号与机器成本，会立刻标红预警「无法回本」。',
-              ]"
-            />
+        <template v-if="activeTab === 'ledger'">
+          <div class="inv-kpi-card">
+            <div class="inv-kpi-card-top">
+              <span>累计产出等价额度</span>
+            </div>
+            <div class="inv-kpi-card-val">
+              {{ formatUsd(report.totalOfficialUsd, 0) }}
+              <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
+                (实扣 {{ formatUsd(report.totalBilledUsd, 0) }})
+              </span>
+            </div>
+            <div class="inv-kpi-card-sub">
+              <span class="inv-dot inv-dot--emerald"></span>
+              <span>账号采购 {{ formatCny(report.accountCashCny, 0) }}</span>
+              <span>·</span>
+              <span>代理与主机 {{ formatCny(report.infraCashCny, 0) }}</span>
+            </div>
           </div>
-          <div
-            class="inv-kpi-card-val"
-            :style="{
-              color: tobSim.paybackDays === null ? 'var(--inv-rose)' : 'var(--inv-ink)',
-            }"
-          >
-            <template v-if="tobSim.paybackDays !== null">
-              第 {{ tobSim.paybackDays }} 天回本
-            </template>
-            <template v-else>无法回本 · 倒贴</template>
-          </div>
-          <div class="inv-kpi-card-sub">
-            <span>{{ scenarioHeadline }}</span>
-            <span>·</span>
-            <span>预期月合同 {{ formatCny(tobSim.monthlyContractRevenueCny, 0) }}</span>
-          </div>
-        </div>
 
-        <div class="inv-kpi-card">
-          <div class="inv-kpi-card-top">
-            <span class="inline-flex items-center gap-1.5">
-              <span>预期每月净盈利</span>
-              <span class="inv-sim-badge">随变量实时变</span>
-            </span>
-            <ChartHelpPopover
-              title="预期每月净盈利"
-              what="在当前设定的 ToB 报价与客户消耗习惯下，扣除每月所需的 Plus 号源（含掉线补号）、住宅 IP 和服务器成本后，预计每月能净落袋多少钱。"
-              :how="[
-                '大数字是稳态每月预期净盈利与毛利率；',
-                '下方「首月现金净结余」代表第 1 个月把前期 ¥1,272 买号本金一次性全扣完后还能剩多少现金。',
-              ]"
-              align="right"
-            />
+          <div class="inv-kpi-card">
+            <div class="inv-kpi-card-top">
+              <span>按总付现单位成本</span>
+            </div>
+            <div class="inv-kpi-card-val">
+              ¥{{ report.cashUnitCnyPerUsd.toFixed(3) }}
+              <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">/ $1 额度</span>
+            </div>
+            <div class="inv-kpi-card-sub">
+              <span>折合官方 {{ report.cashEffectiveMultiplier.toFixed(3) }}x</span>
+              <span>·</span>
+              <span>按日分摊 ¥{{ report.accruedUnitCnyPerUsd.toFixed(3) }}/$1</span>
+            </div>
           </div>
-          <div
-            class="inv-kpi-card-val"
-            :style="{
-              color: tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-ink)' : 'var(--inv-rose)',
-            }"
-          >
-            {{ tobSim.steadyMonthlyProfitCny >= 0 ? '+' : '' }}{{ formatCny(tobSim.steadyMonthlyProfitCny, 0) }}
-            <span
-              class="text-xs font-medium ml-0.5"
+        </template>
+
+        <template v-else>
+          <div class="inv-kpi-card">
+            <div class="inv-kpi-card-top">
+              <span class="inline-flex items-center gap-1.5">
+                <span>测算回本周期</span>
+                <span class="inv-sim-badge">情景测算</span>
+              </span>
+              <ChartHelpPopover
+                title="测算回本周期说明"
+                what="基于已录入采购成本与设定签约报价方案，测算覆盖前期采购与当月运营支出所需的天数。"
+                :how="[
+                  '可在「报价与回本测算」视图中调整团队席位数、报价模式与缓存率参数；',
+                  '当月合同收入低于持续运营成本时，将提示低于成本基准。',
+                ]"
+              />
+            </div>
+            <div
+              class="inv-kpi-card-val"
               :style="{
-                color:
-                  tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)',
+                color: tobSim.paybackDays === null ? 'var(--inv-rose)' : 'var(--inv-ink)',
               }"
             >
-              / 月 ({{ tobSim.steadyMonthlyProfitCny >= 0 ? `毛利 ${tobSim.steadyGrossMarginPct}%` : '亏损' }})
-            </span>
+              <template v-if="tobSim.paybackDays !== null">
+                第 {{ tobSim.paybackDays }} 天回本
+              </template>
+              <template v-else>低于保本线</template>
+            </div>
+            <div class="inv-kpi-card-sub">
+              <span>{{ scenarioHeadline }}</span>
+              <span>·</span>
+              <span>预期月合同 {{ formatCny(tobSim.monthlyContractRevenueCny, 0) }}</span>
+            </div>
           </div>
-          <div class="inv-kpi-card-sub">
-            <span>
-              首月扣完本金净剩 {{ tobSim.firstMonthNetCashCny >= 0 ? '+' : '' }}{{
-                formatCny(tobSim.firstMonthNetCashCny, 0)
-              }}
-            </span>
-            <span>·</span>
-            <span>折合官方 {{ tobSim.impliedOfficialMultiplier }}x</span>
+
+          <div class="inv-kpi-card">
+            <div class="inv-kpi-card-top">
+              <span class="inline-flex items-center gap-1.5">
+                <span>测算月度净结余</span>
+                <span class="inv-sim-badge">情景测算</span>
+              </span>
+              <ChartHelpPopover
+                title="测算月度净结余"
+                what="在设定签约方案与负载参数下，扣除月度账号损耗补充、静态代理与服务器成本后的预期月度净结余。"
+                :how="[
+                  '主数值展示稳态月度净结余及对应毛利率；',
+                  '底部同时给出首月一次性冲抵累计采购支出后的现金净额。',
+                ]"
+                align="right"
+              />
+            </div>
+            <div
+              class="inv-kpi-card-val"
+              :style="{
+                color: tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-ink)' : 'var(--inv-rose)',
+              }"
+            >
+              {{ tobSim.steadyMonthlyProfitCny >= 0 ? '+' : '' }}{{ formatCny(tobSim.steadyMonthlyProfitCny, 0) }}
+              <span
+                class="text-xs font-medium ml-0.5"
+                :style="{
+                  color:
+                    tobSim.steadyMonthlyProfitCny >= 0 ? 'var(--inv-emerald)' : 'var(--inv-rose)',
+                }"
+              >
+                / 月 ({{ tobSim.steadyMonthlyProfitCny >= 0 ? `毛利 ${tobSim.steadyGrossMarginPct}%` : '亏损' }})
+              </span>
+            </div>
+            <div class="inv-kpi-card-sub">
+              <span>
+                首月扣完本金净剩 {{ tobSim.firstMonthNetCashCny >= 0 ? '+' : '' }}{{
+                  formatCny(tobSim.firstMonthNetCashCny, 0)
+                }}
+              </span>
+              <span>·</span>
+              <span>折合官方 {{ tobSim.impliedOfficialMultiplier }}x</span>
+            </div>
           </div>
-        </div>
+        </template>
       </section>
 
-      <!-- ==================== 视图 1 & 2 共用左侧变量控制台（16:9 宽屏 4 + 8 单屏联动） ==================== -->
+      <!-- ==================== 视图 1 & 2 共用左侧变量控制台（宽屏 4 + 8 弹性联动） ==================== -->
       <section
         v-if="activeTab === 'breakeven' || activeTab === 'phase'"
-        class="grid grid-cols-1 lg:grid-cols-12 gap-3"
+        class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-1 min-h-0"
       >
-        <!-- 左 4 列：ToB 签约与运营变量调节台 -->
+        <!-- 左 4 列：ToB 签约与运营参数面板 -->
         <div class="inv-bento-card lg:col-span-4 justify-between gap-2.5">
           <div>
             <div class="inv-bento-head !mb-2">
               <div class="inv-bento-title">
-                <span>ToB 签约与运营变量调节台</span>
+                <span>签约与运营参数设定</span>
                 <ChartHelpPopover
-                  title="怎么用这组变量推演回本与盈利？"
-                  what="所有滑块的初始值均已按你线上真实日志（93% 缓存、11% 掉线、¥10.1 拿货价）对齐。你可以任意拨动变量测试谈单底线。"
+                  title="参数面板说明"
+                  what="默认参数已对齐线上实测均值（93% 缓存命中率、11% 月凭证损耗率、¥10.1 单号采购价），可按商务场景调整。"
                   :how="[
-                    '上面选你跟 B 端客户谈的收费方式（按人包月 / 企业整包 / 按官方折扣月结）；',
-                    '也可以点「一键场景」快速看：如果碰到低缓存烂客户端或封号潮，回本曲线会被怎么击穿。',
+                    '上方可切换按席位包月、企业整包或按官方折扣月结三种签约计费方式；',
+                    '点击右侧预设可快速验证低缓存压力或百人团队整包场景。',
                   ]"
                 />
               </div>
@@ -239,14 +276,14 @@
                   class="inv-preset-chip"
                   @click="applyPreset('baseline')"
                 >
-                  标准稳态
+                  标准基准
                 </button>
                 <button
                   type="button"
                   class="inv-preset-chip inv-preset-chip--warn"
                   @click="applyPreset('bad_cache')"
                 >
-                  低缓存踩坑
+                  低缓存压力
                 </button>
                 <button
                   type="button"
@@ -497,12 +534,12 @@
               <div class="inv-bento-title">
                 <span>30 天投入成本 vs 预期合同回款轨迹（动态回本拐点）</span>
                 <ChartHelpPopover
-                  title="这张 30 天回本推演曲线怎么看？"
-                  what="展示在 1 个月（30 天）服务周期内，你掏出去的真金白银成本什么时候被这笔 ToB 合同收入追平并反超。"
+                  title="30 天投入与回本曲线说明"
+                  what="展示 30 天服务周期内累计采购及损耗补充成本与预期合同回款的交汇时间点。"
                   :how="[
-                    '红色阶梯线：第 0 天是已录入成本（加扩容补齐成本），第 10/20/28 天的小台阶是月中 401 掉线补号花销；',
-                    '蓝紫色上升线：按左侧签约报价折算的逐日合同回款累积（浅蓝阴影为 ±18% 用量/商务浮动带）；',
-                    '绿点（回本拐点）：蓝线穿过红线那天就彻底回本！往后到第 30 天与红线的垂直开口就是你净落袋的利润。',
+                    '阶梯线代表初期采购成本及周期内账号损耗补充支出；',
+                    '上升线代表按设定报价方案折算的累计合同收入及 ±18% 波动区间；',
+                    '交汇点即为收回当期总投入的回本时间节点。',
                   ]"
                   align="right"
                 />
@@ -623,7 +660,7 @@
                   {{
                     tobSim.paybackDays !== null
                       ? `30天未回本（需 ${tobSim.paybackDays} 天）`
-                      : '报价低于月成本 · 持续倒贴'
+                      : '报价低于月度运营成本'
                   }}
                 </text>
               </g>
@@ -650,11 +687,11 @@
                 <div class="inv-bento-title">
                   <span>每 $1 额度真实成本 vs 折算合同价</span>
                   <ChartHelpPopover
-                    title="单刀成本拆解图怎么看？"
-                    what="左边 6 根柱子是你录入的真实成本拆解到每 $1 官方额度上的花销，最右边那根柱子是你当前 ToB 合同折算到每 $1 额度收的钱。"
+                    title="单位额度成本构成对比"
+                    what="左侧展示每交付 $1 官方等价额度所分摊的各项成本构成，右侧对比当前签约方案折算的单位收入。"
                     :how="[
-                      '最右边柱子比「真实总成本」高出越多，你的安全垫越厚；',
-                      '如果在左侧把报价拉得太低或缓存率太差，最右边柱子变红，说明每跑 $1 额度你都在倒贴钱。',
+                      '右侧折算单价高于左侧单位总成本的差额即为单位毛利空间；',
+                      '若报价过低或缓存命中率显著下降导致单位收入低于单位总成本，柱体将转为预警色。',
                     ]"
                   />
                 </div>
@@ -728,11 +765,11 @@
                 <div class="inv-bento-title">
                   <span>各变量波动对回本与月盈利的影响</span>
                   <ChartHelpPopover
-                    title="这张变量影响排行怎么看？"
-                    what="直接回答：当某个业务变量变差（往左红条）或变好（往右蓝条）时，你的回本天数会拉长到几天、每月少赚或多赚多少钱。"
+                    title="敏感度影响排序说明"
+                    what="衡量单一运营参数向不利或有利方向波动时，对回本周期及月度净结余的影响幅度。"
                     :how="[
-                      '排在 #1、#2 的就是你谈单和运维最该死守的命门（通常是报价折扣与客户端缓存命中率）；',
-                      '每行下方直接标出了变差/变好两种极端情况下的最新回本天数！',
+                      '排在前列的指标（通常为结算折扣与客户端缓存命中率）对盈利空间影响最显著；',
+                      '每行右侧标出不利与有利情景下的回本周期变化区间。',
                     ]"
                     align="right"
                   />
@@ -785,17 +822,17 @@
           </div>
         </div>
 
-        <!-- 右 8 列（视图 2）：报价防坑速查表（缓存命中率 × 定价 → 每月预期盈亏 + 回本天数） -->
+        <!-- 右 8 列（视图 2）：报价敏感度矩阵（缓存命中率 × 定价 → 月度净结余 + 回本周期） -->
         <div v-else class="inv-bento-card lg:col-span-8">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>不同客户缓存率 × 不同报价下的「回本天数 &amp; 月盈利」速查表</span>
+              <span>缓存命中率 × 签约报价敏感度矩阵</span>
               <ChartHelpPopover
-                title="这张 ToB 报价防坑表怎么用？"
-                what="出去给企业客户谈包月或折扣前先查这张表：万一对方用的客户端缓存很差，报多少价会亏本、报多少价能一周回本一目了然。"
+                title="报价敏感度矩阵说明"
+                what="交叉展示不同客户端缓存命中率与不同签约报价组合下的预期月度净结余与回本天数。"
                 :how="[
-                  '每个格子里第一行是「预期每月净盈亏」，第二行是「预计几天收回成本」；',
-                  '红色 = 亏钱无法回本，黄色 = 回本慢微利，深蓝 = 快速回本高毛利；最右列是保本最低底价。',
+                  '每个单元格首行为预期月度净结余，次行为预计回本天数；',
+                  '最右列给出各缓存命中率水平下的保本临界报价。',
                 ]"
                 align="right"
               />
@@ -848,7 +885,7 @@
                       {{ cell.monthlyProfitCny >= 0 ? '+' : '-' }}¥{{ formatCompactK(cell.monthlyProfitCny) }}
                     </div>
                     <div class="font-mono text-[10px] opacity-85">
-                      {{ cell.paybackDays !== null ? `${cell.paybackDays}天回本` : '亏本倒贴' }}
+                      {{ cell.paybackDays !== null ? `${cell.paybackDays}天回本` : '低于成本' }}
                     </div>
                   </td>
                   <td
@@ -869,20 +906,19 @@
         </div>
       </section>
 
-      <!-- ==================== 视图 3：已录入真实成本台账与号源批次单刀成本对比（宽屏 8 + 4 单屏，零虚构实收） ==================== -->
-      <section v-else class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左 8 列：已录入真实采购成本台账 -->
+      <!-- ==================== 视图 3：采购成本台账与批次单位成本对比（宽屏 8 + 4 弹性铺满） ==================== -->
+      <section v-else class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-1 min-h-0">
+        <!-- 左 8 列：采购成本台账 -->
         <div class="inv-bento-card lg:col-span-8">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>已录入真实采购成本台账（{{ formatCny(report.totalCashCny) }}）</span>
+              <span>采购成本台账（累计 {{ formatCny(report.totalCashCny) }}）</span>
               <ChartHelpPopover
-                title="真实采购成本台账怎么看？"
-                what="只统计你真实录进去的每一笔采购支出和对应账号跑出来的真实官方额度，不掺杂任何虚构收入。"
+                title="采购成本台账说明"
+                what="记录每一笔账号批次、代理节点、服务器与域名的实际采购支出，并关联线上对应账号已产出的官方等价额度。"
                 :how="[
-                  '「每 $1 真实成本」越低，说明这批号买得越划算（比如 ¥0.062 代表花 6 分钱就能跑出 $1 官方额度）；',
-                  '「相当官方几折」让你直观看到这批号的拿货成本相当于厂商官方原价的零头；',
-                  '每次新买号、续费服务器或代理 IP，点右上角「+ 录入成本」即可实时更新全局推演底座。',
+                  '「每 $1 成本」衡量该批次采购金额折算至每 $1 产出额度的实际单位成本；',
+                  '新增账号采购或基础设施续费后，可点击右上角「+ 录入成本」更新台账。',
                 ]"
               />
             </div>
@@ -972,20 +1008,29 @@
               </tbody>
             </table>
           </div>
+          <div
+            class="mt-auto pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums"
+            style="border-color: var(--inv-hairline); color: var(--inv-muted)"
+          >
+            <span>
+              账号采购合计 <strong style="color: var(--inv-ink)">{{ formatCny(report.accountCashCny) }}</strong>
+              · 代理与主机合计 <strong style="color: var(--inv-ink)">{{ formatCny(report.infraCashCny) }}</strong>
+            </span>
+            <span>折算汇率基准 1 USD = {{ report.fxCnyPerUsd }} CNY</span>
+          </div>
         </div>
 
-        <!-- 右 4 列：各批次号源真实单刀成本与存活率对比 -->
+        <!-- 右 4 列：各批次账号单位成本与在线率对比 -->
         <div class="inv-bento-card lg:col-span-4">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>各批次号源单位成本与存活对比</span>
+              <span>各批次账号单位成本与在线率</span>
               <ChartHelpPopover
-                title="后续补号选哪种渠道最省成本？"
-                what="纯基于真实采购成本与线上存活状态对比不同渠道号源的真实性价比。"
+                title="批次效能对比说明"
+                what="基于实际采购单价、线上在线率与单号累计产出额度，对比各采购批次的综合成本效能。"
                 :how="[
-                  '「每 $1 成本」越低越省钱：试用号每跑 $1 仅花 ¥0.062，但掉线率约 18%；',
-                  '¥10.1 标准 Plus 成品号存活率超 95%，最适合作为 ToB 稳定交付的日常补号主力；',
-                  'Pro 5x 大号无 5 小时限额，适合保留 1 个专门扛企业客户突发高峰。',
+                  '综合评估单号采购单价与在线稳定性，可辅助后续扩容渠道选型；',
+                  'Pro 5x 账号无 5 小时滑动窗口上限，适合作为高并发冗余储备。',
                 ]"
                 align="right"
               />
@@ -1182,8 +1227,8 @@ const isAdmin = computed(() => authStore.isAdmin)
 const initTab = (): 'breakeven' | 'phase' | 'ledger' => {
   const q = String(route.query?.tab || '')
   if (q === 'phase' || q === 'sandbox') return 'phase'
-  if (q === 'ledger') return 'ledger'
-  return 'breakeven'
+  if (q === 'breakeven') return 'breakeven'
+  return 'ledger'
 }
 
 const activeTab = ref<'breakeven' | 'phase' | 'ledger'>(initTab())

@@ -1,35 +1,35 @@
-/* 账号池实时态势页面样式：统一为 Inverge 暖石/曜石单色与低饱和矿物级语义色体系 */
+/* 账号池实时态势页面样式：统一为 Inverge 通透冷调铂银纯白 / 曜石深碳体系 */
 .pool-page {
   --pool-surface: var(--inv-stage-bg, #ffffff);
-  --pool-surface-2: var(--inv-surface-subtle, #f8f7f4);
-  --pool-surface-hover: var(--inv-surface-hover, #f0efea);
-  --pool-border: var(--inv-hairline, #ebeae4);
-  --pool-border-strong: var(--inv-border-strong, rgba(17, 17, 19, 0.14));
-  --pool-text: var(--inv-ink, #111113);
-  --pool-text-secondary: var(--inv-ink-secondary, #3f3f46);
-  --pool-text-muted: var(--inv-muted, #71717a);
-  --pool-accent: var(--inv-accent, #18181b);
-  --pool-accent-soft: var(--inv-accent-soft, rgba(24, 24, 27, 0.06));
-  --pool-badge-ok-bg: var(--inv-emerald-soft, rgba(42, 111, 87, 0.08));
-  --pool-badge-ok-fg: var(--inv-emerald, #2a6f57);
-  --pool-badge-ok-border: var(--inv-emerald-border, rgba(42, 111, 87, 0.2));
-  --pool-badge-warn-bg: var(--inv-amber-soft, rgba(148, 102, 39, 0.085));
-  --pool-badge-warn-fg: var(--inv-amber, #946627);
-  --pool-badge-warn-border: var(--inv-amber-border, rgba(148, 102, 39, 0.22));
-  --pool-badge-danger-bg: var(--inv-rose-soft, rgba(176, 65, 62, 0.08));
-  --pool-badge-danger-fg: var(--inv-rose, #b0413e);
-  --pool-badge-danger-border: var(--inv-rose-border, rgba(176, 65, 62, 0.22));
-  --pool-badge-muted-bg: var(--inv-surface-subtle, #f8f7f4);
-  --pool-badge-muted-fg: var(--inv-ink-secondary, #3f3f46);
-  --pool-badge-muted-border: var(--inv-border, rgba(17, 17, 19, 0.075));
-  --pool-badge-violet-bg: var(--inv-surface-subtle, #f8f7f4);
-  --pool-badge-violet-fg: var(--inv-ink, #111113);
-  --pool-badge-violet-border: var(--inv-border-strong, rgba(17, 17, 19, 0.14));
-  --pool-badge-sky-bg: var(--inv-surface-subtle, #f8f7f4);
-  --pool-badge-sky-fg: var(--inv-ink-secondary, #3f3f46);
-  --pool-badge-sky-border: var(--inv-border, rgba(17, 17, 19, 0.075));
-  --pool-rate-bg: var(--inv-ink, #111113);
-  --pool-rate-fg: var(--inv-stage-bg, #ffffff);
+  --pool-surface-2: var(--inv-surface-subtle, #f7f8fa);
+  --pool-surface-hover: var(--inv-surface-hover, #eef0f4);
+  --pool-border: var(--inv-hairline, #e6e8ee);
+  --pool-border-strong: var(--inv-border-strong, rgba(15, 23, 42, 0.15));
+  --pool-text: var(--inv-ink, #09090b);
+  --pool-text-secondary: var(--inv-ink-secondary, #334155);
+  --pool-text-muted: var(--inv-muted, #64748b);
+  --pool-accent: var(--inv-accent, #0f172a);
+  --pool-accent-soft: var(--inv-accent-soft, rgba(15, 23, 42, 0.055));
+  --pool-badge-ok-bg: var(--inv-emerald-soft, rgba(5, 150, 105, 0.085));
+  --pool-badge-ok-fg: var(--inv-emerald, #059669);
+  --pool-badge-ok-border: var(--inv-emerald-border, rgba(5, 150, 105, 0.22));
+  --pool-badge-warn-bg: var(--inv-amber-soft, rgba(217, 119, 6, 0.085));
+  --pool-badge-warn-fg: var(--inv-amber, #d97706);
+  --pool-badge-warn-border: var(--inv-amber-border, rgba(217, 119, 6, 0.22));
+  --pool-badge-danger-bg: var(--inv-rose-soft, rgba(225, 29, 72, 0.08));
+  --pool-badge-danger-fg: var(--inv-rose, #e11d48);
+  --pool-badge-danger-border: var(--inv-rose-border, rgba(225, 29, 72, 0.22));
+  --pool-badge-muted-bg: var(--inv-surface-subtle, #f7f8fa);
+  --pool-badge-muted-fg: var(--inv-ink-secondary, #334155);
+  --pool-badge-muted-border: var(--inv-border, rgba(15, 23, 42, 0.08));
+  --pool-badge-violet-bg: var(--inv-surface-subtle, #f7f8fa);
+  --pool-badge-violet-fg: var(--inv-ink, #09090b);
+  --pool-badge-violet-border: var(--inv-border-strong, rgba(15, 23, 42, 0.15));
+  --pool-badge-sky-bg: var(--inv-accent-soft, rgba(29, 78, 216, 0.08));
+  --pool-badge-sky-fg: var(--inv-accent, #1d4ed8);
+  --pool-badge-sky-border: var(--inv-accent-border, rgba(29, 78, 216, 0.2));
+  --pool-rate-bg: var(--inv-btn-bg, #1d4ed8);
+  --pool-rate-fg: var(--inv-btn-fg, #ffffff);
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -39,36 +39,36 @@
 }
 
 html.dark .pool-page {
-  --pool-surface: var(--inv-stage-bg, #111114);
-  --pool-surface-2: var(--inv-surface-subtle, #17171b);
-  --pool-surface-hover: var(--inv-surface-hover, #1e1e23);
-  --pool-border: var(--inv-hairline, rgba(255, 255, 255, 0.068));
-  --pool-border-strong: var(--inv-border-strong, rgba(255, 255, 255, 0.15));
-  --pool-text: var(--inv-ink, #f4f4f1);
-  --pool-text-secondary: var(--inv-ink-secondary, #d4d4d8);
-  --pool-text-muted: var(--inv-muted, #9e9ea6);
-  --pool-accent: var(--inv-accent, #e4e4e7);
-  --pool-accent-soft: var(--inv-accent-soft, rgba(255, 255, 255, 0.08));
-  --pool-badge-ok-bg: var(--inv-emerald-soft, rgba(107, 179, 152, 0.12));
-  --pool-badge-ok-fg: var(--inv-emerald, #6bb398);
-  --pool-badge-ok-border: var(--inv-emerald-border, rgba(107, 179, 152, 0.24));
-  --pool-badge-warn-bg: var(--inv-amber-soft, rgba(207, 162, 101, 0.12));
-  --pool-badge-warn-fg: var(--inv-amber, #cfa265);
-  --pool-badge-warn-border: var(--inv-amber-border, rgba(207, 162, 101, 0.24));
-  --pool-badge-danger-bg: var(--inv-rose-soft, rgba(216, 122, 118, 0.12));
-  --pool-badge-danger-fg: var(--inv-rose, #d87a76);
-  --pool-badge-danger-border: var(--inv-rose-border, rgba(216, 122, 118, 0.24));
-  --pool-badge-muted-bg: var(--inv-surface-subtle, #17171b);
-  --pool-badge-muted-fg: var(--inv-ink-secondary, #d4d4d8);
-  --pool-badge-muted-border: var(--inv-border, rgba(255, 255, 255, 0.075));
-  --pool-badge-violet-bg: var(--inv-surface-subtle, #17171b);
-  --pool-badge-violet-fg: var(--inv-ink, #f4f4f1);
-  --pool-badge-violet-border: var(--inv-border-strong, rgba(255, 255, 255, 0.15));
-  --pool-badge-sky-bg: var(--inv-surface-subtle, #17171b);
-  --pool-badge-sky-fg: var(--inv-ink-secondary, #d4d4d8);
-  --pool-badge-sky-border: var(--inv-border, rgba(255, 255, 255, 0.075));
-  --pool-rate-bg: rgba(255, 255, 255, 0.1);
-  --pool-rate-fg: #f4f4f1;
+  --pool-surface: var(--inv-stage-bg, #0e1015);
+  --pool-surface-2: var(--inv-surface-subtle, #151821);
+  --pool-surface-hover: var(--inv-surface-hover, #1c202b);
+  --pool-border: var(--inv-hairline, rgba(255, 255, 255, 0.072));
+  --pool-border-strong: var(--inv-border-strong, rgba(255, 255, 255, 0.16));
+  --pool-text: var(--inv-ink, #f8fafc);
+  --pool-text-secondary: var(--inv-ink-secondary, #cbd5e1);
+  --pool-text-muted: var(--inv-muted, #94a3b8);
+  --pool-accent: var(--inv-accent, #e2e8f0);
+  --pool-accent-soft: var(--inv-accent-soft, rgba(226, 232, 240, 0.085));
+  --pool-badge-ok-bg: var(--inv-emerald-soft, rgba(52, 211, 153, 0.12));
+  --pool-badge-ok-fg: var(--inv-emerald, #34d399);
+  --pool-badge-ok-border: var(--inv-emerald-border, rgba(52, 211, 153, 0.24));
+  --pool-badge-warn-bg: var(--inv-amber-soft, rgba(251, 191, 36, 0.12));
+  --pool-badge-warn-fg: var(--inv-amber, #fbbf24);
+  --pool-badge-warn-border: var(--inv-amber-border, rgba(251, 191, 36, 0.24));
+  --pool-badge-danger-bg: var(--inv-rose-soft, rgba(251, 113, 133, 0.12));
+  --pool-badge-danger-fg: var(--inv-rose, #fb7185);
+  --pool-badge-danger-border: var(--inv-rose-border, rgba(251, 113, 133, 0.24));
+  --pool-badge-muted-bg: var(--inv-surface-subtle, #151821);
+  --pool-badge-muted-fg: var(--inv-ink-secondary, #cbd5e1);
+  --pool-badge-muted-border: var(--inv-border, rgba(255, 255, 255, 0.08));
+  --pool-badge-violet-bg: var(--inv-surface-subtle, #151821);
+  --pool-badge-violet-fg: var(--inv-ink, #f8fafc);
+  --pool-badge-violet-border: var(--inv-border-strong, rgba(255, 255, 255, 0.16));
+  --pool-badge-sky-bg: var(--inv-accent-soft, rgba(59, 130, 246, 0.14));
+  --pool-badge-sky-fg: var(--inv-accent, #60a5fa);
+  --pool-badge-sky-border: var(--inv-accent-border, rgba(96, 165, 250, 0.26));
+  --pool-rate-bg: var(--inv-btn-bg, #2563eb);
+  --pool-rate-fg: #ffffff;
 }
 
 .pool-card {
@@ -172,8 +172,8 @@ html.dark .pool-card {
 
 html.dark .pool-refresh-btn,
 html.dark .pool-retry-btn {
-  color: #111114;
-  background-color: #f4f4f1;
+  color: #ffffff;
+  background-color: var(--inv-btn-bg, #2563eb);
 }
 
 .pool-refresh-btn:hover:not(:disabled),
@@ -365,11 +365,11 @@ html.dark .pool-retry-btn {
 }
 
 .pool-progress-fill-cyan {
-  background-color: var(--inv-ink);
+  background-color: var(--inv-accent-bright);
 }
 
 html.dark .pool-progress-fill-cyan {
-  background-color: var(--inv-ink);
+  background-color: var(--inv-accent-bright);
 }
 
 .pool-progress-fill-warn {
@@ -658,11 +658,11 @@ html.dark .pool-progress-fill-cyan {
 }
 
 .pool-usage-fill-ok {
-  background-color: var(--inv-ink-secondary);
+  background-color: var(--inv-accent-bright);
 }
 
 html.dark .pool-usage-fill-ok {
-  background-color: var(--inv-ink-secondary);
+  background-color: var(--inv-accent-bright);
 }
 
 .pool-usage-fill-warn {

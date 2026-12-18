@@ -8,6 +8,6 @@ export const efficiencyAnalyticsRoute: RouteRecordRaw = {
   meta: {
     requiresAuth: true,
     requiresAdmin: true,
-    title: '性能与缓存分析',
+    title: '缓存与响应性能',
   },
 }

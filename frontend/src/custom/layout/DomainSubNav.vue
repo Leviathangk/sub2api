@@ -80,25 +80,14 @@ function isTabActive(tabPath: string): boolean {
 
 <style scoped>
 .inv-subnav {
-  padding: 0 1.5rem;
+  padding: 0 var(--inv-stage-pad-x);
   border-bottom: 1px solid var(--inv-hairline);
 }
 
-@media (min-width: 768px) {
-  .inv-subnav {
-    padding: 0 2.5rem;
-  }
-}
-
-@media (min-width: 1280px) {
-  .inv-subnav {
-    padding: 0 3rem;
-  }
-}
-
 .inv-subnav-inner {
-  max-width: 1480px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 1.75rem;

@@ -1,8 +1,8 @@
 /**
- * 算力号池流体动力学（Fluid Reservoir）、窗口回血脉冲谱、Erlang-C 并发排队论与自动扩容决策引擎
+ * 账号池窗口额度余量模型、重置恢复分布、并发排队评估与扩容建议引擎
  *
  * 数学模型说明：
- * 1. 水库耗竭与回血锯齿模型 R(t)：
+ * 1. 窗口消耗与定时重置模型 R(t)：
  *    - 历史段 [-6h, 0]：由实测小时/分钟吞吐 ΔU(τ) 与已发生的窗口重置点 (T_reset - W) 反向积分重建，并融合浏览器环形采样缓存；
  *    - 预测段 [0, +6h / +7d]：R(t + Δt) = clamp(R(t) + Σ_{T_reset ∈ (t, t+Δt]} ΔQ_i - μ_ewma·Δt, 0, R_cap)，
  *      同时基于实测小时方差 σ² 给出扩散置信扇区 P10（轻载） / P50（中位） / P90（高压 μ·Δt + 1.28·σ·√Δt）。
@@ -931,12 +931,12 @@ export function analyzePoolDistribution(
 
   return {
     bands: [
-      mkBand('idle', '额度充裕', '已用 0–20%', b0, 'emerald'),
-      mkBand('light', '轻度使用', '已用 20–50%', b1, 'indigo'),
-      mkBand('balanced', '正常使用', '已用 50–80%', b2, 'indigo'),
-      mkBand('near_cap', '快用完了', '已用 80–99%', b3, 'amber'),
-      mkBand('cooldown', '休息恢复中', '用满等刷新', bCooldown, 'slate'),
-      mkBand('error', '掉线失效', '401 需重登', bError, 'rose'),
+      mkBand('idle', '额度充裕 (<20%)', '已用 0–20%', b0, 'emerald'),
+      mkBand('light', '轻度负载 (20–50%)', '已用 20–50%', b1, 'indigo'),
+      mkBand('balanced', '常规负载 (50–80%)', '已用 50–80%', b2, 'indigo'),
+      mkBand('near_cap', '临近限流 (>80%)', '已用 80–99%', b3, 'amber'),
+      mkBand('cooldown', '限流冷却', '等待窗口重置', bCooldown, 'slate'),
+      mkBand('error', '凭证异常 (401)', '需重新授权', bError, 'rose'),
     ],
     giniCoefficient: Number(gini.toFixed(3)),
     contaminatedProxies,
@@ -996,21 +996,21 @@ export function evaluateAutoscalingSignals(params: {
 
   const ttdSignal: QuantitativeAlertSignal = {
     id: 'ttd_5h_valley',
-    title: '未来 6 小时额度够不够用',
-    metricLabel: '高压下最低剩余额度',
+    title: '未来 6 小时窗口额度余量',
+    metricLabel: '峰值下最低剩余额度',
     currentValue:
       ttdP90 !== null
-        ? `预计 ${ttdP90} 分钟后不够用 (最低 $${fluid5h.minFutureP90Usd.toFixed(0)})`
-        : `够用 · 最低还剩 $${fluid5h.minFutureP90Usd.toFixed(0)} (${fluid5h.minFutureAtLabel})`,
-    thresholdText: `安全底线 $${fluid5h.safetyFloorUsd}`,
-    formulaNote: '综合当前余量 + 未来到点刷新 − 近期消耗速度',
+        ? `预计 ${ttdP90} 分钟后触及阈值 (最低 $${fluid5h.minFutureP90Usd.toFixed(0)})`
+        : `充裕 · 最低余量 $${fluid5h.minFutureP90Usd.toFixed(0)} (${fluid5h.minFutureAtLabel})`,
+    thresholdText: `安全阈值 $${fluid5h.safetyFloorUsd}`,
+    formulaNote: '综合当前余量 + 定时窗口重置 − 近期消耗速率',
     severity: ttdSeverity,
     diagnosis:
       ttdP90 !== null
-        ? `按当前每小时消耗 $${fluid5h.burn.ewmaHourlyUsd} 测算，到点刷新的额度跟不上消耗，预计 ${ttdP90} 分钟后跌破安全线，需要补号。`
+        ? `按当前每小时消耗 $${fluid5h.burn.ewmaHourlyUsd} 测算，预计 ${ttdP90} 分钟后低于安全阈值，建议补充账号。`
         : fluid5h.rescuedByWave
-          ? `虽然当前消耗较快，但未来 6 小时有 +$${fluid5h.totalUpcomingInflowUsd.toFixed(0)} 到点自动刷新恢复，能在见底前接上，不用急着买号。`
-          : `未来 6 小时累计自动恢复 +$${fluid5h.totalUpcomingInflowUsd.toFixed(0)}，全程高于 $${fluid5h.safetyFloorUsd} 安全线。`,
+          ? `未来 6 小时预计有 +$${fluid5h.totalUpcomingInflowUsd.toFixed(0)} 窗口重置恢复，可平稳覆盖预期消耗。`
+          : `未来 6 小时累计重置恢复 +$${fluid5h.totalUpcomingInflowUsd.toFixed(0)}，全程高于 $${fluid5h.safetyFloorUsd} 安全阈值。`,
   }
 
   // 2) Erlang-C 排队拥塞与并发水位
@@ -1027,18 +1027,18 @@ export function evaluateAutoscalingSignals(params: {
 
   const queueSignal: QuantitativeAlertSignal = {
     id: 'erlang_c_saturation',
-    title: '同时请求会不会排队卡顿',
-    metricLabel: '高峰排队概率',
-    currentValue: `排队概率 ${maxFutureErlang.toFixed(1)}% · 高峰 ${queuing.peakBurstInFlight}/${queuing.effectiveCeiling} 路`,
-    thresholdText: '排队概率 < 3%',
-    formulaNote: `平均每次响应 ${queuing.avgServiceDurationSec} 秒`,
+    title: '并发通道负载与排队概率',
+    metricLabel: '峰值排队概率',
+    currentValue: `排队率 ${maxFutureErlang.toFixed(1)}% · 峰值 ${queuing.peakBurstInFlight}/${queuing.effectiveCeiling} 路`,
+    thresholdText: '排队率 < 3%',
+    formulaNote: `平均响应耗时 ${queuing.avgServiceDurationSec} 秒`,
     severity: queueSeverity,
     diagnosis:
       queueSeverity === 'critical'
-        ? '同时在线请求快顶满健康账号的总并发上限了，客户可能会感觉变慢或排队，建议立即加号扩并发。'
+        ? '在途并发接近可用并发上限，建议立即扩容在线账号以保障响应延迟。'
         : queueSeverity === 'warning'
-          ? '并发占用偏高，遇到多人同时跑批量任务可能短暂排队，建议提前备几个号。'
-          : `当前健康账号一共能同时扛 ${queuing.effectiveCeiling} 路请求，远高于高峰需求（${queuing.peakBurstInFlight} 路），不会排队。`,
+          ? '并发占用率偏高，批量并发高峰时段可能产生短暂等待，建议预留备用账号。'
+          : `当前在线账号共提供 ${queuing.effectiveCeiling} 路并发通道，高于峰值需求（${queuing.peakBurstInFlight} 路）。`,
   }
 
   // 3) 多窗口 EWMA 燃尽速率异常 Z-Score
@@ -1053,16 +1053,16 @@ export function evaluateAutoscalingSignals(params: {
 
   const burnSignal: QuantitativeAlertSignal = {
     id: 'ewma_burn_zscore',
-    title: '最近 1 小时消耗有没有异常飙升',
-    metricLabel: '对比平时每小时均值',
-    currentValue: `平时的 ${burnRatio.toFixed(2)} 倍 ($${fluid5h.burn.ewmaHourlyUsd}/小时)`,
-    thresholdText: '不超过平时 1.5 倍',
-    formulaNote: `24小时平均 $${fluid5h.burn.mean24hHourlyUsd}/小时`,
+    title: '近期额度消耗速率波动',
+    metricLabel: '对比 24 小时均值',
+    currentValue: `均值的 ${burnRatio.toFixed(2)} 倍 ($${fluid5h.burn.ewmaHourlyUsd}/h)`,
+    thresholdText: '不超过均值 1.5 倍',
+    formulaNote: `24 小时均值 $${fluid5h.burn.mean24hHourlyUsd}/h`,
     severity: burnSeverity,
     diagnosis:
       burnSeverity === 'healthy'
-        ? '最近 1 小时的额度消耗速度和全天平均水平差不多，没有异常刷量或死循环脚本。'
-        : '最近 1 小时消耗明显比平时猛，建议看一眼是不是有大客户在跑超长批量任务。',
+        ? '近 1 小时额度消耗速率与全天平均水平一致，负载运行平稳。'
+        : '近 1 小时消耗速率高于日常均值，建议核查是否存在高频批处理调用。',
   }
 
   // 4) Prompt 缓存退化检测（直接决定单位请求燃尽放大倍数）
@@ -1072,16 +1072,16 @@ export function evaluateAutoscalingSignals(params: {
 
   const cacheSignal: QuantitativeAlertSignal = {
     id: 'prompt_cache_drift',
-    title: '客户端缓存省流效果好不好',
+    title: '上下文缓存复用效率',
     metricLabel: '当前缓存命中率',
-    currentValue: `${cacheHitPct.toFixed(1)}% (消耗是理想值的 ${burnAmplification.toFixed(2)} 倍)`,
+    currentValue: `${cacheHitPct.toFixed(1)}% (消耗系数 ${burnAmplification.toFixed(2)}×)`,
     thresholdText: '缓存率 ≥ 88%',
-    formulaNote: '命中缓存的部分官方只扣 1 折额度',
+    formulaNote: '命中缓存部分按优惠费率计减窗口额度',
     severity: cacheSeverity,
     diagnosis:
       cacheSeverity === 'healthy'
-        ? '90% 以上的上下文都命中了 1 折缓存，非常省号池额度（平均每次请求只花约 $0.11）。'
-        : `缓存命中率偏低，导致每次请求多花了 ${burnAmplification.toFixed(2)} 倍额度，建议排查没走会话粘性的客户端。`,
+        ? '上下文缓存命中率处于高位，单次请求额度开销保持低位。'
+        : `缓存命中率偏低，单次请求额度开销放大至基准的 ${burnAmplification.toFixed(2)} 倍。`,
   }
 
   // 5) 401 战损率与代理污染聚类
@@ -1097,18 +1097,18 @@ export function evaluateAutoscalingSignals(params: {
 
   const attritionSignal: QuantitativeAlertSignal = {
     id: 'attrition_401_hazard',
-    title: '账号掉线 (401) 与代理 IP 健康度',
-    metricLabel: '当前掉线账号占比',
-    currentValue: `${params.errorAccounts}/${totalAcc} 个掉线 (${errRatioPct.toFixed(1)}%)`,
-    thresholdText: '掉线 < 8% · 同 IP 不连坐',
-    formulaNote: `单 IP 最多绑 ${MAX_ACCOUNTS_PER_PROXY} 个号`,
+    title: '账号凭证与代理节点健康度',
+    metricLabel: '凭证异常账号占比',
+    currentValue: `${params.errorAccounts}/${totalAcc} 个异常 (${errRatioPct.toFixed(1)}%)`,
+    thresholdText: '异常率 < 8% · 同节点无关联异常',
+    formulaNote: `单代理节点上限 ${MAX_ACCOUNTS_PER_PROXY} 个账号`,
     severity: attritionSeverity,
     diagnosis:
       multi401Proxies.length > 0
-        ? `发现 ${multi401Proxies.map((p) => p.proxyName).join(', ')} 下有多个账号同时掉线，这个代理 IP 可能脏了，建议换新住宅 IP。`
+        ? `检测到 ${multi401Proxies.map((p) => p.proxyName).join(', ')} 节点下存在多个账号异常，建议更换对应静态代理 IP。`
         : params.errorAccounts > 0
-          ? `目前有 ${params.errorAccounts} 个号登录过期 (401)，分散在不同代理 IP 上（不是 IP 连坐封号），去号池重登或补 ${params.errorAccounts} 个新号即可。`
-          : '所有账号登录凭证与代理出口全部正常。',
+          ? `当前有 ${params.errorAccounts} 个账号登录凭证过期 (401)，分布于不同代理节点，重新授权或补充账号即可。`
+          : '全部账号登录凭证与代理出口运行正常。',
   }
 
   // 综合推导自动扩容状态机决策
@@ -1170,17 +1170,17 @@ export function evaluateAutoscalingSignals(params: {
 
   const actionLabel =
     action === 'SCALE_OUT'
-      ? `立即补号 +${recommendedPlusDelta} 个`
+      ? `建议扩容 +${recommendedPlusDelta} 个`
       : action === 'PREWARM'
         ? `建议备补 +${recommendedPlusDelta} 个`
-        : '额度充足 · 不用补号'
+        : '容量充足'
 
   const headline =
     action === 'SCALE_OUT'
-      ? `建议自动补充 +${recommendedPlusDelta} 个 Plus 账号和 +${recommendedProxyDelta} 个住宅 IP（预计花费 ¥${estimatedIncrementalCny}），把同时可接请求数提升到 ${targetEffectiveConcurrency} 路。`
+      ? `建议补充 +${recommendedPlusDelta} 个 Plus 账号及 +${recommendedProxyDelta} 个静态代理 IP（预估成本 ¥${estimatedIncrementalCny}），将可用并发提升至 ${targetEffectiveConcurrency} 路。`
       : action === 'PREWARM'
-        ? `当前额度和并发都够用，但有 ${params.errorAccounts} 个号登录失效；可以顺手重登或低优补 +${recommendedPlusDelta} 个 Plus 号留作富余。`
-        : `未来 6 小时额度余量、自动刷新节奏与并发响应都很稳，目前不需要花钱补号。`
+        ? `当前额度与并发余量充足，存在 ${params.errorAccounts} 个凭证异常账号，可按需重新授权或预留 +${recommendedPlusDelta} 个备用账号。`
+        : '未来 6 小时窗口额度、定时重置节奏与并发通道均处于健康水平，无需新增采购。'
 
   return {
     action,

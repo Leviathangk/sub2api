@@ -1,9 +1,9 @@
 <template>
-  <section class="inv-pool-cockpit" aria-label="美金加权真实容量与代理风控舱">
-    <!-- 雕塑感 4 栏无框算力舱核心指标 -->
+  <section class="inv-pool-cockpit" aria-label="账号池容量与代理节点状态">
+    <!-- 雕塑感 4 栏无框容量核心指标 -->
     <div class="inv-kpi-band">
       <div class="inv-kpi-item">
-        <span class="inv-kpi-label">真可用并发槽位</span>
+        <span class="inv-kpi-label">可用并发通道</span>
         <div class="inv-kpi-value">
           {{ summary.availableConcurrency }}
           <span class="inv-kpi-unit">/ {{ summary.configuredConcurrency }} 路</span>
@@ -15,21 +15,21 @@
           <span>{{ summary.cooldownAccounts }} 冷却</span>
           <template v-if="summary.errorAccounts > 0">
             <span>·</span>
-            <span>{{ summary.errorAccounts }} 待重刷</span>
+            <span>{{ summary.errorAccounts }} 凭证异常</span>
           </template>
         </div>
       </div>
 
       <div class="inv-kpi-item">
-        <span class="inv-kpi-label">5H 瞬时可吞吐美金</span>
+        <span class="inv-kpi-label">5 小时窗口剩余额度</span>
         <div class="inv-kpi-value">{{ formatUsd(summary.remaining5hUsd) }}</div>
         <div class="inv-kpi-meta">
-          <span>基于 Plus ${{ PLUS_5H_ANCHOR_USD.toFixed(0) }} / 5h 实测锚点</span>
+          <span>单账号基准 ${{ PLUS_5H_ANCHOR_USD.toFixed(0) }} / 5h</span>
         </div>
       </div>
 
       <div class="inv-kpi-item">
-        <span class="inv-kpi-label">7D 持续剩余美金池</span>
+        <span class="inv-kpi-label">7 日窗口剩余额度</span>
         <div class="inv-kpi-value">{{ formatUsd(summary.remaining7dUsd) }}</div>
         <div class="inv-kpi-meta">
           <span>Plus ${{ PLUS_7D_ANCHOR_USD }} · Pro 5x ${{ PRO5X_7D_ANCHOR_USD }}</span>
@@ -37,7 +37,7 @@
       </div>
 
       <div class="inv-kpi-item">
-        <span class="inv-kpi-label">最近限流解封回血</span>
+        <span class="inv-kpi-label">最近窗口重置恢复</span>
         <template v-if="nextRecovery">
           <div class="inv-kpi-value">
             {{ formatRelativeFuture(nextRecovery.resetAt, now) }}
