@@ -1,25 +1,25 @@
 /*
- * Inverge AI（转反智能）全站共享设计令牌与大气极简排版原语
- * 设计哲学：95% 建筑感中性色 + 单一钴靛蓝主色 (#4338CA) + 雕塑感大尺度数字对比 + 充足呼吸留白
+ * Inverge（转反智能）全站共享设计令牌与大气极简排版原语
+ * 设计哲学：美术馆级暖石白 / 曜石碳黑单色雕塑美学 + 零廉价模板紫 + 尺度对比 + 充足呼吸留白
  */
 
 :root {
-  --inv-outer-bg: #f2f4f8;
+  --inv-outer-bg: #f1f0ec;
   --inv-stage-bg: #ffffff;
-  --inv-surface-subtle: #f8f9fc;
-  --inv-surface-hover: #f1f3f8;
-  --inv-ink: #090d16;
-  --inv-ink-secondary: #334155;
-  --inv-muted: #64748b;
-  --inv-faint: #94a3b8;
-  --inv-border: rgba(15, 23, 42, 0.075);
-  --inv-border-strong: rgba(15, 23, 42, 0.14);
-  --inv-hairline: #eceff4;
-  --inv-accent: #4338ca;
-  --inv-accent-bright: #4f46e5;
-  --inv-accent-soft: rgba(67, 56, 202, 0.07);
-  --inv-logo-deep: #3730a3;
-  --inv-logo-bright: #4f46e5;
+  --inv-surface-subtle: #f7f6f3;
+  --inv-surface-hover: #efeee9;
+  --inv-ink: #0a0a0c;
+  --inv-ink-secondary: #3f3f46;
+  --inv-muted: #71717a;
+  --inv-faint: #a1a1aa;
+  --inv-border: rgba(10, 10, 12, 0.08);
+  --inv-border-strong: rgba(10, 10, 12, 0.15);
+  --inv-hairline: #eae9e4;
+  --inv-accent: #18181b;
+  --inv-accent-bright: #27272a;
+  --inv-accent-soft: rgba(24, 24, 27, 0.065);
+  --inv-logo-deep: #0a0a0c;
+  --inv-logo-bright: #27272a;
   --inv-emerald: #10b981;
   --inv-amber: #f59e0b;
   --inv-coral: #ef4444;
@@ -33,22 +33,22 @@
 }
 
 html.dark {
-  --inv-outer-bg: #08090c;
-  --inv-stage-bg: #101217;
-  --inv-surface-subtle: #161922;
-  --inv-surface-hover: #1c202b;
-  --inv-ink: #f4f6fb;
-  --inv-ink-secondary: #cbd5e1;
-  --inv-muted: #8b95a7;
-  --inv-faint: #5b6475;
-  --inv-border: rgba(255, 255, 255, 0.075);
-  --inv-border-strong: rgba(255, 255, 255, 0.15);
-  --inv-hairline: rgba(255, 255, 255, 0.065);
-  --inv-accent: #6366f1;
-  --inv-accent-bright: #818cf8;
-  --inv-accent-soft: rgba(99, 102, 241, 0.13);
-  --inv-logo-deep: #6366f1;
-  --inv-logo-bright: #a5b4fc;
+  --inv-outer-bg: #08080a;
+  --inv-stage-bg: #101013;
+  --inv-surface-subtle: #16161a;
+  --inv-surface-hover: #1d1d22;
+  --inv-ink: #f5f5f3;
+  --inv-ink-secondary: #d4d4d8;
+  --inv-muted: #a1a1aa;
+  --inv-faint: #71717a;
+  --inv-border: rgba(255, 255, 255, 0.08);
+  --inv-border-strong: rgba(255, 255, 255, 0.16);
+  --inv-hairline: rgba(255, 255, 255, 0.07);
+  --inv-accent: #e4e4e7;
+  --inv-accent-bright: #fafafa;
+  --inv-accent-soft: rgba(255, 255, 255, 0.09);
+  --inv-logo-deep: #d4d4d8;
+  --inv-logo-bright: #fafafa;
   --inv-rose: #fb7185;
   --inv-stage-shadow:
     0 1px 2px rgba(0, 0, 0, 0.4),

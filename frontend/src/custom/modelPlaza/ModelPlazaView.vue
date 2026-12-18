@@ -642,18 +642,18 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 统一模型广场主色调为 Inverge AI 钴靛蓝体系，替换旧版天蓝色 */
+/* 统一模型广场主色调为 Inverge 单色曜石/钛银体系 */
 .mplaza-root.mplaza-root {
-  --primary: #4338ca;
-  --primary-foreground: #ffffff;
-  --ring: #4338ca;
-  --info: #4338ca;
+  --primary: #18181b;
+  --primary-foreground: #f5f5f3;
+  --ring: #18181b;
+  --info: #18181b;
 }
 
 .mplaza-root.mplaza-root.dark {
-  --primary: #6366f1;
-  --primary-foreground: #ffffff;
-  --ring: #6366f1;
-  --info: #818cf8;
+  --primary: #f5f5f3;
+  --primary-foreground: #0a0a0c;
+  --ring: #e4e4e7;
+  --info: #e4e4e7;
 }
 </style>

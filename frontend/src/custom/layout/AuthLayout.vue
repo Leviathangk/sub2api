@@ -1,8 +1,7 @@
 <template>
   <div class="inv-auth-canvas" :class="{ 'inv-auth-canvas--dark': isDark }">
-    <!-- 建筑感环境光与精密光学坐标背景（极克制低对比度，不抢主体） -->
+    <!-- 美术馆级暖石/曜石环境光与 60° 彭罗斯几何坐标暗纹 -->
     <div class="inv-auth-ambient" aria-hidden="true"></div>
-    <div class="inv-auth-grid" aria-hidden="true"></div>
     <svg
       class="inv-auth-optics"
       viewBox="0 0 1200 800"
@@ -10,37 +9,31 @@
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <circle cx="600" cy="400" r="245" stroke="currentColor" stroke-width="1" />
+      <circle cx="600" cy="400" r="250" stroke="currentColor" stroke-width="1" />
       <circle
         cx="600"
         cy="400"
-        r="375"
+        r="380"
         stroke="currentColor"
         stroke-width="1"
-        stroke-dasharray="3 7"
+        stroke-dasharray="2 7"
       />
-      <line x1="120" y1="400" x2="1080" y2="400" stroke="currentColor" stroke-width="1" />
-      <line x1="600" y1="60" x2="600" y2="740" stroke="currentColor" stroke-width="1" />
+      <!-- 呼应彭罗斯折环的 60° 等轴几何辅助线 -->
+      <line x1="160" y1="400" x2="1040" y2="400" stroke="currentColor" stroke-width="1" />
+      <line x1="380" y1="19" x2="820" y2="781" stroke="currentColor" stroke-width="1" />
+      <line x1="820" y1="19" x2="380" y2="781" stroke="currentColor" stroke-width="1" />
     </svg>
 
-    <!-- 顶部轻量悬浮栏 -->
+    <!-- 顶部极简悬浮栏 -->
     <header class="inv-auth-header">
-      <router-link to="/login" class="inline-flex items-center transition-opacity hover:opacity-85">
+      <router-link to="/login" class="inline-flex items-center transition-opacity hover:opacity-80">
         <InvergeLogo :size="24" subtitle="转反智能" />
       </router-link>
 
-      <nav class="flex items-center gap-2.5">
+      <nav class="flex items-center gap-2">
         <router-link to="/key-usage" class="inv-auth-pill-link">
-          <svg
-            class="h-3.5 w-3.5 opacity-75"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-          >
-            <path d="M12 20V10M18 20V4M6 20v-4" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
           <span>Key 额度查询</span>
+          <span class="opacity-50">↗</span>
         </router-link>
 
         <button
@@ -56,7 +49,7 @@
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.8"
+            stroke-width="1.7"
           >
             <circle cx="12" cy="12" r="4" />
             <path
@@ -69,7 +62,7 @@
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.8"
+            stroke-width="1.7"
           >
             <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
           </svg>
@@ -77,14 +70,13 @@
       </nav>
     </header>
 
-    <!-- 居中双层精工认证主舱 -->
+    <!-- 居中精工认证主舱 -->
     <main class="inv-auth-main">
       <div class="inv-auth-bezel">
         <div class="inv-auth-card">
+          <!-- 无外框束缚的独立雕塑感彭罗斯折环图腾 -->
           <div class="inv-auth-crown">
-            <div class="inv-auth-jewel">
-              <InvergeLogo :size="24" :show-wordmark="false" />
-            </div>
+            <InvergeLogo :size="38" :show-wordmark="false" />
           </div>
 
           <div class="inv-auth-slot">
@@ -98,7 +90,7 @@
       </div>
     </main>
 
-    <!-- 底部安静网关身份说明栏 -->
+    <!-- 底部安静网关身份栏 -->
     <footer class="inv-auth-footer">
       <div class="inv-auth-status-pill">
         <span class="inv-auth-status-dot"></span>
@@ -106,7 +98,7 @@
         <span class="inv-auth-sep">·</span>
         <span>多模型标准协议统一路由</span>
         <span class="inv-auth-sep hidden sm:inline">·</span>
-        <span class="hidden sm:inline">&copy; {{ currentYear }} {{ brandName }}</span>
+        <span class="hidden sm:inline">&copy; {{ currentYear }} Inverge</span>
       </div>
     </footer>
   </div>
@@ -117,13 +109,12 @@ import '@/custom/shared/executive.css'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAppStore } from '@/stores'
 import InvergeLogo from '@/custom/shared/InvergeLogo.vue'
-import { INVERGE_BRAND, resolveBrandDisplayName } from '@/custom/shared/brand'
+import { INVERGE_BRAND } from '@/custom/shared/brand'
 
 const appStore = useAppStore()
 const isDark = ref(document.documentElement.classList.contains('dark'))
 let themeObserver: MutationObserver | null = null
 
-const brandName = computed(() => resolveBrandDisplayName(appStore.siteName))
 const siteSubtitle = computed(() => {
   const raw = appStore.cachedPublicSettings?.site_subtitle?.trim()
   if (
@@ -169,14 +160,15 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background-color: #f4f5f8;
-  color: var(--inv-ink);
+  background-color: #f1f0ec;
+  color: #0a0a0c;
   font-family: var(--inv-font-sans);
   overflow: hidden;
 }
 
 .inv-auth-canvas--dark {
-  background-color: #07080d;
+  background-color: #08080a;
+  color: #f5f5f3;
 }
 
 .inv-auth-ambient {
@@ -184,36 +176,14 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(860px 400px at 50% -6%, rgba(79, 70, 229, 0.085), transparent 70%),
-    radial-gradient(640px 360px at 85% 95%, rgba(99, 102, 241, 0.045), transparent 72%);
+    radial-gradient(820px 380px at 50% -6%, rgba(255, 255, 255, 0.85), transparent 72%),
+    radial-gradient(600px 340px at 50% 100%, rgba(10, 10, 12, 0.03), transparent 70%);
 }
 
 .inv-auth-canvas--dark .inv-auth-ambient {
   background:
-    radial-gradient(
-      900px 440px at 50% -8%,
-      rgba(99, 102, 241, 0.22),
-      rgba(56, 189, 248, 0.04) 48%,
-      transparent 74%
-    ),
-    radial-gradient(620px 340px at 50% 105%, rgba(67, 56, 202, 0.13), transparent 72%);
-}
-
-.inv-auth-grid {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(15, 23, 42, 0.032) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 23, 42, 0.032) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 56% 52% at 50% 50%, black 20%, transparent 82%);
-}
-
-.inv-auth-canvas--dark .inv-auth-grid {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    radial-gradient(840px 380px at 50% -8%, rgba(255, 255, 255, 0.068), transparent 72%),
+    radial-gradient(560px 320px at 50% 105%, rgba(255, 255, 255, 0.025), transparent 72%);
 }
 
 .inv-auth-optics {
@@ -221,15 +191,15 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 1120px;
-  height: 746px;
+  width: 1140px;
+  height: 760px;
   transform: translate(-50%, -50%);
-  color: rgba(15, 23, 42, 0.055);
-  mask-image: radial-gradient(circle at 50% 50%, black 30%, transparent 74%);
+  color: rgba(10, 10, 12, 0.055);
+  mask-image: radial-gradient(circle at 50% 50%, black 26%, transparent 72%);
 }
 
 .inv-auth-canvas--dark .inv-auth-optics {
-  color: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.065);
 }
 
 .inv-auth-header {
@@ -238,40 +208,40 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 2.25rem;
+  padding: 1.375rem 2.25rem;
 }
 
 .inv-auth-pill-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   height: 2rem;
-  padding: 0 0.75rem;
+  padding: 0 0.8rem;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 520;
-  color: var(--inv-ink-secondary);
+  color: #3f3f46;
   background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(10, 10, 12, 0.085);
   backdrop-filter: blur(10px);
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease;
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .inv-auth-pill-link:hover {
   background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.15);
+  border-color: rgba(10, 10, 12, 0.16);
 }
 
 .inv-auth-canvas--dark .inv-auth-pill-link {
   background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #d4d4d8;
 }
 
 .inv-auth-canvas--dark .inv-auth-pill-link:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.085);
   border-color: rgba(255, 255, 255, 0.18);
 }
 
@@ -282,28 +252,28 @@ onBeforeUnmount(() => {
   width: 2rem;
   height: 2rem;
   border-radius: 999px;
-  color: var(--inv-ink-secondary);
+  color: #3f3f46;
   background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(10, 10, 12, 0.085);
   backdrop-filter: blur(10px);
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease;
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .inv-auth-theme-btn:hover {
   background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.15);
+  border-color: rgba(10, 10, 12, 0.16);
 }
 
 .inv-auth-canvas--dark .inv-auth-theme-btn {
   background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #d4d4d8;
 }
 
 .inv-auth-canvas--dark .inv-auth-theme-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.085);
   border-color: rgba(255, 255, 255, 0.18);
 }
 
@@ -317,68 +287,46 @@ onBeforeUnmount(() => {
   padding: 0.75rem 1.25rem;
 }
 
-/* 双层精工外框（Double-Bezel Machined Architecture） */
+/* 双层精工石质/曜石外框 */
 .inv-auth-bezel {
   width: 100%;
-  max-width: 424px;
-  padding: 6px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.56);
-  border: 1px solid rgba(15, 23, 42, 0.065);
+  max-width: 408px;
+  padding: 5px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(10, 10, 12, 0.075);
   box-shadow:
-    0 24px 60px -18px rgba(15, 23, 42, 0.1),
-    0 2px 6px rgba(15, 23, 42, 0.03);
+    0 24px 56px -20px rgba(10, 10, 12, 0.11),
+    0 2px 6px rgba(10, 10, 12, 0.03);
   backdrop-filter: blur(16px);
 }
 
 .inv-auth-canvas--dark .inv-auth-bezel {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.026);
+  border-color: rgba(255, 255, 255, 0.075);
   box-shadow:
-    0 32px 72px -20px rgba(0, 0, 0, 0.82),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    0 32px 72px -20px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .inv-auth-card {
-  border-radius: 19px;
-  padding: 1.875rem 2rem 1.75rem;
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.055);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  border-radius: 17px;
+  padding: 2.125rem 2rem 1.875rem;
+  background: #fcfbf9;
+  border: 1px solid rgba(10, 10, 12, 0.06);
+  box-shadow: 0 1px 2px rgba(10, 10, 12, 0.02);
 }
 
 .inv-auth-canvas--dark .inv-auth-card {
-  background: linear-gradient(180deg, #131622 0%, #0c0e15 100%);
+  background: linear-gradient(180deg, #121215 0%, #0c0c0e 100%);
   border-color: rgba(255, 255, 255, 0.085);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.065);
 }
 
 .inv-auth-crown {
   display: flex;
   justify-content: center;
   margin-bottom: 1.125rem;
-}
-
-.inv-auth-jewel {
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(180deg, #ffffff 0%, #f4f6fb 100%);
-  border: 1px solid rgba(67, 56, 202, 0.14);
-  box-shadow:
-    0 6px 16px -4px rgba(67, 56, 202, 0.14),
-    inset 0 1px 0 #ffffff;
-}
-
-.inv-auth-canvas--dark .inv-auth-jewel {
-  background: linear-gradient(180deg, rgba(99, 102, 241, 0.2) 0%, rgba(17, 20, 29, 0.94) 100%);
-  border-color: rgba(129, 140, 248, 0.3);
-  box-shadow:
-    0 8px 22px -4px rgba(99, 102, 241, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .inv-auth-card-footer {
@@ -389,12 +337,12 @@ onBeforeUnmount(() => {
   font-size: 0.8125rem;
 }
 
-/* 精细接管上游认证视图排版与表单质感 */
+/* 兼容其他上游 Auth 子页面（注册/找回密码/OAuth 回调）的单色质感统一样式 */
 .inv-auth-slot :deep(h2) {
   text-align: center;
-  font-size: 1.375rem;
+  font-size: 1.35rem;
   font-weight: 650;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.028em;
   line-height: 1.25;
   color: var(--inv-ink);
 }
@@ -402,132 +350,115 @@ onBeforeUnmount(() => {
 .inv-auth-slot :deep(h2 + p) {
   text-align: center;
   font-size: 0.8125rem;
-  margin-top: 0.35rem;
+  margin-top: 0.375rem;
   color: var(--inv-muted);
 }
 
 .inv-auth-slot :deep(.input-label) {
   display: block;
   font-size: 0.78125rem;
-  font-weight: 550;
+  font-weight: 540;
   margin-bottom: 0.375rem;
   color: var(--inv-ink-secondary);
 }
 
 .inv-auth-slot :deep(.input) {
-  height: 2.6875rem;
-  border-radius: 0.6875rem;
+  height: 2.625rem;
+  border-radius: 0.625rem;
   font-size: 0.875rem;
-  background-color: #f8f9fc;
-  border: 1px solid rgba(15, 23, 42, 0.11);
-  color: #090d16;
-  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.02);
+  background-color: #ffffff;
+  border: 1px solid rgba(10, 10, 12, 0.13);
+  color: #0a0a0c;
+  box-shadow: 0 1px 1px rgba(10, 10, 12, 0.02);
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .inv-auth-slot :deep(.input::placeholder) {
-  color: #94a3b8;
+  color: #a1a1aa;
 }
 
 .inv-auth-slot :deep(.input:focus) {
-  background-color: #ffffff;
-  border-color: #4338ca !important;
-  box-shadow: 0 0 0 3.5px rgba(67, 56, 202, 0.11) !important;
+  border-color: #0a0a0c !important;
+  box-shadow: 0 0 0 3px rgba(10, 10, 12, 0.075) !important;
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.input) {
-  background-color: rgba(255, 255, 255, 0.042);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #f4f6fb;
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.11);
+  color: #f5f5f3;
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.3);
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.input::placeholder) {
-  color: #647084;
+  color: #52525b;
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.input:focus) {
-  background-color: rgba(255, 255, 255, 0.065);
-  border-color: #818cf8 !important;
-  box-shadow: 0 0 0 3.5px rgba(99, 102, 241, 0.2) !important;
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: #e4e4e7 !important;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1) !important;
 }
 
 .inv-auth-slot :deep(.btn-primary) {
-  height: 2.6875rem;
-  border-radius: 0.6875rem;
+  height: 2.625rem;
+  border-radius: 0.625rem;
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-  background-image: linear-gradient(180deg, #171c2b 0%, #090d16 100%) !important;
-  background-color: #090d16 !important;
-  color: #ffffff !important;
-  border: 1px solid #090d16 !important;
+  background-image: none !important;
+  background-color: #0a0a0c !important;
+  color: #f5f5f3 !important;
+  border: 1px solid #0a0a0c !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 6px 16px -4px rgba(9, 13, 22, 0.26) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 12px -2px rgba(10, 10, 12, 0.22) !important;
   transition:
-    transform 0.12s ease,
-    opacity 0.16s ease,
-    box-shadow 0.16s ease;
+    opacity 0.15s ease,
+    transform 0.12s ease;
 }
 
 .inv-auth-slot :deep(.btn-primary:hover:not(:disabled)) {
-  opacity: 0.93;
-  transform: translateY(-0.5px);
+  opacity: 0.9;
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.btn-primary) {
-  background-image: linear-gradient(180deg, #ffffff 0%, #e7ebf5 100%) !important;
-  background-color: #f8fafc !important;
-  color: #090d16 !important;
-  border-color: rgba(255, 255, 255, 0.92) !important;
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 6px 20px -4px rgba(255, 255, 255, 0.16) !important;
+  background-color: #f5f5f3 !important;
+  color: #0a0a0c !important;
+  border-color: #f5f5f3 !important;
+  box-shadow: 0 4px 16px -2px rgba(255, 255, 255, 0.15) !important;
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.btn-primary svg) {
-  color: #090d16 !important;
+  color: #0a0a0c !important;
 }
 
 .inv-auth-slot :deep(.btn-secondary) {
   height: 2.5rem;
-  border-radius: 0.6875rem;
+  border-radius: 0.625rem;
   font-size: 0.8125rem;
   background-color: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  color: var(--inv-ink);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+  border: 1px solid rgba(10, 10, 12, 0.11);
+  color: #0a0a0c;
+  box-shadow: 0 1px 2px rgba(10, 10, 12, 0.02);
 }
 
 .inv-auth-slot :deep(.btn-secondary:hover:not(:disabled)) {
-  background-color: #f8fafc;
-  border-color: rgba(15, 23, 42, 0.16);
+  background-color: #f7f6f3;
+  border-color: rgba(10, 10, 12, 0.18);
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.btn-secondary) {
-  background-color: rgba(255, 255, 255, 0.045);
+  background-color: rgba(255, 255, 255, 0.04);
   border-color: rgba(255, 255, 255, 0.1);
-  color: #e2e8f0;
+  color: #e4e4e7;
   box-shadow: none;
 }
 
 .inv-auth-canvas--dark .inv-auth-slot :deep(.btn-secondary:hover:not(:disabled)) {
-  background-color: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
-.inv-auth-canvas--dark .inv-auth-slot :deep(.h-px) {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-.inv-auth-slot :deep([class~='text-primary-600']),
-.inv-auth-slot :deep([class~='text-primary-500']),
-.inv-auth-card-footer :deep([class~='text-primary-600']) {
-  color: var(--inv-accent) !important;
+  background-color: rgba(255, 255, 255, 0.075);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .inv-auth-footer {
@@ -543,7 +474,11 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.75rem;
-  color: var(--inv-muted);
+  color: #71717a;
+}
+
+.inv-auth-canvas--dark .inv-auth-status-pill {
+  color: #a1a1aa;
 }
 
 .inv-auth-status-dot {

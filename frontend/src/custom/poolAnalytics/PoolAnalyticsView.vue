@@ -287,12 +287,12 @@
             >
               <defs>
                 <linearGradient id="pool-past-grad-v4" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#4338ca" stop-opacity="0.18" />
-                  <stop offset="100%" stop-color="#4338ca" stop-opacity="0.0" />
+                  <stop offset="0%" stop-color="var(--inv-accent)" stop-opacity="0.14" />
+                  <stop offset="100%" stop-color="var(--inv-accent)" stop-opacity="0.0" />
                 </linearGradient>
                 <linearGradient id="pool-fan-grad-v4" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#6366f1" stop-opacity="0.2" />
-                  <stop offset="100%" stop-color="#6366f1" stop-opacity="0.04" />
+                  <stop offset="0%" stop-color="var(--inv-accent)" stop-opacity="0.16" />
+                  <stop offset="100%" stop-color="var(--inv-accent)" stop-opacity="0.03" />
                 </linearGradient>
               </defs>
 

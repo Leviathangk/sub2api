@@ -74,7 +74,9 @@
 }
 
 .app-shell.app-shell :is([class~='from-primary-500'], [class~='to-primary-600']) {
-  background-image: linear-gradient(135deg, #3730a3 0%, #4f46e5 100%) !important;
+  background-image: none !important;
+  background-color: var(--inv-accent) !important;
+  color: var(--inv-stage-bg) !important;
 }
 
 /* 卡片与表单控件精密化 */
