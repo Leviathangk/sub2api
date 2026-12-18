@@ -334,6 +334,7 @@ import PlazaModelDetailDrawer from './components/PlazaModelDetailDrawer.vue'
 import PlazaModelTable from './components/PlazaModelTable.vue'
 import PlazaSearchBar from './components/PlazaSearchBar.vue'
 import PlazaToolbar from './components/PlazaToolbar.vue'
+import { resolveBrandDisplayName } from '@/custom/shared/brand'
 
 const PAGE_SIZE = 12
 const catalog = catalogJson as Catalog
@@ -356,7 +357,7 @@ const isEmbedded = computed(
   () => route.query.embedded === '1' && authStore.isAuthenticated
 )
 const siteName = computed(
-  () => appStore.cachedPublicSettings?.site_name || appStore.siteName || 'ZhuanFan API'
+  () => resolveBrandDisplayName(appStore.cachedPublicSettings?.site_name || appStore.siteName)
 )
 const isLoggedIn = computed(() => authStore.isAuthenticated)
 const userEmail = computed(() => authStore.user?.email || undefined)
@@ -639,5 +640,20 @@ onBeforeUnmount(() => {
     flex-wrap: nowrap;
     min-width: 0;
   }
+}
+
+/* 统一模型广场主色调为 Inverge 单色曜石/钛银体系 */
+.mplaza-root.mplaza-root {
+  --primary: #18181b;
+  --primary-foreground: #f5f5f3;
+  --ring: #18181b;
+  --info: #18181b;
+}
+
+.mplaza-root.mplaza-root.dark {
+  --primary: #f5f5f3;
+  --primary-foreground: #0a0a0c;
+  --ring: #e4e4e7;
+  --info: #e4e4e7;
 }
 </style>

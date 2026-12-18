@@ -1,16 +1,20 @@
-/* 后台基调：干净白底、轻量卡片与紧凑布局；仅作用于 .app-shell 子树 */
+/*
+ * 后台与用户端通用上游页面基调收口：
+ * 1. 统一将上游默认青绿色 (teal primary-*) 映射为 Inverge AI 钴靛蓝 (#4338CA) 与深石板色；
+ * 2. 收敛卡片圆角、边框细线与深色模式炭黑表面，确保所有未单独重写页面也拥有一致的高级质感。
+ */
+
 .app-shell {
-  --app-bg: #f8f9fa;
-  --app-fg: #111827;
-  --app-surface: #ffffff;
-  --app-surface-2: #f3f4f6;
-  --app-surface-3: #e5e7eb;
-  --app-border: #e5e7eb;
-  --app-border-strong: #d1d5db;
-  --app-muted: #6b7280;
-  --app-faint: #9ca3af;
-  --app-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
-    Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --app-bg: var(--inv-outer-bg);
+  --app-fg: var(--inv-ink);
+  --app-surface: var(--inv-stage-bg);
+  --app-surface-2: var(--inv-surface-subtle);
+  --app-surface-3: var(--inv-surface-hover);
+  --app-border: var(--inv-border);
+  --app-border-strong: var(--inv-border-strong);
+  --app-muted: var(--inv-muted);
+  --app-faint: var(--inv-faint);
+  --app-font: var(--inv-font-sans);
   min-height: 100vh;
   background-color: var(--app-bg);
   color: var(--app-fg);
@@ -19,20 +23,90 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 深色模式采用中性炭黑，避免原 slate 蓝灰色调 */
-html.dark .app-shell {
-  --app-bg: #0a0a0b;
-  --app-fg: #dee0e2;
-  --app-surface: #0f0f10;
-  --app-surface-2: #17171a;
-  --app-surface-3: #27272a;
-  --app-border: rgba(252, 252, 254, 0.08);
-  --app-border-strong: rgba(252, 252, 254, 0.14);
-  --app-muted: #8b8b94;
-  --app-faint: #5f5f67;
+/* 上游主按钮统一改为沉稳黑曜石 / 深色高对比主按钮，彻底告别廉价渐变青色 */
+.app-shell.app-shell .btn-primary {
+  background-image: none !important;
+  background-color: var(--inv-ink) !important;
+  color: var(--inv-stage-bg) !important;
+  border-color: transparent !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  border-radius: 0.625rem;
 }
 
-/* 表格固定列和表头使用主题中性色，覆盖 DataTable 内置的蓝灰硬编码 */
+.app-shell.app-shell .btn-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.app-shell.app-shell .btn-secondary {
+  background-color: var(--inv-stage-bg);
+  color: var(--inv-ink-secondary);
+  border-color: var(--inv-border);
+  border-radius: 0.625rem;
+}
+
+.app-shell.app-shell .btn-secondary:hover:not(:disabled) {
+  background-color: var(--inv-surface-subtle);
+  border-color: var(--inv-border-strong);
+  color: var(--inv-ink);
+}
+
+/* 将上游残留的 primary 青色文字、边框与浅底统一折射为钴靛蓝品牌色 */
+.app-shell.app-shell :is(
+    [class~='text-primary-500'],
+    [class~='text-primary-600'],
+    [class~='text-primary-700'],
+    [class~='dark:text-primary-400'],
+    [class~='dark:text-primary-300']
+  ) {
+  color: var(--inv-accent) !important;
+}
+
+.app-shell.app-shell :is([class~='bg-primary-50'], [class~='bg-primary-100']) {
+  background-color: var(--inv-accent-soft) !important;
+}
+
+.app-shell.app-shell :is([class~='bg-primary-500'], [class~='bg-primary-600']) {
+  background-color: var(--inv-accent) !important;
+}
+
+.app-shell.app-shell :is([class~='border-primary-500'], [class~='border-primary-600']) {
+  border-color: var(--inv-accent) !important;
+}
+
+.app-shell.app-shell :is([class~='from-primary-500'], [class~='to-primary-600']) {
+  background-image: none !important;
+  background-color: var(--inv-accent) !important;
+  color: var(--inv-stage-bg) !important;
+}
+
+/* 卡片与表单控件精密化 */
+.app-shell.app-shell .card {
+  background-color: var(--app-surface);
+  border-color: var(--app-border);
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+}
+
+.app-shell.app-shell .card-header,
+.app-shell.app-shell .card-footer {
+  border-color: var(--inv-hairline);
+}
+
+.app-shell.app-shell .input,
+.app-shell.app-shell .select-trigger {
+  background-color: var(--app-surface);
+  color: var(--app-fg);
+  border-color: var(--app-border);
+  border-radius: 0.625rem;
+}
+
+.app-shell.app-shell .input:focus,
+.app-shell.app-shell .select-trigger-open {
+  border-color: var(--inv-accent) !important;
+  box-shadow: 0 0 0 3px var(--inv-accent-soft) !important;
+}
+
+/* 表格固定列和深色中性表面对齐 */
 html.dark .app-shell .table-wrapper .table-header,
 html.dark .app-shell .table-wrapper .sticky-header-cell,
 html.dark .app-shell tbody .sticky-col {
@@ -43,78 +117,6 @@ html.dark .app-shell tbody tr:hover .sticky-col {
   background-color: var(--app-surface-2);
 }
 
-/* 通用控件在深色下也使用中性炭黑，避免组件内 @apply 带入的蓝灰底色 */
-html.dark .app-shell .input,
-html.dark .app-shell .select-trigger,
-html.dark .app-shell .btn-secondary {
-  background-color: var(--app-surface);
-  color: var(--app-fg);
-}
-
-html.dark .app-shell .input:not(:focus),
-html.dark .app-shell .select-trigger:not(.select-trigger-open) {
-  border-color: var(--app-border);
-}
-
-html.dark .app-shell .btn-secondary {
-  border-color: var(--app-border);
-}
-
-html.dark .app-shell .input:hover,
-html.dark .app-shell .select-trigger:not(.select-trigger-open):hover,
-html.dark .app-shell .btn-secondary:hover {
-  border-color: var(--app-border-strong);
-}
-
-html.dark .app-shell .btn-secondary:hover,
-html.dark .app-shell .btn-ghost:hover,
-html.dark .app-shell .sidebar-link:not(.sidebar-link-active):hover {
-  background-color: var(--app-surface-2);
-}
-
-html.dark .app-shell .code {
-  background-color: var(--app-surface-2);
-}
-
-/* ============ 顶栏 ============ */
-.app-shell .glass {
-  background-color: color-mix(in oklab, var(--app-bg) 86%, transparent);
-  border-color: var(--app-border);
-}
-
-/* ============ 侧边栏 ============ */
-.app-shell .sidebar {
-  background-color: var(--app-surface);
-  border-right-color: var(--app-border);
-}
-
-.app-shell .sidebar-header {
-  border-bottom-color: var(--app-border);
-}
-
-.app-shell .sidebar-logo {
-  background: #fff url('../../home/assets/zhuanfan-zf-graffiti.png') center / cover no-repeat;
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--app-fg) 10%, transparent);
-}
-
-.app-shell .sidebar-logo img {
-  opacity: 0;
-}
-
-/* ============ 卡片 ============ */
-.app-shell.app-shell .card {
-  background-color: var(--app-surface);
-  border-color: var(--app-border);
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--app-fg) 4%, transparent);
-}
-
-.app-shell.app-shell .card-header,
-.app-shell.app-shell .card-footer {
-  border-color: var(--app-border);
-}
-
-/* ============ 中性色工具类映射到主题变量 ============ */
 .app-shell.app-shell :is(
     [class~='text-gray-900'],
     [class~='text-gray-800'],
@@ -137,17 +139,6 @@ html.dark
   color: var(--app-muted);
 }
 
-html.dark
-  .app-shell.app-shell
-  :is(
-    [class~='dark:text-gray-400'],
-    [class~='dark:text-dark-300'],
-    [class~='dark:text-dark-400'],
-    [class~='dark:text-dark-500']
-  ) {
-  color: var(--app-muted);
-}
-
 .app-shell.app-shell [class~='bg-white'] {
   background-color: var(--app-surface);
 }
@@ -161,73 +152,14 @@ html.dark
   background-color: var(--app-surface-2);
 }
 
-.app-shell.app-shell [class~='bg-gray-200'] {
-  background-color: var(--app-surface-3);
-}
-
 html.dark
   .app-shell.app-shell
   :is(
     [class~='dark:bg-dark-800'],
     [class~='dark:bg-dark-800/80'],
-    [class~='dark:bg-dark-800/70'],
     [class~='dark:bg-dark-800/60'],
-    [class~='dark:bg-dark-800/50'],
-    [class~='dark:bg-dark-800/40'],
-    [class~='dark:bg-dark-800/30'],
     [class~='dark:bg-dark-900'],
     [class~='dark:bg-dark-950']
   ) {
   background-color: var(--app-surface);
-}
-
-html.dark
-  .app-shell.app-shell
-  :is(
-    [class~='dark:bg-dark-700'],
-    [class~='dark:bg-dark-700/70'],
-    [class~='dark:bg-dark-700/50'],
-    [class~='dark:bg-dark-600']
-  ) {
-  background-color: var(--app-surface-2);
-}
-
-.app-shell.app-shell :is(
-    [class~='border-gray-100'],
-    [class~='border-gray-200'],
-    [class~='border-gray-200/50'],
-    [class~='border-gray-300']
-  ) {
-  border-color: var(--app-border);
-}
-
-html.dark
-  .app-shell.app-shell
-  :is(
-    [class~='dark:border-dark-700'],
-    [class~='dark:border-dark-700/50'],
-    [class~='dark:border-dark-600'],
-    [class~='dark:border-dark-500']
-  ) {
-  border-color: var(--app-border);
-}
-
-.app-shell.app-shell :is(
-    [class~='hover:bg-gray-100'],
-    [class~='hover:bg-gray-50'],
-    [class~='hover:bg-gray-200']
-  ):hover {
-  background-color: var(--app-surface-2);
-}
-
-html.dark
-  .app-shell.app-shell
-  :is(
-    [class~='dark:hover:bg-dark-800'],
-    [class~='dark:hover:bg-dark-700'],
-    [class~='dark:hover:bg-dark-700/50'],
-    [class~='dark:hover:bg-dark-700/60'],
-    [class~='dark:hover:bg-dark-600']
-  ):hover {
-  background-color: var(--app-surface-2);
 }

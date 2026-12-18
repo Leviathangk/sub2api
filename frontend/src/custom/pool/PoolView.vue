@@ -1,6 +1,42 @@
 <template>
   <AppLayout>
-    <div v-if="isAdmin" class="pool-page">
+    <div v-if="isAdmin" class="pool-page inv-page">
+      <header class="inv-masthead">
+        <div>
+          <div class="inv-eyebrow">
+            <span class="inv-dot inv-dot--indigo"></span>
+            <span>ACCOUNT POOL TELEMETRY · 账号池容量与风控概览</span>
+          </div>
+          <h1 class="inv-title">账号池实时态势</h1>
+          <p class="inv-subtitle">
+            按实测窗口锚点折算真实可用并发、5H 瞬时美金余量与住宅代理关联风控。
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <a
+            href="/admin/pool-analytics"
+            class="inv-btn-primary"
+            @click.prevent="router.push?.('/admin/pool-analytics')"
+          >
+            <span>容量与扩容曲线 →</span>
+          </a>
+          <a
+            href="/admin/accounts"
+            class="inv-btn-ghost"
+            @click.prevent="router.push?.('/admin/accounts')"
+          >
+            <span>账号管理 ({{ allRows.length }})</span>
+          </a>
+        </div>
+      </header>
+
+      <PoolCapacityCockpit
+        :accounts="accounts"
+        :usage-by-account-id="usageByAccountId"
+        :proxies="proxies"
+        :now="now"
+      />
+
       <PoolToolbar
         v-model:search="filters.search"
         v-model:plan="filters.planLabel"
@@ -48,6 +84,7 @@ import { useAuthStore } from '@/stores/auth'
 import PoolToolbar from './components/PoolToolbar.vue'
 import PoolGroupStats from './components/PoolGroupStats.vue'
 import PoolTable from './components/PoolTable.vue'
+import PoolCapacityCockpit from './components/PoolCapacityCockpit.vue'
 import { usePoolData } from './usePoolData'
 import {
   ALL_FILTER_VALUE,
@@ -68,8 +105,17 @@ const authStore = useAuthStore()
 const router = useRouter()
 const isAdmin = computed(() => authStore.isAdmin)
 
-const { accounts, groups, usageByAccountId, loading, usageLoading, errorMessage, updatedAt, refresh } =
-  usePoolData(() => authStore.isAdmin)
+const {
+  accounts,
+  groups,
+  proxies,
+  usageByAccountId,
+  loading,
+  usageLoading,
+  errorMessage,
+  updatedAt,
+  refresh,
+} = usePoolData(() => authStore.isAdmin)
 
 const filters = reactive<PoolFilterState>({
   search: '',

@@ -19,28 +19,12 @@
         "
       >
         <div class="@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-36">
-          <RouterLink to="/" class="group flex min-w-0 items-center gap-2.5">
-            <img
-              src="/brand-logo.png"
-              :alt="siteName || 'ZhuanFan API'"
-              class="size-7 shrink-0 rounded-lg bg-white object-contain transition-all duration-300 group-hover:scale-105"
-            />
-            <span
-              class="max-w-48 truncate text-sm font-semibold tracking-tight"
-              :title="siteName"
-            >
-              {{ siteName }}
-            </span>
+          <RouterLink :to="primaryTarget" class="group flex min-w-0 items-center gap-2.5">
+            <InvergeLogo :size="24" :subtitle="''" />
           </RouterLink>
         </div>
 
         <div class="hidden min-w-0 items-center gap-0.5 lg:flex">
-          <RouterLink
-            to="/"
-            class="text-muted-foreground hover:text-foreground min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200"
-          >
-            首页
-          </RouterLink>
           <RouterLink
             to="/model-plaza"
             class="text-foreground min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200"
@@ -111,19 +95,6 @@
     <div class="flex h-full flex-col justify-between px-8 pt-20 pb-10">
       <nav class="flex flex-col gap-1">
         <RouterLink
-          to="/"
-          :class="
-            cn(
-              'flex items-center gap-3 py-3 text-base font-medium tracking-tight transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
-              mobileOpen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0',
-              'text-muted-foreground'
-            )
-          "
-          @click="mobileOpen = false"
-        >
-          首页
-        </RouterLink>
-        <RouterLink
           to="/model-plaza"
           :class="
             cn(
@@ -154,6 +125,7 @@ import { useRoute } from 'vue-router'
 import { cn } from '../lib/cn'
 import type { PlazaTheme } from '../lib/types'
 import PlazaThemeMenu from './PlazaThemeMenu.vue'
+import InvergeLogo from '@/custom/shared/InvergeLogo.vue'
 
 const props = defineProps<{
   siteName: string

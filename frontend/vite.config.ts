@@ -119,12 +119,28 @@ export default defineConfig(({ mode }) => {
     alias: [
       // 后台布局定制入口：只重定向共享布局，不改上游页面文件
       {
+        find: /^@\/components\/layout(\/index(\.ts)?)?$/,
+        replacement: resolve(__dirname, 'src/custom/layout/index.ts')
+      },
+      {
         find: /^@\/components\/layout\/AppLayout\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/AppLayout.vue')
       },
       {
+        find: /\/components\/layout\/AuthLayout\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/AuthLayout.vue')
+      },
+      {
+        find: /^@\/views\/auth\/LoginView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/auth/LoginView.vue')
+      },
+      {
         find: /^@\/components\/layout\/AppSidebar\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/AppSidebar.vue')
+      },
+      {
+        find: /^@\/components\/layout\/AppHeader\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/AppHeader.vue')
       },
       {
         find: /^@\/components\/layout\/TablePageLayout\.vue$/,
@@ -133,6 +149,15 @@ export default defineConfig(({ mode }) => {
       {
         find: /^@\/components\/common\/Pagination\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/Pagination.vue')
+      },
+      // 管理端总览与客户侧开发者工作台定制入口
+      {
+        find: /^@\/views\/admin\/DashboardView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/dashboard/AdminDashboardView.vue')
+      },
+      {
+        find: /^@\/views\/user\/DashboardView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/userDashboard/UserDashboardView.vue')
       },
       // 账号管理页工具栏与批量操作条定制入口
       {
@@ -147,15 +172,14 @@ export default defineConfig(({ mode }) => {
         find: /^@\/components\/admin\/account\/AccountBulkActionsBar\.vue$/,
         replacement: resolve(__dirname, 'src/custom/accounts/AccountBulkActionsBar.vue')
       },
-      // 首页定制入口：只重定向视图模块，不改上游页面文件
-      {
-        find: '@/views/HomeView.vue',
-        replacement: resolve(__dirname, 'src/custom/home/HomeView.vue')
-      },
-      // 模型广场定制入口：只重定向视图模块，不改上游页面文件
+      // 模型广场与公开查额度定制入口：只重定向视图模块，不改上游页面文件
       {
         find: /^@\/views\/ModelPlazaView\.vue$/,
         replacement: resolve(__dirname, 'src/custom/modelPlaza/ModelPlazaView.vue')
+      },
+      {
+        find: /^@\/views\/KeyUsageView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/keyUsage/KeyUsageView.vue')
       },
       { find: '@', replacement: resolve(__dirname, 'src') },
       // 使用 vue-i18n 运行时版本，避免 CSP unsafe-eval 问题；
