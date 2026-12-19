@@ -1,27 +1,24 @@
 <template>
   <AppLayout>
-    <div class="inv-page">
-      <!-- 客户侧大气页眉 -->
-      <header class="inv-masthead">
-        <div>
-          <div class="inv-eyebrow">
-            <span class="inv-dot inv-dot--emerald"></span>
-            <span>INVERGE DEVELOPER WORKBENCH · 统一大模型 API 接入工作台</span>
-          </div>
-          <h1 class="inv-title">工作台总览</h1>
-          <p class="inv-subtitle">
-            多模型标准协议统一接入，实时追踪额度消耗与 Prompt 缓存降本收益。
-          </p>
+    <div class="inv-cockpit">
+      <header class="inv-cockpit-head">
+        <div class="inv-cockpit-title-row">
+          <h1 class="inv-cockpit-title">工作台总览</h1>
+          <span class="inv-status" role="status">
+            <span class="inv-dot" :class="{ 'inv-dot--emerald': !loading && stats }"></span>
+            {{ loading ? '连接网关中' : stats ? '网关已连接' : '网关状态未知' }}
+          </span>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-          <div class="inv-segmented" role="tablist" aria-label="统计周期">
+          <div class="inv-segmented" role="group" aria-label="统计周期">
             <button
               v-for="opt in rangeOptions"
               :key="opt.key"
               type="button"
               class="inv-segmented-btn"
               :class="{ 'inv-segmented-btn--active': activeRange === opt.key }"
+              :aria-pressed="activeRange === opt.key"
               @click="changeRange(opt.key)"
             >
               {{ opt.label }}
@@ -36,6 +33,7 @@
             <span>{{ showRedeemDrawer ? '收起兑换' : '兑换码充值' }}</span>
           </button>
 
+          <router-link to="/model-plaza" class="inv-btn-ghost">浏览模型</router-link>
           <router-link to="/keys" class="inv-btn-primary">
             <span>管理密钥</span>
           </router-link>
@@ -59,7 +57,7 @@
             v-model.trim="redeemCode"
             type="text"
             placeholder="输入兑换码…"
-            class="input py-2 px-3 text-sm w-56 sm:w-64"
+            class="input min-w-0 flex-1 py-2 px-3 text-sm sm:w-64"
             :disabled="redeeming"
           />
           <button
@@ -107,7 +105,7 @@
         <div class="inv-kpi-item">
           <span class="inv-kpi-label">并发配额与实时吞吐</span>
           <div class="inv-kpi-value">
-            {{ user?.concurrency ?? 20 }}<span class="inv-kpi-unit">路并发上限</span>
+            {{ user?.concurrency ?? '—' }}<span class="inv-kpi-unit">路并发上限</span>
           </div>
           <div class="inv-kpi-meta">
             <span class="inv-dot inv-dot--emerald"></span>
@@ -145,11 +143,11 @@
             </div>
           </div>
 
-          <div class="relative pt-2" @mouseleave="hoverIdx = null">
+          <div ref="chartBox" class="relative mt-2 h-[clamp(220px,28vh,360px)]" @mouseleave="hoverIdx = null">
             <svg
               v-if="chartGeometry.points.length > 0"
-              viewBox="0 0 720 250"
-              class="w-full h-[250px] overflow-visible"
+              :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
+              class="w-full h-full overflow-visible"
               role="img"
               aria-label="开发者调用与缓存趋势图"
             >
@@ -161,11 +159,11 @@
               </defs>
 
               <line
-                v-for="y in [36, 118, 200]"
+                v-for="y in [30, (chartHeight - 12) / 2, chartHeight - 42]"
                 :key="y"
                 x1="12"
                 :y1="y"
-                x2="708"
+                :x2="chartWidth - 12"
                 :y2="y"
                 stroke="var(--inv-hairline)"
                 stroke-width="1"
@@ -193,7 +191,7 @@
                   :x1="activePoint.x"
                   y1="24"
                   :x2="activePoint.x"
-                  y2="204"
+                  :y2="chartHeight - 38"
                   stroke="var(--inv-border-strong)"
                   stroke-width="1"
                 />
@@ -211,7 +209,7 @@
                 v-for="tick in chartGeometry.xTicks"
                 :key="tick.label + tick.x"
                 :x="tick.x"
-                y="236"
+                :y="chartHeight - 12"
                 text-anchor="middle"
                 fill="var(--inv-faint)"
                 font-size="11"
@@ -225,7 +223,7 @@
                 :x="pt.hitX"
                 y="14"
                 :width="pt.hitW"
-                height="200"
+                :height="chartHeight - 42"
                 fill="transparent"
                 class="cursor-crosshair"
                 @mouseenter="hoverIdx = idx"
@@ -234,7 +232,7 @@
 
             <div
               v-else
-              class="flex h-[250px] items-center justify-center text-sm"
+              class="flex h-full items-center justify-center text-sm"
               style="color: var(--inv-faint)"
             >
               {{ loading ? '正在加载用量趋势…' : '最近周期暂无调用记录，创建密钥即可立即接入' }}
@@ -244,7 +242,7 @@
               v-if="activePoint"
               class="inv-dev-tooltip"
               :style="{
-                left: `${Math.min(78, Math.max(12, (activePoint.x / 720) * 100))}%`,
+                left: `${Math.min(78, Math.max(12, (activePoint.x / chartWidth) * 100))}%`,
               }"
             >
               <div class="font-medium text-xs">{{ activePoint.raw.date }}</div>
@@ -328,7 +326,7 @@
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium">OpenAI 兼容接入端点</span>
               <router-link
-                :to="{ path: '/model-plaza', query: { embedded: '1' } }"
+                to="/model-plaza"
                 class="inv-link-action"
               >
                 <span>查看可用模型价格 →</span>
@@ -419,6 +417,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useChartBox } from '@/custom/shared/useChartBox'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import { usageAPI, type UserDashboardStats } from '@/api/usage'
@@ -426,14 +425,14 @@ import * as keysAPI from '@/api/keys'
 import { redeemAPI } from '@/api/redeem'
 import type { ApiKey, TrendDataPoint, UsageLog } from '@/types'
 import { formatDateLocalInput } from '@/utils/format'
-import { INVERGE_BRAND } from '@/custom/shared/brand'
+import { apiEndpoint, INVERGE_BRAND } from '@/custom/shared/brand'
 import {
   computeCacheHitPct,
   formatCompactTokens,
   formatUsd,
 } from '@/custom/shared/formatters'
 
-type DevRange = '7d' | '30d' | 'today'
+type DevRange = '7d' | '30d'
 
 interface ExtendedApiKey extends ApiKey {
   usage_usd?: number
@@ -441,9 +440,8 @@ interface ExtendedApiKey extends ApiKey {
 }
 
 const rangeOptions: Array<{ key: DevRange; label: string }> = [
-  { key: '7d', label: '近 7 日' },
-  { key: '30d', label: '近 30 日' },
-  { key: 'today', label: '今日按小时' },
+  { key: '7d', label: '近 7 天' },
+  { key: '30d', label: '近 30 天' },
 ]
 
 const authStore = useAuthStore()
@@ -492,11 +490,7 @@ const cumulativeSavedUsd = computed(() => {
   return discountSaved
 })
 
-const gatewayBaseUrl = computed(() => {
-  const configured = appStore.cachedPublicSettings?.api_base_url?.trim()
-  if (!configured) return INVERGE_BRAND.defaultEndpoint
-  return configured.endsWith('/v1') ? configured : `${configured.replace(/\/+$/, '')}/v1`
-})
+const gatewayBaseUrl = computed(() => apiEndpoint(appStore.cachedPublicSettings?.api_base_url))
 
 function buildSmoothPath(pts: Array<{ x: number; y: number }>): string {
   if (pts.length === 0) return ''
@@ -516,15 +510,16 @@ function buildSmoothPath(pts: Array<{ x: number; y: number }>): string {
   return d
 }
 
+const { containerRef: chartBox, width: chartWidth, height: chartHeight } = useChartBox(720, 250)
 const chartGeometry = computed(() => {
   const list = trend.value
   if (!list.length) {
     return { points: [], actualPath: '', areaPath: '', cachePath: '', xTicks: [] }
   }
   const left = 20
-  const right = 700
+  const right = chartWidth.value - 20
   const top = 30
-  const bottom = 200
+  const bottom = chartHeight.value - 42
   const width = right - left
   const height = bottom - top
 
@@ -544,7 +539,7 @@ const chartGeometry = computed(() => {
       yCache,
       cachePct,
       hitX: Math.max(0, x - hitW / 2),
-      hitW,
+      hitW: Math.min(chartWidth.value, x + hitW / 2) - Math.max(0, x - hitW / 2),
     }
   })
 
@@ -552,16 +547,13 @@ const chartGeometry = computed(() => {
   const cachePath = buildSmoothPath(points.map((p) => ({ x: p.x, y: p.yCache })))
   const areaPath = `${actualPath} L ${points[points.length - 1].x.toFixed(1)} ${bottom} L ${points[0].x.toFixed(1)} ${bottom} Z`
 
-  const tickCount = Math.min(6, points.length)
+  const tickCount = Math.min(10, Math.max(2, Math.floor(width / 70)), points.length)
   const xTicks: Array<{ x: number; label: string }> = []
   for (let i = 0; i < tickCount; i += 1) {
     const idx =
       tickCount === 1 ? 0 : Math.round((i / (tickCount - 1)) * (points.length - 1))
     const rawDate = points[idx].raw.date || ''
-    const label =
-      activeRange.value === 'today'
-        ? rawDate.match(/(\d{2}:\d{2})/)?.[1] || rawDate.slice(-5)
-        : rawDate.slice(5, 10)
+    const label = rawDate.slice(5, 10)
     xTicks.push({ x: points[idx].x, label })
   }
 
@@ -642,9 +634,6 @@ function resolveDates(range: DevRange): {
 } {
   const now = new Date()
   const end = formatDateLocalInput(now)
-  if (range === 'today') {
-    return { start_date: end, end_date: end, granularity: 'hour' }
-  }
   const days = range === '7d' ? 6 : 29
   const start = formatDateLocalInput(new Date(now.getTime() - days * 86_400_000))
   return { start_date: start, end_date: end, granularity: 'day' }
@@ -657,10 +646,11 @@ async function changeRange(key: DevRange) {
 }
 
 async function loadTrend() {
-  const params = resolveDates(activeRange.value)
+  const range = activeRange.value
+  const params = resolveDates(range)
   try {
     const res = await usageAPI.getDashboardTrend(params)
-    trend.value = res.trend ?? []
+    if (activeRange.value === range) trend.value = res.trend ?? []
   } catch (err) {
     console.warn('Failed to load user trend:', err)
   }
@@ -670,12 +660,12 @@ async function loadAll() {
   loading.value = true
   const range7d = resolveDates('7d')
   try {
-    await authStore.refreshUser()
     const [statsRes, keysRes, logsRes] = await Promise.allSettled([
       usageAPI.getDashboardStats(),
       keysAPI.list(1, 4),
       usageAPI.getByDateRange(range7d.start_date, range7d.end_date),
       loadTrend(),
+      authStore.refreshUser(),
     ])
     if (statsRes.status === 'fulfilled') {
       stats.value = statsRes.value
@@ -700,13 +690,13 @@ onMounted(() => {
 .inv-dev-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 2.75rem;
+  gap: 1.25rem;
 }
 
 @media (min-width: 1120px) {
   .inv-dev-grid {
     grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
-    gap: 3.25rem;
+    gap: clamp(1rem, 2.25vw, 2.5rem);
   }
 }
 

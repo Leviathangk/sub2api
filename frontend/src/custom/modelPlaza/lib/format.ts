@@ -24,14 +24,14 @@ export function formatUsd(
 export function paidPerUnit(basePricePerToken: unknown, rate = 1, tokenUnit = 'M'): string {
   if (basePricePerToken == null || !Number.isFinite(Number(basePricePerToken))) return '-'
   const scale = tokenUnit === 'K' ? PER_THOUSAND : PER_MILLION
-  return formatUsd(Number(basePricePerToken) * Number(rate) * scale)
+  return formatUsd(Number(basePricePerToken) * Number(rate) * scale, { maxDecimals: tokenUnit === 'K' ? 9 : 6 })
 }
 
 /** 官方参考价不乘分组倍率。 */
 export function officialPerUnit(basePricePerToken: unknown, tokenUnit = 'M'): string {
   if (basePricePerToken == null || !Number.isFinite(Number(basePricePerToken))) return '-'
   const scale = tokenUnit === 'K' ? PER_THOUSAND : PER_MILLION
-  return formatUsd(Number(basePricePerToken) * scale)
+  return formatUsd(Number(basePricePerToken) * scale, { maxDecimals: tokenUnit === 'K' ? 9 : 6 })
 }
 
 /** 按次价格（图片/按次计费模型）。 */
@@ -106,7 +106,7 @@ export function capabilityLabel(key: string): string {
 /** 复制文本，优先 Clipboard API，失败时回退到临时 textarea。 */
 export async function copyText(text: string): Promise<boolean> {
   try {
-    if (navigator.clipboard && window.isSecureContext) {
+    if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text)
       return true
     }
@@ -121,9 +121,11 @@ export async function copyText(text: string): Promise<boolean> {
     el.style.opacity = '0'
     document.body.appendChild(el)
     el.select()
-    const ok = document.execCommand('copy')
-    document.body.removeChild(el)
-    return ok
+    try {
+      return document.execCommand('copy')
+    } finally {
+      el.remove()
+    }
   } catch {
     return false
   }

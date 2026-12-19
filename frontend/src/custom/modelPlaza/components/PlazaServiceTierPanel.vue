@@ -3,7 +3,7 @@
     <div class="space-y-2">
       <PlazaSectionTitle>服务档位</PlazaSectionTitle>
       <p class="text-muted-foreground/60 -mt-2 text-[10px] leading-relaxed">
-        倍率与支持关系来自 OpenAI 官方；不支持档位的降级 / 按 Standard 结算为本站 sub2api 兜底（非官方规则）。
+        倍率与支持关系来自 OpenAI 官方；不支持档位的降级 / 按 Standard 结算为本站网关兜底（非官方规则）。
       </p>
     </div>
     <div class="overflow-hidden rounded-md border">

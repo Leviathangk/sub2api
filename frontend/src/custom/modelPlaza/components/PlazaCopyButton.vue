@@ -5,7 +5,7 @@
     :class="classes"
     :aria-label="copied ? '已复制' : title"
     :title="copied ? '已复制' : title"
-    @click="handleCopy"
+    @click.stop="handleCopy"
   >
     <PlazaIcon
       v-if="copied"
@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { cn } from '../lib/cn'
 import { copyText } from '../lib/format'
 import {
@@ -63,6 +63,8 @@ const classes = computed(() => {
     : BUTTON_SIZES[props.size]
   return cn(BUTTON_BASE, BUTTON_VARIANTS[props.variant], sizePart, 'shrink-0', props.className)
 })
+
+watch(() => props.value, () => { copied.value = false })
 
 async function handleCopy() {
   const ok = await copyText(props.value)

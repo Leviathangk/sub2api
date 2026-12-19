@@ -47,7 +47,7 @@ function mockPlusAccount(id: number, overrides: Partial<AccountListItem> = {}): 
   } as unknown as AccountListItem
 }
 
-describe('算力号池流体动力学与排队论引擎 (poolDynamics)', () => {
+describe('模型配额号池流体动力学与排队论引擎 (poolDynamics)', () => {
   it('Erlang-C 公式满足排队论边界与单调性且高维无数值溢出', () => {
     expect(erlangCProbability(10, 0)).toBe(0)
     expect(erlangCProbability(10, 12)).toBe(1)
@@ -66,7 +66,7 @@ describe('算力号池流体动力学与排队论引擎 (poolDynamics)', () => {
     expect(pLarge).toBeLessThanOrEqual(1)
   })
 
-  it('水库动力学精确计入未来窗口重置回血脉冲并在高压情景下触发 SCALE_OUT', () => {
+  it('水库动力学精确计入未来窗口重置恢复脉冲并在高压情景下触发 SCALE_OUT', () => {
     const accounts: AccountListItem[] = [
       mockPlusAccount(1, { rate_limit_reset_at: new Date(NOW + 40 * 60_000).toISOString() }),
       mockPlusAccount(2),

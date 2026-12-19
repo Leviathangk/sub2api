@@ -20,6 +20,7 @@
 
         <!-- 宽幅大留白主内容舞台 -->
         <main class="inv-stage-main">
+          <div v-if="hasMasthead" :ref="setMastheadRef" class="inv-stage-masthead-slot"></div>
           <slot />
         </main>
       </div>
@@ -28,35 +29,23 @@
 </template>
 
 <script setup lang="ts">
-import '@/styles/onboarding.css'
 import '@/custom/shared/executive.css'
 import './styles/admin-tone.css'
-import { computed, onMounted } from 'vue'
+import { computed, inject } from 'vue'
 import { useAppStore } from '@/stores'
-import { useAuthStore } from '@/stores/auth'
-import { useOnboardingTour } from '@/composables/useOnboardingTour'
-import { useOnboardingStore } from '@/stores/onboarding'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
+import { INV_STAGE_MASTHEAD_KEY } from './stageSlot'
 import DomainSubNav from './DomainSubNav.vue'
 
 const appStore = useAppStore()
-const authStore = useAuthStore()
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
-const isAdmin = computed(() => authStore.user?.role === 'admin')
-
-const { replayTour } = useOnboardingTour({
-  storageKey: isAdmin.value ? 'admin_guide' : 'user_guide',
-  autoStart: true,
-})
-
-const onboardingStore = useOnboardingStore()
-
-onMounted(() => {
-  onboardingStore.setReplayCallback(replayTour)
-})
-
-defineExpose({ replayTour })
+const mastheadSlotRef = inject(INV_STAGE_MASTHEAD_KEY, null)
+// Check the injection itself before template ref unwrapping. Its initial value is null.
+const hasMasthead = mastheadSlotRef !== null
+function setMastheadRef(el: unknown) {
+  if (mastheadSlotRef) mastheadSlotRef.value = el instanceof HTMLElement ? el : null
+}
 </script>
 
 <style scoped>

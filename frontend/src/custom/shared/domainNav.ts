@@ -11,7 +11,7 @@ export const EFFICIENCY_ANALYTICS_PATH = '/admin/efficiency-analytics'
 export interface DomainSubTab {
   path: string
   label: string
-  /** 匹配附加 query（例如 /model-plaza?embedded=1） */
+  /** 匹配附加 query */
   query?: Record<string, string>
   /** 可选功能开关 key，false 时自动隐藏该二级 Tab */
   flagKey?:
@@ -268,7 +268,6 @@ export const USER_DOMAIN_GROUPS: DomainNavGroup[] = [
         label: '模型广场',
         iconName: 'plaza',
         defaultPath: '/model-plaza',
-        defaultQuery: { embedded: '1' },
         subTabs: [],
       },
       {

@@ -60,7 +60,7 @@
 html.dark {
   --inv-outer-bg: #07090e;
   --inv-stage-bg: #0d1117;
-  --inv-surface-subtle: #141923;
+  --inv-surface-subtle: #131923;
   --inv-surface-hover: #1b2230;
   --inv-ink: #f8fafc;
   --inv-ink-secondary: #cbd5e1;
@@ -403,6 +403,8 @@ html.dark {
 
 /* ==================== 自适应全宽驾驶舱原语 (Elastic Full-Stage Cockpit) ==================== */
 .inv-cockpit {
+  margin: 0;
+  min-width: 0;
   width: 100%;
   max-width: none;
   flex: 1 1 auto;
@@ -546,4 +548,67 @@ html.dark {
   .inv-bento-head {
     margin-bottom: 0.35rem;
   }
+}
+
+.inv-stage-masthead-slot {
+  margin-bottom: 1rem;
+}
+
+.inv-stage-main > :first-child:not(.inv-stage-masthead-slot),
+.inv-stage-main > .inv-stage-masthead-slot + * {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  min-width: 0;
+}
+
+.inv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--inv-accent-border);
+  border-radius: 999px;
+  color: var(--inv-accent);
+  background: var(--inv-accent-soft);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.inv-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  width: 23rem;
+  padding: 0 10px;
+  height: 37px;
+  color: var(--inv-muted);
+  background: var(--inv-stage-bg);
+  border: 1px solid var(--inv-border-strong);
+  border-radius: 10px;
+}
+
+.inv-search:focus-within {
+  border-color: var(--inv-accent);
+  box-shadow: 0 0 0 3px var(--inv-accent-soft);
+}
+
+.inv-search input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 13px;
+  color: var(--inv-ink);
+  outline: none;
+  border: none;
+  box-shadow: none;
+}
+
+.inv-search button {
+  padding: 3px;
+  line-height: 1;
 }

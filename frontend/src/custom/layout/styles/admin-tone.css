@@ -1,6 +1,6 @@
 /*
  * 后台与用户端通用上游页面基调收口：
- * 1. 统一将上游默认高饱和色块收敛为暖石白 / 曜石碳黑灰阶与低饱和矿物语义色；
+ * 1. 统一将上游默认高饱和色块收敛为冷调白 / 曜石碳黑灰阶与低饱和矿物语义色；
  * 2. 收敛卡片圆角、边框细线与深色模式炭黑表面，确保所有未单独重写页面也拥有一致的高级质感。
  */
 
@@ -169,8 +169,7 @@ html.dark
 /* 上游统计卡片（如 /admin/usage、/usage）去彩虹化：彩色图标块统一收敛为清透冰蓝点缀底色 */
 .app-shell.app-shell .card :is(
     [class~='bg-blue-100'],
-    [class~='bg-purple-100'],
-    [class~='bg-amber-100'],
+    :is(.rounded-lg, .rounded-xl, .rounded-2xl)[class*='-100'],
     [class~='bg-green-100'],
     [class~='bg-emerald-100'],
     [class~='bg-indigo-100']
@@ -178,6 +177,10 @@ html.dark
   background-color: var(--inv-accent-soft) !important;
   color: var(--inv-accent) !important;
   border: 1px solid var(--inv-accent-border);
+}
+
+.app-shell.app-shell .card :is(.rounded-lg, .rounded-xl, .rounded-2xl)[class*='-100'] svg {
+  color: var(--inv-accent) !important;
 }
 
 .app-shell.app-shell :is([class~='text-green-600'], [class~='text-emerald-600'], [class~='dark:text-green-400'], [class~='dark:text-emerald-400']) {
@@ -190,4 +193,11 @@ html.dark
 
 .app-shell.app-shell :is([class~='text-red-500'], [class~='text-red-600'], [class~='dark:text-red-400']) {
   color: var(--inv-rose) !important;
+}
+
+/* Upstream warning panels keep their icons and copy on a cool neutral surface. */
+.inv-shell :is([class~="bg-amber-50"], [class~="bg-yellow-50"], [class~="bg-orange-50"], [class~="bg-orange-100"]) {
+  background-color: var(--inv-surface-subtle) !important;
+  border-color: var(--inv-border-strong) !important;
+  color: var(--inv-ink-secondary) !important;
 }

@@ -334,7 +334,7 @@ export interface WaterfallStep {
 }
 
 /**
- * 单刀（每 $1.00 官方等价算力）真实成本桥接瀑布图分解
+ * 单刀（每 $1.00 官方等价模型配额）真实成本桥接瀑布图分解
  */
 export function buildUnitCostWaterfall(params: {
   report: EvaluatedLedgerReport
@@ -867,11 +867,11 @@ export interface ToBPaybackSimulation {
   requiredResidentialIps: number
   deltaPlusToBuy: number
   deltaIpsToBuy: number
-  /** 预计每月交付给客户的官方等价算力 ($) */
+  /** 预计每月交付给客户的官方等价模型配额 ($) */
   monthlyOfficialUsd: number
   /** 当前方案下的预期月合同总收入 (¥/月) */
   monthlyContractRevenueCny: number
-  /** 折合每 $1 官方算力的合同报价 (¥/$) 与等效官方折扣 (x) */
+  /** 折合每 $1 官方模型配额的合同报价 (¥/$) 与等效官方折扣 (x) */
   impliedCnyPerOfficialUsd: number
   impliedOfficialMultiplier: number
   /** 首月收回全部现款后的净结余 (¥) */

@@ -275,7 +275,7 @@ export interface FluidTrajectoryPoint {
   p10Usd: number | null
   /** 压力高载余量（低水位风险下界，用于自动扩容触发判定） */
   p90Usd: number | null
-  /** 该时间步内触发的窗口回血脉冲美金 */
+  /** 该时间步内触发的窗口恢复脉冲美金 */
   inflowUsd: number
   /** 该时间步内解封恢复的并发路数 */
   unlockedSlots: number
@@ -294,7 +294,7 @@ export interface QuotaFluidTrajectoryResult {
   minFutureP50Usd: number
   minFutureP90Usd: number
   minFutureAtLabel: string
-  /** P90 压力轨迹跌破安全底线的净耗竭分钟数；null 表示回血波峰足以覆盖消耗 */
+  /** P90 压力轨迹跌破安全底线的净耗竭分钟数；null 表示恢复波峰足以覆盖消耗 */
   netTtdMinutesP90: number | null
   netTtdMinutesP50: number | null
   rescuedByWave: boolean
@@ -369,7 +369,7 @@ export function buildQuotaFluidTrajectory(params: {
     return Math.max(0.5, (hrCost / (60 / Math.min(60, stepMinutes))) * (stepMinutes >= 60 ? stepHours : microPulse))
   }
 
-  // 推断历史已发生的重置回血脉冲：若未来 T_reset 已知，则上一轮开启/重置大致位于 T_reset - W
+  // 推断历史已发生的重置恢复脉冲：若未来 T_reset 已知，则上一轮开启/重置大致位于 T_reset - W
   const windowSpanMs = mode === '5h' ? 5 * 3_600_000 : 7 * 86_400_000
   const inferredPastInflows = new Map<number, number>()
   for (const ev of resetEvents) {

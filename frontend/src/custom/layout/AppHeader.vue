@@ -93,7 +93,7 @@
                 </router-link>
                 <router-link
                   v-if="modelPlazaEnabled"
-                  :to="{ path: '/model-plaza', query: { embedded: '1' } }"
+                  to="/model-plaza"
                   class="inv-dropdown-item"
                   @click="dropdownOpen = false"
                 >
@@ -122,16 +122,6 @@
                 </a>
               </div>
 
-              <div v-if="showOnboardingButton" class="border-t py-1" style="border-color: var(--inv-hairline)">
-                <button type="button" class="inv-dropdown-item w-full" @click="handleReplayGuide">
-                  <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65">
-                    <circle cx="12" cy="12" r="9" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 9.25a2.25 2.25 0 113.5 1.85c-.7.48-1.25.95-1.25 1.9M12 16.5h.01" />
-                  </svg>
-                  <span>{{ t('onboarding.restartTour') }}</span>
-                </button>
-              </div>
-
               <div class="border-t py-1" style="border-color: var(--inv-hairline)">
                 <button
                   type="button"
@@ -156,14 +146,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
+import { useAppStore, useAuthStore } from '@/stores'
 import Icon from '@/components/icons/Icon.vue'
-import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
+import AnnouncementBell from './AnnouncementBell.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMini.vue'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { sanitizeUrl } from '@/utils/url'
-import { INVERGE_BRAND } from '@/custom/shared/brand'
+import { apiEndpoint, INVERGE_BRAND } from '@/custom/shared/brand'
 import {
   ADMIN_DOMAIN_GROUPS,
   USER_DOMAIN_GROUPS,
@@ -175,7 +165,6 @@ const route = useRoute()
 const router = useRouter()
 const appStore = useAppStore()
 const authStore = useAuthStore()
-const onboardingStore = useOnboardingStore()
 
 const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
@@ -200,11 +189,7 @@ const userInitials = computed(() => {
   return name ? name.slice(0, 1).toUpperCase() : 'U'
 })
 
-const gatewayEndpoint = computed(() => {
-  const configured = appStore.cachedPublicSettings?.api_base_url?.trim()
-  if (!configured) return INVERGE_BRAND.defaultEndpoint
-  return configured.endsWith('/v1') ? configured : `${configured.replace(/\/+$/, '')}/v1`
-})
+const gatewayEndpoint = computed(() => apiEndpoint(appStore.cachedPublicSettings?.api_base_url))
 
 const docUrl = computed(() =>
   sanitizeUrl(appStore.docUrl || '', { allowRelative: true }),
@@ -212,9 +197,6 @@ const docUrl = computed(() =>
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const subscriptionFeatureEnabled = computed(() =>
   isFeatureFlagEnabled(FeatureFlags.subscription),
-)
-const showOnboardingButton = computed(
-  () => !authStore.isSimpleMode && user.value?.role === 'admin',
 )
 
 const domainContext = computed(() => {
@@ -254,11 +236,6 @@ async function copyEndpoint() {
 
 function toggleMobileSidebar() {
   appStore.toggleMobileSidebar()
-}
-
-function handleReplayGuide() {
-  dropdownOpen.value = false
-  setTimeout(() => onboardingStore.replay(), 120)
 }
 
 async function handleLogout() {

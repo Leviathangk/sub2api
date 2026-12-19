@@ -150,6 +150,34 @@ export default defineConfig(({ mode }) => {
         find: /^@\/components\/common\/Pagination\.vue$/,
         replacement: resolve(__dirname, 'src/custom/layout/Pagination.vue')
       },
+      {
+        find: /^@\/components\/common\/AnnouncementPopup\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/AnnouncementPopup.vue')
+      },
+      {
+        find: /^@\/components\/keys\/UseKeyModal\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/user/UseKeyModal.vue')
+      },
+      {
+        find: /^@\/views\/admin\/SettingsView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/settings/AdminSettingsView.vue')
+      },
+      {
+        find: /^@\/views\/user\/RedeemView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/user/UserRedeemView.vue')
+      },
+      {
+        find: /^@\/views\/user\/ProfileView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/user/UserProfileView.vue')
+      },
+      {
+        find: /^@\/views\/user\/KeysView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/user/UserKeysView.vue')
+      },
+      {
+        find: /^@\/views\/user\/UsageView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/user/UserUsageView.vue')
+      },
       // 管理端总览与客户侧开发者工作台定制入口
       {
         find: /^@\/views\/admin\/DashboardView\.vue$/,

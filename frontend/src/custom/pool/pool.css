@@ -22,9 +22,9 @@
   --pool-badge-muted-bg: var(--inv-surface-subtle, #f7f8fa);
   --pool-badge-muted-fg: var(--inv-ink-secondary, #334155);
   --pool-badge-muted-border: var(--inv-border, rgba(15, 23, 42, 0.08));
-  --pool-badge-violet-bg: var(--inv-surface-subtle, #f7f8fa);
-  --pool-badge-violet-fg: var(--inv-ink, #09090b);
-  --pool-badge-violet-border: var(--inv-border-strong, rgba(15, 23, 42, 0.15));
+  --pool-badge-slate-bg: var(--inv-surface-subtle, #f7f8fa);
+  --pool-badge-slate-fg: var(--inv-ink, #09090b);
+  --pool-badge-slate-border: var(--inv-border-strong, rgba(15, 23, 42, 0.15));
   --pool-badge-sky-bg: var(--inv-accent-soft, rgba(29, 78, 216, 0.08));
   --pool-badge-sky-fg: var(--inv-accent, #1d4ed8);
   --pool-badge-sky-border: var(--inv-accent-border, rgba(29, 78, 216, 0.2));
@@ -61,9 +61,9 @@ html.dark .pool-page {
   --pool-badge-muted-bg: var(--inv-surface-subtle, #151821);
   --pool-badge-muted-fg: var(--inv-ink-secondary, #cbd5e1);
   --pool-badge-muted-border: var(--inv-border, rgba(255, 255, 255, 0.08));
-  --pool-badge-violet-bg: var(--inv-surface-subtle, #151821);
-  --pool-badge-violet-fg: var(--inv-ink, #f8fafc);
-  --pool-badge-violet-border: var(--inv-border-strong, rgba(255, 255, 255, 0.16));
+  --pool-badge-slate-bg: var(--inv-surface-subtle, #151821);
+  --pool-badge-slate-fg: var(--inv-ink, #f8fafc);
+  --pool-badge-slate-border: var(--inv-border-strong, rgba(255, 255, 255, 0.16));
   --pool-badge-sky-bg: var(--inv-accent-soft, rgba(59, 130, 246, 0.14));
   --pool-badge-sky-fg: var(--inv-accent, #60a5fa);
   --pool-badge-sky-border: var(--inv-accent-border, rgba(96, 165, 250, 0.26));
@@ -504,9 +504,9 @@ html.dark .pool-progress-fill-cyan {
 }
 
 .pool-plan-pro {
-  color: var(--pool-badge-violet-fg);
-  background-color: var(--pool-badge-violet-bg);
-  border-color: var(--pool-badge-violet-border);
+  color: var(--pool-badge-slate-fg);
+  background-color: var(--pool-badge-slate-bg);
+  border-color: var(--pool-badge-slate-border);
 }
 
 .pool-plan-default {

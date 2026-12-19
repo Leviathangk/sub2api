@@ -115,19 +115,7 @@ const appStore = useAppStore()
 const isDark = ref(document.documentElement.classList.contains('dark'))
 let themeObserver: MutationObserver | null = null
 
-const siteSubtitle = computed(() => {
-  const raw = appStore.cachedPublicSettings?.site_subtitle?.trim()
-  if (
-    !raw ||
-    raw.includes('Subscription to API') ||
-    raw.includes('算力') ||
-    raw.toLowerCase().includes('gpt')
-  ) {
-    return INVERGE_BRAND.tagline
-  }
-  return raw
-})
-
+const siteSubtitle = INVERGE_BRAND.tagline
 const currentYear = computed(() => new Date().getFullYear())
 
 function toggleTheme() {

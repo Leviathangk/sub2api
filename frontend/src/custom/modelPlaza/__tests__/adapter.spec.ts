@@ -134,6 +134,8 @@ describe('模型广场适配层', () => {
     const fallback = result.models[1]
     expect(fallback.displayName).toBe('codex-auto-review')
     expect(fallback.description).toMatch(/暂无公开模型说明/)
+    expect(fallback.description).toContain('来自网关实时配置')
+    expect(fallback.description).not.toMatch(/sub2api/i)
     expect(fallback.contextLength).toBe(0)
     expect(fallback.intervals).toHaveLength(1)
     expect(fallback.intervals[0].tierLabel).toBe('标准')
@@ -143,6 +145,7 @@ describe('模型广场适配层', () => {
     expect(paidPerUnit(1e-7, 0.3, 'M')).toBe('$0.03')
     expect(paidPerUnit(1e-7, 0.3, 'K')).toBe('$0.00003')
     expect(officialPerUnit(1e-7, 'M')).toBe('$0.10')
+    expect(paidPerUnit(1e-9, 0.3, 'K')).toBe('$0.0000003')
     expect(formatRate(0.3)).toBe('0.3x')
     expect(formatRate(1)).toBe('1x')
     expect(formatTokenCount(1050000)).toBe('1.05M')

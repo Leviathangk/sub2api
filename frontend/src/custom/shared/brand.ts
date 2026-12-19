@@ -21,12 +21,21 @@ export function resolveBrandDisplayName(rawSiteName?: string | null): string {
   if (!trimmed) return INVERGE_BRAND.nameEn
   const lower = trimmed.toLowerCase()
   if (
-    lower === 'sub2api' ||
     lower === 'zhuanfan' ||
     lower === 'zhuanfan api' ||
     trimmed.includes('转番')
   ) {
     return INVERGE_BRAND.nameEn
   }
-  return trimmed
+  return brandText(trimmed)
+}
+
+export function brandText(text: string): string {
+  return text.replace(/sub2api/gi, INVERGE_BRAND.nameEn)
+}
+
+export function apiEndpoint(configured?: string | null): string {
+  const origin = typeof window === 'undefined' ? INVERGE_BRAND.defaultEndpoint : window.location.origin
+  const base = (configured?.trim() || origin).replace(/\/+$/, '')
+  return base.endsWith('/v1') ? base : `${base}/v1`
 }

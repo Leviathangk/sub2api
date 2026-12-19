@@ -229,7 +229,7 @@ function buildTags(
 }
 
 function fallbackDescription(name: string): string {
-  return `${name}（当前目录暂无公开模型说明，以下价格与分组信息来自 sub2api 实时数据。）`
+  return `${name}（当前目录暂无公开模型说明，以下价格与分组信息来自网关实时配置。）`
 }
 
 export function adaptModel(
@@ -238,7 +238,6 @@ export function adaptModel(
   catalog: Catalog
 ): AdaptedModel {
   const meta = catalog?.[model.name] || null
-  const rate = group.user_rate_multiplier ?? group.rate_multiplier ?? 1
   const pricing = (model.pricing || {}) as Record<string, any>
   const official = (model.official_pricing || {}) as Record<string, any>
   const intervals = normalizeIntervals(pricing)
@@ -247,6 +246,9 @@ export function adaptModel(
   const capabilities = deriveCapabilities(meta, { pricing, intervals })
   const tags = buildTags(capabilities, meta, { pricing, intervals })
   const billingMode = pricing.billing_mode || 'token'
+  let rate = group.user_rate_multiplier ?? group.rate_multiplier ?? 1
+  if (billingMode === 'image' && group.image_rate_independent) rate = group.image_rate_multiplier ?? 1
+  if (billingMode === 'video' && group.video_rate_independent) rate = group.video_rate_multiplier ?? 1
 
   return {
     key: `${group.id}:${model.platform}:${model.name}`,
