@@ -69,7 +69,7 @@
           <div class="inv-kpi-card-val">
             {{ formatCompactTokens(stats?.today_tokens ?? rangeTotals.tokens) }}
             <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
-              (累计 {{ formatCompactTokens(stats?.total_tokens ?? rangeTotals.tokens) }})
+              (历史累计 {{ formatCompactTokens(stats?.total_tokens ?? rangeTotals.tokens) }})
             </span>
           </div>
           <div class="inv-kpi-card-sub">
@@ -111,12 +111,12 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>账号池可用容量</span>
+            <span>账号池剩余窗口配额</span>
             <ChartHelpPopover
-              title="账号池在线状态与窗口余量"
-              what="汇总当前正常参与调度的账号数、5 小时与 7 日窗口剩余等价额度，以及可用并发通道上限。"
+              title="账号池在线状态与窗口剩余配额"
+              what="汇总当前正常参与调度的订阅账号数，以及 5 小时与 7 日免费刷新窗口内剩余的上游基础配额（与明细页「号池窗口消耗」同一把尺子）。"
               :how="[
-                '限流冷却账号会在窗口重置时间到达后自动恢复调度；',
+                '限流冷却账号会在 5 小时或 7 日窗口重置时刻到达后自动回满配额并恢复调度；',
                 '如出现 401 凭证异常账号，可点击进入账号池重新授权。',
               ]"
             />
@@ -124,7 +124,7 @@
           <div class="inv-kpi-card-val">
             {{ formatUsd(poolSummary.remaining5hUsd, 0) }}
             <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
-              / 7日余 {{ formatUsd(poolSummary.remaining7dUsd, 0) }}
+              (5h 剩余 · 7日余 {{ formatUsd(poolSummary.remaining7dUsd, 0) }})
             </span>
           </div>
           <div class="inv-kpi-card-sub">
@@ -139,7 +139,7 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>累计交付额度与成本</span>
+            <span>累计交付标准价 & 采购真钱</span>
             <router-link :to="COST_ANALYTICS_PATH" class="inv-link-action !text-xs">
               <span>成本台账 →</span>
             </router-link>
@@ -147,14 +147,14 @@
           <div class="inv-kpi-card-val">
             {{ formatUsd(ledgerReport.totalOfficialUsd, 0) }}
             <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
-              (今日 {{ formatUsd(stats?.today_cost ?? 0, 0) }})
+              (今日标准价 {{ formatUsd(stats?.today_cost ?? 0, 0) }})
             </span>
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--indigo"></span>
-            <span>采购台账 {{ formatCny(ledgerReport.totalCashCny, 0) }}</span>
+            <span>采购真钱 {{ formatCny(ledgerReport.totalCashCny, 0) }}</span>
             <span>·</span>
-            <span>单位成本 ¥{{ ledgerReport.accruedUnitCnyPerUsd.toFixed(3) }}/$1</span>
+            <span>真钱单价 ¥{{ ledgerReport.accruedUnitCnyPerUsd.toFixed(3) }}/$1</span>
           </div>
         </div>
       </section>
@@ -166,6 +166,14 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>{{ activeRange === '24h' ? '平台分时用量趋势' : '平台每日用量趋势' }}</span>
+              <ChartHelpPopover
+                title="平台流量与折前标准价走势"
+                what="展示所选周期内每小时（或每日）的总 Token 吞吐构成与折前官方 API 标准价走势。"
+                :how="[
+                  '「Token 用量」视图：深色柱段为纯新增输入与生成输出，浅色柱段为命中 Prompt 缓存的复用流量；',
+                  '「等价额度 ($)」视图：蓝色曲线为对应时段折算的折前官方 API 标准价值，柱高对应请求次数。',
+                ]"
+              />
               <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
                 区间合计 {{ formatCompactTokens(rangeTotals.tokens) }} Token ·
                 {{ rangeTotals.requests.toLocaleString() }} 次请求 ·
@@ -394,6 +402,15 @@
             <div class="inv-bento-head !mb-0">
               <div class="inv-bento-title">
                 <span>账号池运行状态</span>
+                <ChartHelpPopover
+                  title="账号池实时健康与代理状态"
+                  what="展示全池订阅账号当前处于正常调度、窗口限流冷却（到点自动恢复）与 401 凭证异常的实时分布。"
+                  :how="[
+                    '顶部三色比例条：绿色为健康在线、琥珀色为窗口冷却休息、红色为需重新授权；',
+                    '点击任意异常项可直接跳转「账号池态势」定位具体账号与静态住宅代理节点。',
+                  ]"
+                  align="right"
+                />
               </div>
               <router-link to="/admin/transparent-pool" class="inv-link-action !text-xs">
                 <span>账号池态势 →</span>
@@ -505,6 +522,14 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>用户用量排行</span>
+              <ChartHelpPopover
+                title="区间活跃客户用量排行"
+                what="按当前所选时间范围统计各客户的请求次数、总 Token、缓存读取量与折前官方标准价贡献占比。"
+                :how="[
+                  '支持按「Token 总量」或「折前标准价」排序；',
+                  '点击任意客户行可直接穿透跳转至「用量与排行」查看该客户的逐笔调用流水。',
+                ]"
+              />
               <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
                 ({{ activeRangeLabel }} · 点击用户可穿透查看明细)
               </span>
@@ -545,7 +570,7 @@
                   <th class="text-right">请求次数</th>
                   <th class="text-right">总 Token</th>
                   <th class="text-right hidden sm:table-cell">缓存读取</th>
-                  <th class="text-right">等价额度</th>
+                  <th class="text-right">折前标准价</th>
                   <th class="w-24 text-right hidden md:table-cell">用量占比</th>
                 </tr>
               </thead>
@@ -622,6 +647,14 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>模型用量分布</span>
+              <ChartHelpPopover
+                title="主力模型调用占比分布"
+                what="统计当前所选时间范围内各模型占全站 Token 与折前标准价的消耗结构。"
+                :how="[
+                  '便于识别主力高消耗模型（如旗舰推理或长上下文代码模型）并优化分组路由策略。',
+                ]"
+                align="right"
+              />
               <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
                 ({{ activeRangeLabel }})
               </span>

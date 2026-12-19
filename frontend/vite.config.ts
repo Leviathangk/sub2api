@@ -163,6 +163,14 @@ export default defineConfig(({ mode }) => {
         replacement: resolve(__dirname, 'src/custom/settings/AdminSettingsView.vue')
       },
       {
+        find: /^@\/views\/admin\/UsageView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/adminUsage/AdminUsageView.vue')
+      },
+      {
+        find: /^@\/components\/admin\/usage\/UsageStatsCards\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/adminUsage/UsageStatsCards.vue')
+      },
+      {
         find: /^@\/views\/user\/RedeemView\.vue$/,
         replacement: resolve(__dirname, 'src/custom/user/UserRedeemView.vue')
       },
@@ -208,6 +216,10 @@ export default defineConfig(({ mode }) => {
       {
         find: /^@\/views\/KeyUsageView\.vue$/,
         replacement: resolve(__dirname, 'src/custom/keyUsage/KeyUsageView.vue')
+      },
+      {
+        find: /^@\/views\/NotFoundView\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/layout/NotFoundView.vue')
       },
       { find: '@', replacement: resolve(__dirname, 'src') },
       // 使用 vue-i18n 运行时版本，避免 CSP unsafe-eval 问题；

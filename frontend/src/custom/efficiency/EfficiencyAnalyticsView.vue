@@ -149,6 +149,14 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>缓存命中率与单次请求成本趋势</span>
+              <ChartHelpPopover
+                title="缓存命中率与单次请求配额消耗耦合图"
+                what="折线（左轴 %）展示各时段上下文缓存命中率，柱状图（右轴 $/次）展示同一时段单次请求的平均窗口配额消耗。"
+                :how="[
+                  '两者呈显著反向关系：缓存命中率稳定在 85% 基准线以上时，单次请求配额消耗极低；',
+                  '若某时段出现红色高亮柱，代表有客户端未复用会话上下文，导致单次消耗脉冲式升高。',
+                ]"
+              />
             </div>
 
             <div class="hidden sm:flex items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
@@ -277,6 +285,15 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>上游异常重路由与容灾统计</span>
+              <ChartHelpPopover
+                title="网关自动故障转移与容灾屏障"
+                what="统计上游单账号发生的 429 限流、529 过载或网络超时次数，以及被网关底层跨号重试自动拦截恢复的次数。"
+                :how="[
+                  '「自动切换」代表网关在首字节返回前毫秒级改派池内其他健康账号，下游客户完全无感知；',
+                  '「零错误透传」代表上游波动被号池 100% 吸收，未造成任何客户端报错中断。',
+                ]"
+                align="right"
+              />
             </div>
             <span class="text-[11px] font-medium" style="color: var(--inv-emerald)">
               自动恢复率
@@ -329,6 +346,24 @@
             <div class="inv-bento-head">
               <div class="inv-bento-title">
                 <span>响应耗时分布与阶段拆解</span>
+                <ChartHelpPopover
+                  title="请求端到端耗时直方图与模型阶段拆解"
+                  what="上半部分展示全量请求落入不同耗时区间的占比柱状图与累积分布曲线 (CDF)；下半部分按主力模型拆解「首字推理等待」与「流式吐字生成」两段耗时。"
+                  :how="[
+                    '上方柱高表示落在该秒数区间的请求占比，蓝色平滑曲线从左到右累积至 100%；',
+                    '下方分段条：左侧深蓝段为首字等待 (TTFT)，右侧绿色段为流式生成耗时。',
+                  ]"
+                />
+              </div>
+              <div class="flex items-center gap-2 text-[10.5px]" style="color: var(--inv-muted)">
+                <span class="inline-flex items-center gap-1">
+                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-accent)"></span>
+                  <span>首字</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-emerald); opacity: 0.7"></span>
+                  <span>流式生成</span>
+                </span>
               </div>
             </div>
 
@@ -436,6 +471,19 @@
             <div class="inv-bento-head">
               <div class="inv-bento-title">
                 <span>上下文长度消耗结构</span>
+                <ChartHelpPopover
+                  title="不同上下文窗口长度的请求量 vs 配额消耗占比"
+                  what="按单次请求上下文长度分档（含 >272K 超长上下文加价档），对比其占总请求次数的比例与占总配额消耗的比例。"
+                  :how="[
+                    '每档左半灰条为「请求次数占比」，右半蓝/红条为「配额消耗占比」；',
+                    '>272K 超长请求通常次数占比不高，但因单价翻倍会消耗较高比例配额，引导客户开启上下文压缩可显著省流。',
+                  ]"
+                />
+              </div>
+              <div class="flex items-center gap-2 text-[10.5px]" style="color: var(--inv-muted)">
+                <span>左:请求占比</span>
+                <span>·</span>
+                <span>右:配额占比</span>
               </div>
             </div>
 
@@ -513,6 +561,15 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>客户端缓存效率分布</span>
+              <ChartHelpPopover
+                title="调用客户端类型的缓存复用表现"
+                what="按接入客户端（如 Codex CLI、Claude Code、OpenAI SDK 等）统计各自的上下文缓存命中率与单次请求平均配额消耗。"
+                :how="[
+                  '「高效」代表客户端正确携带多轮会话上下文标识，享受 90%+ 的 1 折缓存红利；',
+                  '若某客户端标记为「低缓存」，可提醒对应客户检查请求参数以降低双方额度损耗。',
+                ]"
+                align="right"
+              />
             </div>
           </div>
 

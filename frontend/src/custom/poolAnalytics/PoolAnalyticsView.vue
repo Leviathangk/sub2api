@@ -155,6 +155,15 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>窗口剩余额度与重置趋势</span>
+              <ChartHelpPopover
+                title="窗口剩余配额走势与重置恢复预测"
+                what="左侧实线展示过去实际剩余配额走势，右侧虚线与阴影带推演未来窗口剩余配额轨迹（结合当前消耗速率与各账号到点自动回满事件）。"
+                :how="[
+                  '蓝色虚线 (P50)：常规请求负载下的预期剩余配额走势；阴影下沿 (P90) 为突发高峰压力下的保守下限；',
+                  '底部绿色短柱：对应时刻有账号到达 5h/7d 重置点，自动回满并注入池中的配额脉冲；',
+                  '红色虚线（安全阈值）：只要预测下限始终位于红线上方，说明现有号池靠自动循环恢复即可平稳承载，无需额外补号。',
+                ]"
+              />
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
@@ -411,6 +420,16 @@
             <div class="inv-bento-head">
               <div class="inv-bento-title">
                 <span>账号额度饱和度分布</span>
+                <ChartHelpPopover
+                  title="账号池窗口饱和度分层"
+                  what="按每个账号当前窗口已用百分比，将全部账号划分为充裕、常规、高载、限流冷却与 401 凭证异常五档。"
+                  :how="[
+                    '充裕 / 常规负载占比越高，说明网关负载均衡越健康；',
+                    '限流冷却账号并非故障，到达窗口重置时刻后会自动清零回归充裕档；',
+                    '仅「凭证异常 (401)」需要人工重新登录授权或替换。',
+                  ]"
+                  align="right"
+                />
               </div>
               <router-link to="/admin/accounts" class="inv-link-action !text-xs">
                 <span>账号管理 →</span>
@@ -489,6 +508,15 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>窗口重置时间分布</span>
+              <ChartHelpPopover
+                title="窗口重置回满时间表（双轴叠柱图）"
+                what="展示未来 6 小时（或 7 日）内，各个时间段即将到点自动重置回满的窗口配额分布。"
+                :how="[
+                  '绿色实心柱（左轴）：当前已刷满暂停的「限流冷却账号」在该时段解封复活释放的配额；',
+                  '蓝色叠柱（左轴）：当前仍在线正常接流、已消耗部分配额的账号在该时段到点清空回满的配额；',
+                  '绿色阶梯虚线（右轴）：从现在起随时间推进累计回满的配额总额——阶梯爬升越快，说明号池配额恢复越密集。',
+                ]"
+              />
             </div>
 
             <div class="inv-segmented">
@@ -511,10 +539,45 @@
             </div>
           </div>
 
+          <!-- 明确图例 + 悬停时段读数 -->
+          <div class="inv-mini-readout justify-between">
+            <div v-if="activeSpecBucket" class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <strong style="color: var(--inv-ink)">{{ activeSpecBucket.label }}</strong>
+              <span>
+                单时段恢复
+                <strong style="color: var(--inv-ink)">+${{ activeSpecBucket.totalUnlockUsd.toFixed(0) }}</strong>
+              </span>
+              <span v-if="activeSpecBucket.cooldownUnlockUsd > 0" style="color: var(--inv-emerald)">
+                冷却解封 +${{ activeSpecBucket.cooldownUnlockUsd.toFixed(0) }}
+              </span>
+              <span v-if="activeSpecBucket.activeRefreshUsd > 0" style="color: var(--inv-accent)">
+                在线重置 +${{ activeSpecBucket.activeRefreshUsd.toFixed(0) }}
+              </span>
+              <span style="color: var(--inv-emerald)">
+                累计恢复 +${{ activeSpecBucket.cumulativeUsd.toFixed(0) }}
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 text-[11px]" style="color: var(--inv-muted)">
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-emerald)"></span>
+                <span>冷却号解封 (左轴)</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-accent); opacity: 0.75"></span>
+                <span>在线号重置 (左轴)</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-emerald)"></span>
+                <span>累计恢复总额 (右轴)</span>
+              </span>
+            </div>
+          </div>
+
           <div ref="specBoxRef" class="relative flex-1 min-h-[145px]">
             <svg
               class="w-full h-full overflow-visible select-none"
               :viewBox="`0 0 ${specBoxW} ${specBoxH}`"
+              @mouseleave="hoveredSpecIdx = null"
             >
               <line
                 :x1="spectrumGeom.left"
@@ -538,6 +601,7 @@
                 stroke="var(--inv-hairline)"
               />
 
+              <!-- 左轴：单时段柱高刻度 -->
               <text
                 :x="spectrumGeom.left - 8"
                 :y="spectrumGeom.top + 4"
@@ -559,7 +623,38 @@
                 $0
               </text>
 
+              <!-- 右轴：阶梯虚线对应的累计恢复总额刻度 -->
+              <text
+                :x="spectrumGeom.right + 6"
+                :y="spectrumGeom.top + 4"
+                text-anchor="start"
+                fill="var(--inv-emerald)"
+                font-size="10"
+                style="font-family: var(--inv-font-mono)"
+              >
+                累计+${{ spectrumGeom.maxCum }}
+              </text>
+              <text
+                :x="spectrumGeom.right + 6"
+                :y="spectrumGeom.bottom + 3"
+                text-anchor="start"
+                fill="var(--inv-faint)"
+                font-size="10"
+                style="font-family: var(--inv-font-mono)"
+              >
+                +$0
+              </text>
+
               <g v-for="b in spectrumGeom.bars" :key="b.index">
+                <rect
+                  v-if="hoveredSpecIdx === b.index"
+                  :x="b.slotX"
+                  :y="spectrumGeom.top"
+                  :width="b.slotW"
+                  :height="spectrumGeom.bottom - spectrumGeom.top"
+                  fill="var(--inv-accent-soft)"
+                  rx="3"
+                />
                 <rect
                   v-if="b.hCooldown > 0.5"
                   :x="b.x"
@@ -579,6 +674,15 @@
                   fill="var(--inv-accent)"
                   opacity="0.72"
                 />
+                <rect
+                  :x="b.slotX"
+                  :y="spectrumGeom.top"
+                  :width="b.slotW"
+                  :height="spectrumGeom.bottom - spectrumGeom.top + 8"
+                  fill="transparent"
+                  class="cursor-crosshair"
+                  @mouseenter="hoveredSpecIdx = b.index"
+                />
               </g>
 
               <path
@@ -588,6 +692,7 @@
                 stroke="var(--inv-emerald)"
                 stroke-width="1.6"
                 stroke-dasharray="3 2.5"
+                pointer-events="none"
               />
 
               <text
@@ -607,6 +712,7 @@
 
           <div class="inv-wave-footer">
             <template v-if="topResetWaves.length > 0">
+              <span class="text-[11px] mr-1" style="color: var(--inv-muted)">重点恢复波峰:</span>
               <span v-for="w in topResetWaves" :key="w.index" class="inv-wave-pill">
                 <span class="inv-dot inv-dot--emerald"></span>
                 <span class="font-mono font-medium" style="color: var(--inv-ink)">{{ w.label }}</span>
@@ -624,16 +730,58 @@
           <div class="inv-bento-head">
             <div class="inv-bento-title">
               <span>并发通道容量与请求负载趋势</span>
+              <ChartHelpPopover
+                title="并发通道天花板 vs 实际同时请求数"
+                what="对比号池健康账号提供的「最大同时并行通道数（顶部绿线）」与客户实际发起的「同时在途请求数（底部蓝线）」。"
+                :how="[
+                  '顶部绿色阶梯线（可用并发上限）：账号进入 429 冷却时会暂时摘除其并发路数（曲线下台阶），到点解封后自动加回（右侧阶梯回升）；',
+                  '底部深蓝实线 / 浅蓝虚线：实际平均同时在跑的请求路数与突发峰值包络；',
+                  '中间留白越大越好：代表并发通道余量极其宽裕、客户请求零排队（排队等待率 0.0%）；只有蓝线逼近顶部绿线时才需扩容并发。',
+                ]"
+                align="right"
+              />
             </div>
             <span class="text-[11px] tabular-nums" style="color: var(--inv-faint)">
               总配置并发 {{ queuing.configuredCeiling }} 路
             </span>
           </div>
 
+          <!-- 并发悬停读数条 -->
+          <div class="inv-mini-readout justify-between">
+            <div v-if="activeConcPoint" class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <strong style="color: var(--inv-ink)">
+                {{ activeConcPoint.label }}
+                <span v-if="activeConcPoint.isFuture" style="color: var(--inv-muted)">(预测)</span>
+              </strong>
+              <span>
+                可用上限
+                <strong style="color: var(--inv-emerald)">{{ activeConcPoint.effectiveCeiling }} 路</strong>
+              </span>
+              <span>
+                平均在途
+                <strong style="color: var(--inv-ink)">{{ activeConcPoint.meanInFlight.toFixed(1) }} 路</strong>
+              </span>
+              <span>
+                突发峰值
+                <strong style="color: var(--inv-accent)">{{ activeConcPoint.p95BurstInFlight.toFixed(1) }} 路</strong>
+              </span>
+              <span style="color: var(--inv-muted)">
+                空闲余量
+                {{
+                  Math.max(
+                    0,
+                    100 - (activeConcPoint.meanInFlight / Math.max(1, activeConcPoint.effectiveCeiling)) * 100,
+                  ).toFixed(1)
+                }}%
+              </span>
+            </div>
+          </div>
+
           <div ref="concBoxRef" class="relative flex-1 min-h-[145px]">
             <svg
               class="w-full h-full overflow-visible select-none"
               :viewBox="`0 0 ${concBoxW} ${concBoxH}`"
+              @mouseleave="hoveredConcIdx = null"
             >
               <line
                 :x1="concGeom.left"
@@ -669,6 +817,16 @@
               </text>
               <text
                 :x="concGeom.left - 8"
+                :y="(concGeom.top + concGeom.bottom) / 2 + 3"
+                text-anchor="end"
+                fill="var(--inv-faint)"
+                font-size="9.5"
+                style="font-family: var(--inv-font-mono)"
+              >
+                {{ Math.round(concGeom.maxSlots / 2) }}路
+              </text>
+              <text
+                :x="concGeom.left - 8"
                 :y="concGeom.bottom + 3"
                 text-anchor="end"
                 fill="var(--inv-faint)"
@@ -682,14 +840,14 @@
                 :d="concGeom.ceilingStepPath"
                 fill="none"
                 stroke="var(--inv-emerald)"
-                stroke-width="1.75"
+                stroke-width="1.85"
               />
               <path :d="concGeom.burstAreaPath" fill="var(--inv-accent-soft)" />
               <path
                 :d="concGeom.burstLinePath"
                 fill="none"
                 stroke="var(--inv-accent)"
-                stroke-opacity="0.45"
+                stroke-opacity="0.48"
                 stroke-width="1.2"
                 stroke-dasharray="3 3"
               />
@@ -710,6 +868,38 @@
                 stroke-opacity="0.22"
                 stroke-dasharray="3 3"
               />
+              <text
+                :x="concGeom.nowX"
+                :y="concGeom.top - 4"
+                text-anchor="middle"
+                fill="var(--inv-faint)"
+                font-size="9.5"
+              >
+                ← 历史实测 | 冷却恢复预测 →
+              </text>
+
+              <g v-if="concGeom.activeNode">
+                <line
+                  :x1="concGeom.activeNode.x"
+                  :y1="concGeom.top"
+                  :x2="concGeom.activeNode.x"
+                  :y2="concGeom.bottom"
+                  stroke="var(--inv-accent)"
+                  stroke-opacity="0.3"
+                />
+                <circle
+                  :cx="concGeom.activeNode.x"
+                  :cy="concGeom.activeNode.yCeil"
+                  r="3.2"
+                  fill="var(--inv-emerald)"
+                />
+                <circle
+                  :cx="concGeom.activeNode.x"
+                  :cy="concGeom.activeNode.yMean"
+                  r="3.2"
+                  fill="var(--inv-accent)"
+                />
+              </g>
 
               <text
                 v-for="xl in concGeom.xLabels"
@@ -723,6 +913,18 @@
               >
                 {{ xl.label }}
               </text>
+
+              <rect
+                v-for="hz in concGeom.hitZones"
+                :key="`chz-${hz.idx}`"
+                :x="hz.hitX"
+                :y="concGeom.top"
+                :width="hz.hitW"
+                :height="concGeom.bottom - concGeom.top + 8"
+                fill="transparent"
+                class="cursor-crosshair"
+                @mouseenter="hoveredConcIdx = hz.idx"
+              />
             </svg>
           </div>
 
@@ -792,6 +994,8 @@ const nowMs = ref(Date.now())
 const fluidMode = ref<'5h' | '7d'>('5h')
 const spectrumHorizon = ref<'6h' | '7d'>('6h')
 const hoveredFluidIdx = ref<number | null>(null)
+const hoveredSpecIdx = ref<number | null>(null)
+const hoveredConcIdx = ref<number | null>(null)
 
 const accounts = ref<AccountListItem[]>([])
 const usageByAccountId = ref<Record<string, AccountUsageInfo>>({})
@@ -874,6 +1078,14 @@ const topResetWaves = computed(() =>
     .slice(0, 4),
 )
 
+const activeSpecBucket = computed(() => {
+  const list = spectrumBuckets.value
+  if (hoveredSpecIdx.value !== null && list[hoveredSpecIdx.value]) {
+    return list[hoveredSpecIdx.value]
+  }
+  return topResetWaves.value[0] ?? list[list.length - 1] ?? null
+})
+
 const queuing = computed(() =>
   buildConcurrencyQueuingSeries({
     accounts: accounts.value,
@@ -886,6 +1098,14 @@ const queuing = computed(() =>
     nowMs: nowMs.value,
   }),
 )
+
+const activeConcPoint = computed(() => {
+  const pts = queuing.value.points
+  if (hoveredConcIdx.value !== null && pts[hoveredConcIdx.value]) {
+    return pts[hoveredConcIdx.value]
+  }
+  return pts.find((p) => p.isNow) ?? pts[0] ?? null
+})
 
 const distribution = computed(() =>
   analyzePoolDistribution(accounts.value, usageByAccountId.value, proxies.value, nowMs.value),
@@ -1044,8 +1264,8 @@ const spectrumGeom = computed(() => {
   const list = spectrumBuckets.value
   const W = Math.max(300, specBoxW.value)
   const H = Math.max(138, specBoxH.value)
-  const left = 42
-  const right = W - 14
+  const left = 40
+  const right = W - 56
   const top = 16
   const bottom = H - 24
   const w = Math.max(80, right - left)
@@ -1063,13 +1283,16 @@ const spectrumGeom = computed(() => {
   const barW = Math.max(6, Math.min(20, slotW * 0.58))
 
   const bars = list.map((b) => {
-    const cx = left + (b.index + 0.5) * slotW
+    const slotX = left + b.index * slotW
+    const cx = slotX + slotW * 0.5
     const hCool = (b.cooldownUnlockUsd / maxBar) * h
     const hRef = (b.activeRefreshUsd / maxBar) * h
     const yCooldown = bottom - hCool
     const yRefresh = yCooldown - hRef
     return {
       index: b.index,
+      slotX,
+      slotW,
       cx,
       x: cx - barW / 2,
       w: barW,
@@ -1152,6 +1375,21 @@ const concGeom = computed(() => {
   const nowIdx = pts.findIndex((p) => p.isNow)
   const nowX = xOf(nowIdx >= 0 ? nowIdx : 0)
 
+  const stepW = w / Math.max(1, pts.length - 1)
+  const hitZones = pts.map((_, idx) => ({
+    idx,
+    hitX: xOf(idx) - stepW / 2,
+    hitW: stepW,
+  }))
+  const activeNode =
+    hoveredConcIdx.value !== null && pts[hoveredConcIdx.value]
+      ? {
+          x: xOf(hoveredConcIdx.value),
+          yCeil: ySlot(pts[hoveredConcIdx.value].effectiveCeiling),
+          yMean: ySlot(pts[hoveredConcIdx.value].meanInFlight),
+        }
+      : null
+
   const xLabels = [0, Math.max(0, nowIdx), pts.length - 1]
     .filter((v, i, a) => a.indexOf(v) === i)
     .map((idx) => ({
@@ -1171,6 +1409,8 @@ const concGeom = computed(() => {
     burstLinePath,
     burstAreaPath,
     nowX,
+    hitZones,
+    activeNode,
     xLabels,
   }
 })
