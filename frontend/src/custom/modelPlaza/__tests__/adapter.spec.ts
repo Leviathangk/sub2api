@@ -116,6 +116,19 @@ describe('模型广场适配层', () => {
     expect(luna.serviceTiers?.flex_multiplier).toBe(0.5)
   })
 
+  it('新增图片模型使用静态目录说明', () => {
+    for (const name of [
+      'gpt-image-2.5-flare',
+      'gpt-image-2.5-sunburst',
+      'gpt-image-2.6-flare',
+      'gpt-image-2.6-sunburst'
+    ]) {
+      const meta = (catalog as Record<string, { description?: string }>)[name]
+      expect(meta?.description, name).toBeTruthy()
+      expect(meta?.description, name).not.toMatch(/暂无公开模型说明/)
+    }
+  })
+
   it('没有 models.dev 目录的模型正常降级', () => {
     const result = adaptPlazaResponse(samplePayload, catalog as any)
     const fallback = result.models[1]
