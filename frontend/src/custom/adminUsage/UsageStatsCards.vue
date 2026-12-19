@@ -130,12 +130,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watchEffect } from 'vue'
 import { RouterLink } from 'vue-router'
 import { adminAPI } from '@/api/admin'
 import type { AdminUsageStatsResponse } from '@/api/admin/usage'
 import type { UsageStatsResponse } from '@/types'
 import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
+import { adminUsageBridge } from './usageBridge'
 import {
   COST_ANALYTICS_PATH,
   evaluateLedgerWithTelemetry,
@@ -154,6 +155,12 @@ const props = withDefaults(
     strikeStandardCost: false,
   },
 )
+
+watchEffect(() => {
+  if (props.showAccountCost) {
+    adminUsageBridge.stats = (props.stats as AdminUsageStatsResponse | null) ?? null
+  }
+})
 
 const totalTokens = computed(() => Number(props.stats?.total_tokens || 0))
 const inputTokens = computed(() => Number(props.stats?.total_input_tokens || 0))

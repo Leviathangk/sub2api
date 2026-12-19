@@ -212,6 +212,8 @@
                   7 日窗口 (-2天/+7天)
                 </button>
               </div>
+
+              <ChartFullscreenButton />
             </div>
           </div>
 
@@ -431,9 +433,12 @@
                   align="right"
                 />
               </div>
-              <router-link to="/admin/accounts" class="inv-link-action !text-xs">
-                <span>账号管理 →</span>
-              </router-link>
+              <div class="flex items-center gap-2">
+                <router-link to="/admin/accounts" class="inv-link-action !text-xs">
+                  <span>账号管理 →</span>
+                </router-link>
+                <ChartFullscreenButton />
+              </div>
             </div>
 
             <div class="flex flex-col gap-2.5 mt-1">
@@ -519,23 +524,26 @@
               />
             </div>
 
-            <div class="inv-segmented">
-              <button
-                type="button"
-                class="inv-segmented-btn !py-0.5 !px-2.5 !text-[11px]"
-                :class="{ 'inv-segmented-btn--active': spectrumHorizon === '6h' }"
-                @click="spectrumHorizon = '6h'"
-              >
-                未来 6 小时
-              </button>
-              <button
-                type="button"
-                class="inv-segmented-btn !py-0.5 !px-2.5 !text-[11px]"
-                :class="{ 'inv-segmented-btn--active': spectrumHorizon === '7d' }"
-                @click="spectrumHorizon = '7d'"
-              >
-                未来 7 日
-              </button>
+            <div class="flex items-center gap-2">
+              <div class="inv-segmented">
+                <button
+                  type="button"
+                  class="inv-segmented-btn !py-0.5 !px-2.5 !text-[11px]"
+                  :class="{ 'inv-segmented-btn--active': spectrumHorizon === '6h' }"
+                  @click="spectrumHorizon = '6h'"
+                >
+                  未来 6 小时
+                </button>
+                <button
+                  type="button"
+                  class="inv-segmented-btn !py-0.5 !px-2.5 !text-[11px]"
+                  :class="{ 'inv-segmented-btn--active': spectrumHorizon === '7d' }"
+                  @click="spectrumHorizon = '7d'"
+                >
+                  未来 7 日
+                </button>
+              </div>
+              <ChartFullscreenButton />
             </div>
           </div>
 
@@ -741,9 +749,12 @@
                 align="right"
               />
             </div>
-            <span class="text-[11px] tabular-nums" style="color: var(--inv-faint)">
-              总配置并发 {{ queuing.configuredCeiling }} 路
-            </span>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] tabular-nums" style="color: var(--inv-faint)">
+                总配置并发 {{ queuing.configuredCeiling }} 路
+              </span>
+              <ChartFullscreenButton />
+            </div>
           </div>
 
           <!-- 并发悬停读数条 -->
@@ -967,6 +978,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
+import ChartFullscreenButton from '@/custom/shared/ChartFullscreenButton.vue'
 import { adminAPI } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import type { AccountListItem, AccountUsageInfo, Proxy, TrendDataPoint } from '@/types'

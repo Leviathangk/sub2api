@@ -167,11 +167,11 @@
             <div class="inv-bento-title">
               <span>{{ activeRange === '24h' ? '平台分时用量趋势' : '平台每日用量趋势' }}</span>
               <ChartHelpPopover
-                title="平台流量与折前标准价走势"
-                what="展示所选周期内每小时（或每日）的总 Token 吞吐构成与折前官方 API 标准价走势。"
+                title="平台流量与多口径成本走势"
+                what="展示所选周期内每小时（或每日）的总 Token 吞吐构成，以及「折前标准价 ($)」「客户实扣 ($)」与「采购真钱摊销 (¥)」三线对比走势。"
                 :how="[
-                  '「Token 用量」视图：深色柱段为纯新增输入与生成输出，浅色柱段为命中 Prompt 缓存的复用流量；',
-                  '「等价额度 ($)」视图：蓝色曲线为对应时段折算的折前官方 API 标准价值，柱高对应请求次数。',
+                  '「Token 用量」视图：深色柱段为新增输入与生成输出，浅色柱段为命中 Prompt 缓存的复用流量；',
+                  '「多口径成本 ($/¥)」视图：灰色虚线为折前官方标准价，蓝色实线为客户按分组折扣实扣金额，底部琥珀实线为买号+住宅 IP 真实人民币摊销成本（折合美元同比例绘制）。',
                 ]"
               />
               <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
@@ -197,13 +197,15 @@
                   :class="{ 'inv-segmented-btn--active': trendMetric === 'cost' }"
                   @click="trendMetric = 'cost'"
                 >
-                  等价额度 ($)
+                  多口径成本 ($/¥)
                 </button>
               </div>
 
               <router-link to="/admin/usage" class="inv-link-action !text-xs">
                 <span>用量与排行 →</span>
               </router-link>
+
+              <ChartFullscreenButton />
             </div>
           </div>
 
@@ -211,22 +213,39 @@
           <div class="inv-mini-readout justify-between">
             <div v-if="activeTrendPoint" class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
               <strong style="color: var(--inv-ink)">{{ activeTrendPoint.labelFull }}</strong>
-              <span>
-                总 Token
-                <strong style="color: var(--inv-ink)">
-                  {{ formatCompactTokens(activeTrendPoint.totalTokens) }}
-                </strong>
-              </span>
-              <span>
-                缓存读取 {{ formatCompactTokens(activeTrendPoint.raw.cache_read_tokens) }}
-                ({{ activeTrendPoint.cachePct.toFixed(1) }}%)
-              </span>
-              <span>
-                输入 {{ formatCompactTokens(activeTrendPoint.raw.input_tokens) }} / 输出
-                {{ formatCompactTokens(activeTrendPoint.raw.output_tokens) }}
-              </span>
-              <span>请求 {{ activeTrendPoint.raw.requests.toLocaleString() }} 次</span>
-              <span>等价额度 {{ formatUsd(activeTrendPoint.raw.cost) }}</span>
+              <template v-if="trendMetric === 'tokens'">
+                <span>
+                  总 Token
+                  <strong style="color: var(--inv-ink)">
+                    {{ formatCompactTokens(activeTrendPoint.totalTokens) }}
+                  </strong>
+                </span>
+                <span>
+                  缓存读取 {{ formatCompactTokens(activeTrendPoint.raw.cache_read_tokens) }}
+                  ({{ activeTrendPoint.cachePct.toFixed(1) }}%)
+                </span>
+                <span>
+                  输入 {{ formatCompactTokens(activeTrendPoint.raw.input_tokens) }} / 输出
+                  {{ formatCompactTokens(activeTrendPoint.raw.output_tokens) }}
+                </span>
+                <span>请求 {{ activeTrendPoint.raw.requests.toLocaleString() }} 次</span>
+                <span>折前标准 {{ formatUsd(activeTrendPoint.raw.cost) }}</span>
+              </template>
+              <template v-else>
+                <span>
+                  客户实扣
+                  <strong style="color: var(--inv-accent)">{{ formatUsd(activeTrendPoint.billedUsd) }}</strong>
+                </span>
+                <span>
+                  折前标准
+                  <strong style="color: var(--inv-ink)">{{ formatUsd(activeTrendPoint.raw.cost) }}</strong>
+                </span>
+                <span>
+                  采购真钱摊销
+                  <strong style="color: var(--inv-amber)">≈ {{ formatCny(activeTrendPoint.cashCny, 2) }}</strong>
+                </span>
+                <span>请求 {{ activeTrendPoint.raw.requests.toLocaleString() }} 次</span>
+              </template>
             </div>
             <div v-else style="color: var(--inv-faint)">暂无区间趋势数据</div>
 
@@ -248,6 +267,24 @@
                   style="background: var(--inv-accent-bright); opacity: 0.22"
                 ></span>
                 <span>缓存命中</span>
+              </span>
+            </div>
+            <div
+              v-else
+              class="hidden xl:flex items-center gap-3 text-[11px] shrink-0"
+              style="color: var(--inv-muted)"
+            >
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
+                <span>客户实扣 ($)</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-faint)"></span>
+                <span>折前标准价 ($)</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3" style="background: var(--inv-amber)"></span>
+                <span>采购真钱摊销 (¥)</span>
               </span>
             </div>
           </div>
@@ -308,29 +345,28 @@
               </template>
 
               <template v-else>
-                <defs>
-                  <linearGradient id="inv-ov-cost-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="var(--inv-accent-bright)" stop-opacity="0.22" />
-                    <stop offset="100%" stop-color="var(--inv-accent-bright)" stop-opacity="0.01" />
-                  </linearGradient>
-                </defs>
-                <rect
-                  v-for="pt in trafficGeom.points"
-                  :key="`cb-${pt.idx}`"
-                  :x="pt.x - trafficGeom.barW / 2"
-                  :y="pt.yReq"
-                  :width="trafficGeom.barW"
-                  :height="Math.max(2, trafficGeom.bottom - pt.yReq)"
-                  rx="2.5"
-                  fill="var(--inv-accent-bright)"
-                  opacity="0.16"
-                />
-                <path :d="trafficGeom.areaPath" fill="url(#inv-ov-cost-grad)" />
+                <path :d="trafficGeom.areaPath" fill="var(--inv-ink)" fill-opacity="0.03" />
+                <path :d="trafficGeom.marginAreaPath" fill="var(--inv-accent)" fill-opacity="0.1" />
                 <path
                   :d="trafficGeom.costPath"
                   fill="none"
+                  stroke="var(--inv-faint)"
+                  stroke-width="1.4"
+                  stroke-dasharray="4 3"
+                />
+                <path
+                  :d="trafficGeom.billedPath"
+                  fill="none"
                   stroke="var(--inv-accent)"
-                  stroke-width="2.1"
+                  stroke-width="2.15"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  :d="trafficGeom.cashPath"
+                  fill="none"
+                  stroke="var(--inv-amber)"
+                  stroke-width="1.85"
                   stroke-linecap="round"
                   stroke-linejoin="round"
                 />
@@ -347,15 +383,32 @@
                   stroke-opacity="0.24"
                   stroke-dasharray="3 3"
                 />
-                <circle
-                  v-if="trendMetric === 'cost'"
-                  :cx="activeTrendPoint.x"
-                  :cy="activeTrendPoint.yCost"
-                  r="4"
-                  fill="var(--inv-stage-bg)"
-                  stroke="var(--inv-accent)"
-                  stroke-width="2.2"
-                />
+                <template v-if="trendMetric === 'cost'">
+                  <circle
+                    :cx="activeTrendPoint.x"
+                    :cy="activeTrendPoint.yCost"
+                    r="3"
+                    fill="var(--inv-stage-bg)"
+                    stroke="var(--inv-faint)"
+                    stroke-width="1.6"
+                  />
+                  <circle
+                    :cx="activeTrendPoint.x"
+                    :cy="activeTrendPoint.yBilled"
+                    r="3.8"
+                    fill="var(--inv-accent)"
+                    stroke="var(--inv-stage-bg)"
+                    stroke-width="1.6"
+                  />
+                  <circle
+                    :cx="activeTrendPoint.x"
+                    :cy="activeTrendPoint.yCash"
+                    r="3.4"
+                    fill="var(--inv-amber)"
+                    stroke="var(--inv-stage-bg)"
+                    stroke-width="1.5"
+                  />
+                </template>
               </template>
 
               <!-- X 轴日期刻度 -->
@@ -412,9 +465,12 @@
                   align="right"
                 />
               </div>
-              <router-link to="/admin/transparent-pool" class="inv-link-action !text-xs">
-                <span>账号池态势 →</span>
-              </router-link>
+              <div class="flex items-center gap-2">
+                <router-link to="/admin/transparent-pool" class="inv-link-action !text-xs">
+                  <span>账号池态势 →</span>
+                </router-link>
+                <ChartFullscreenButton />
+              </div>
             </div>
 
             <!-- 账号状态比例条 -->
@@ -558,6 +614,8 @@
               <router-link to="/admin/usage" class="inv-link-action !text-xs">
                 <span>全部用户排行 →</span>
               </router-link>
+
+              <ChartFullscreenButton />
             </div>
           </div>
 
@@ -659,9 +717,12 @@
                 ({{ activeRangeLabel }})
               </span>
             </div>
-            <router-link to="/admin/usage" class="inv-link-action !text-xs">
-              <span>调用明细 →</span>
-            </router-link>
+            <div class="flex items-center gap-2">
+              <router-link to="/admin/usage" class="inv-link-action !text-xs">
+                <span>调用明细 →</span>
+              </router-link>
+              <ChartFullscreenButton />
+            </div>
           </div>
 
           <div v-if="topModels.length > 0" class="flex-1 flex flex-col justify-around gap-2.5 py-0.5">
@@ -714,6 +775,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
+import ChartFullscreenButton from '@/custom/shared/ChartFullscreenButton.vue'
 import { adminAPI } from '@/api/admin'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 import type {
@@ -921,6 +983,9 @@ const trafficGeom = computed(() => {
     return {
       points: [],
       costPath: '',
+      billedPath: '',
+      cashPath: '',
+      marginAreaPath: '',
       areaPath: '',
       xTicks: [],
       yTicks: [],
@@ -932,6 +997,10 @@ const trafficGeom = computed(() => {
     }
   }
 
+  const unitCny =
+    ledgerReport.value.accruedUnitCnyPerUsd > 0 ? ledgerReport.value.accruedUnitCnyPerUsd : 0.095
+  const fx = ledgerReport.value.fxCnyPerUsd || 7.25
+
   const totals = list.map(
     (d) =>
       d.total_tokens ||
@@ -941,7 +1010,7 @@ const trafficGeom = computed(() => {
         (d.cache_creation_tokens || 0),
   )
   const maxTokens = Math.max(1, ...totals)
-  const maxCost = Math.max(1, ...list.map((d) => d.cost || 0))
+  const maxCost = Math.max(0.5, ...list.map((d) => Math.max(d.cost || 0, d.actual_cost || 0))) * 1.08
   const maxReqs = Math.max(1, ...list.map((d) => d.requests || 0))
 
   const slotW = plotW / list.length
@@ -957,9 +1026,16 @@ const trafficGeom = computed(() => {
     const hCache = (cacheRead / maxTokens) * plotH
     const hFresh = (freshTokens / maxTokens) * plotH
 
+    const stdUsd = Math.max(0, d.cost || 0)
+    const billedUsd = Math.max(0, d.actual_cost || 0)
+    const cashCny = stdUsd * unitCny
+    const cashUsdEquiv = cashCny / fx
+
     const yTotalTop = bottom - hTotal
     const yCacheTop = bottom - hCache
-    const yCost = bottom - ((d.cost || 0) / maxCost) * plotH
+    const yCost = bottom - (stdUsd / maxCost) * plotH
+    const yBilled = bottom - (billedUsd / maxCost) * plotH
+    const yCash = bottom - (cashUsdEquiv / maxCost) * plotH
     const yReq = bottom - ((d.requests || 0) / maxReqs) * (plotH * 0.82)
     const cachePct = computeCacheHitPct(d.cache_read_tokens, d.input_tokens)
 
@@ -967,11 +1043,15 @@ const trafficGeom = computed(() => {
       idx: i,
       x,
       totalTokens,
+      billedUsd,
+      cashCny,
       hCache,
       hFresh,
       yTotalTop,
       yCacheTop,
       yCost,
+      yBilled,
+      yCash,
       yReq,
       cachePct,
       hitX: padLeft + slotW * i,
@@ -985,6 +1065,17 @@ const trafficGeom = computed(() => {
   const costPath = points
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yCost.toFixed(1)}`)
     .join(' ')
+  const billedPath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yBilled.toFixed(1)}`)
+    .join(' ')
+  const cashPath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yCash.toFixed(1)}`)
+    .join(' ')
+  const revCash = [...points]
+    .reverse()
+    .map((p) => `L ${p.x.toFixed(1)} ${p.yCash.toFixed(1)}`)
+    .join(' ')
+  const marginAreaPath = `${billedPath} ${revCash} Z`
   const areaPath = `${costPath} L ${points[points.length - 1].x.toFixed(1)} ${bottom} L ${points[0].x.toFixed(1)} ${bottom} Z`
 
   const maxTickCount = Math.min(points.length, W >= 860 ? 8 : 5)
@@ -1017,6 +1108,9 @@ const trafficGeom = computed(() => {
   return {
     points,
     costPath,
+    billedPath,
+    cashPath,
+    marginAreaPath,
     areaPath,
     xTicks,
     yTicks,

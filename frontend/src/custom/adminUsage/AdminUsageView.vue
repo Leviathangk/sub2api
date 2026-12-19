@@ -31,6 +31,16 @@
       </header>
     </Teleport>
 
+    <!-- 多口径成本与采购真钱变化趋势图：自动挂载在「时间范围 / 粒度」工具条正下方 -->
+    <Teleport v-if="costSlotEl" :to="costSlotEl">
+      <CostTrendChartCard
+        title="多口径成本与采购真钱变化趋势"
+        :trend-data="adminUsageBridge.trendData"
+        :loading="adminUsageBridge.trendLoading"
+        :period-totals="adminUsageBridge.stats"
+      />
+    </Teleport>
+
     <UpstreamAdminUsageView />
   </div>
 </template>
@@ -41,12 +51,15 @@ import { RouterLink } from 'vue-router'
 import UpstreamAdminUsageView from '../../views/admin/UsageView.vue'
 import { useStageMasthead } from '@/custom/layout/stageSlot'
 import { COST_ANALYTICS_PATH } from '@/custom/shared/costEngine'
+import CostTrendChartCard from '@/custom/shared/CostTrendChartCard.vue'
+import { adminUsageBridge } from './usageBridge'
 
 const rootRef = shallowRef<HTMLElement | null>(null)
+const costSlotEl = shallowRef<HTMLElement | null>(null)
 const target = useStageMasthead()
 const showCharts = ref(true)
 const modes = [
-  { label: '展开 4 维分布图', charts: true },
+  { label: '展开成本与分布图表', charts: true },
   { label: '收起图表 · 聚焦排行与流水', charts: false },
 ]
 
@@ -69,13 +82,33 @@ const TH_RENAMES: Record<string, string> = {
   Standard: 'Standard ($)',
 }
 
+function ensureCostChartSlot() {
+  const host = rootRef.value
+  if (!host) return
+  if (costSlotEl.value && host.contains(costSlotEl.value)) return
+
+  const chartsWrap = host.querySelector<HTMLElement>('.space-y-6 > .space-y-4')
+  if (!chartsWrap) return
+
+  const firstGrid = chartsWrap.querySelector<HTMLElement>(':scope > .grid')
+  const slot = document.createElement('div')
+  slot.className = 'inv-usage-cost-slot'
+  if (firstGrid) {
+    chartsWrap.insertBefore(slot, firstGrid)
+  } else {
+    chartsWrap.appendChild(slot)
+  }
+  costSlotEl.value = slot
+}
+
 function disambiguateLabels() {
   const host = rootRef.value
   if (!host) return
 
+  ensureCostChartSlot()
+
   // 1. 修正分布图表与排行/明细表头里容易误导的「实际 / 成本 / 标准 / 消费 / 费用」
   for (const th of host.querySelectorAll<HTMLElement>('th')) {
-    // 处理纯文本表头或带排序箭头的表头首文本节点
     for (const node of Array.from(th.childNodes)) {
       if (node.nodeType !== Node.TEXT_NODE || !node.textContent) continue
       const trimmed = node.textContent.trim()
@@ -107,11 +140,13 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   observer?.disconnect()
+  costSlotEl.value = null
 })
 </script>
 
 <style scoped>
-.inv-admin-usage.logs-only :deep(.space-y-6 > .space-y-4 > .grid) {
+.inv-admin-usage.logs-only :deep(.space-y-6 > .space-y-4 > .grid),
+.inv-admin-usage.logs-only :deep(.inv-usage-cost-slot) {
   display: none;
 }
 .inv-admin-usage :deep(.space-y-6 > * + *) {

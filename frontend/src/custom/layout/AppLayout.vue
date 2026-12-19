@@ -25,6 +25,9 @@
         </main>
       </div>
     </div>
+
+    <!-- 全局图表一键全屏宿主页（支持 Esc / 点击遮罩退出） -->
+    <ChartFullscreenHost />
   </div>
 </template>
 
@@ -37,6 +40,7 @@ import AppSidebar from '@/components/layout/AppSidebar.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import { INV_STAGE_MASTHEAD_KEY } from './stageSlot'
 import DomainSubNav from './DomainSubNav.vue'
+import ChartFullscreenHost from '@/custom/shared/ChartFullscreenHost.vue'
 
 const appStore = useAppStore()
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)

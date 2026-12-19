@@ -171,6 +171,10 @@ export default defineConfig(({ mode }) => {
         replacement: resolve(__dirname, 'src/custom/adminUsage/UsageStatsCards.vue')
       },
       {
+        find: /^@\/components\/charts\/TokenUsageTrend\.vue$/,
+        replacement: resolve(__dirname, 'src/custom/adminUsage/TokenUsageTrend.vue')
+      },
+      {
         find: /^@\/views\/user\/RedeemView\.vue$/,
         replacement: resolve(__dirname, 'src/custom/user/UserRedeemView.vue')
       },

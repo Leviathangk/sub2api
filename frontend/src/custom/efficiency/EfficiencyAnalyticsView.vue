@@ -159,22 +159,25 @@
               />
             </div>
 
-            <div class="hidden sm:flex items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
-              <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
-                <span>缓存命中率 (%)</span>
-              </span>
-              <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-rose)"></span>
-                <span>低缓存高消耗时段 ($/次)</span>
-              </span>
-              <span class="inline-flex items-center gap-1">
-                <span
-                  class="inline-block h-2 w-2 rounded-xs"
-                  style="background: var(--inv-faint); opacity: 0.45"
-                ></span>
-                <span>常规单次消耗 ($/次)</span>
-              </span>
+            <div class="flex items-center gap-2.5">
+              <div class="hidden sm:flex items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
+                <span class="inline-flex items-center gap-1">
+                  <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
+                  <span>缓存命中率 (%)</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-rose)"></span>
+                  <span>低缓存高消耗时段 ($/次)</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span
+                    class="inline-block h-2 w-2 rounded-xs"
+                    style="background: var(--inv-faint); opacity: 0.45"
+                  ></span>
+                  <span>常规单次消耗 ($/次)</span>
+                </span>
+              </div>
+              <ChartFullscreenButton />
             </div>
           </div>
 
@@ -295,15 +298,18 @@
                 align="right"
               />
             </div>
-            <span class="text-[11px] font-medium" style="color: var(--inv-emerald)">
-              自动恢复率
-              {{
-                (
-                  (failover.totalAbsorbedFaults / Math.max(1, failover.totalUpstreamFaults)) *
-                  100
-                ).toFixed(1)
-              }}%
-            </span>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-medium" style="color: var(--inv-emerald)">
+                自动恢复率
+                {{
+                  (
+                    (failover.totalAbsorbedFaults / Math.max(1, failover.totalUpstreamFaults)) *
+                    100
+                  ).toFixed(1)
+                }}%
+              </span>
+              <ChartFullscreenButton />
+            </div>
           </div>
 
           <div class="flex-1 flex flex-col justify-around gap-2">
@@ -364,6 +370,7 @@
                   <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-emerald); opacity: 0.7"></span>
                   <span>流式生成</span>
                 </span>
+                <ChartFullscreenButton />
               </div>
             </div>
 
@@ -484,6 +491,7 @@
                 <span>左:请求占比</span>
                 <span>·</span>
                 <span>右:配额占比</span>
+                <ChartFullscreenButton />
               </div>
             </div>
 
@@ -571,6 +579,7 @@
                 align="right"
               />
             </div>
+            <ChartFullscreenButton />
           </div>
 
           <div class="inv-table-wrap flex-1">
@@ -628,6 +637,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
+import ChartFullscreenButton from '@/custom/shared/ChartFullscreenButton.vue'
 import { adminAPI } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import type { AdminUsageLog, ModelStat, TrendDataPoint } from '@/types'

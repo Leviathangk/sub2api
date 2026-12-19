@@ -72,6 +72,12 @@ function resolveLegacyRedirect(pathname: string): string | null {
   if (clean === '/console' || clean.startsWith('/console/') || clean === '/panel') {
     return homeTarget.value
   }
+  if (clean === '/admin/cost') {
+    return '/admin/cost-analytics'
+  }
+  if (clean === '/admin/pool') {
+    return '/admin/pool-analytics'
+  }
   return null
 }
 

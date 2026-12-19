@@ -545,19 +545,22 @@
                 />
               </div>
 
-              <div class="hidden sm:flex items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
-                  <span>预期累计合同收入</span>
-                </span>
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-0.5 w-3" style="background: var(--inv-rose)"></span>
-                  <span>首月现金总投入（含补号）</span>
-                </span>
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-muted)"></span>
-                  <span>次月稳态运营成本</span>
-                </span>
+              <div class="flex items-center gap-2.5">
+                <div class="hidden sm:flex items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
+                  <span class="inline-flex items-center gap-1">
+                    <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
+                    <span>预期累计合同收入</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <span class="inline-block h-0.5 w-3" style="background: var(--inv-rose)"></span>
+                    <span>首月现金总投入（含补号）</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-muted)"></span>
+                    <span>次月稳态运营成本</span>
+                  </span>
+                </div>
+                <ChartFullscreenButton />
               </div>
             </div>
 
@@ -695,6 +698,7 @@
                     ]"
                   />
                 </div>
+                <ChartFullscreenButton />
               </div>
 
               <svg class="w-full h-[188px] overflow-visible select-none" viewBox="0 0 430 188">
@@ -774,6 +778,7 @@
                     align="right"
                   />
                 </div>
+                <ChartFullscreenButton />
               </div>
 
               <div class="flex flex-col gap-1.5">
@@ -838,23 +843,26 @@
               />
             </div>
 
-            <div class="inv-segmented" role="tablist">
-              <button
-                type="button"
-                class="inv-segmented-btn !py-1 !px-2.5 !text-xs"
-                :class="{ 'inv-segmented-btn--active': phaseMode === 'seat_monthly' }"
-                @click="phaseMode = 'seat_monthly'"
-              >
-                按席位包月报价
-              </button>
-              <button
-                type="button"
-                class="inv-segmented-btn !py-1 !px-2.5 !text-xs"
-                :class="{ 'inv-segmented-btn--active': phaseMode === 'usage_multiplier' }"
-                @click="phaseMode = 'usage_multiplier'"
-              >
-                按官方折扣月结
-              </button>
+            <div class="flex items-center gap-2">
+              <div class="inv-segmented" role="tablist">
+                <button
+                  type="button"
+                  class="inv-segmented-btn !py-1 !px-2.5 !text-xs"
+                  :class="{ 'inv-segmented-btn--active': phaseMode === 'seat_monthly' }"
+                  @click="phaseMode = 'seat_monthly'"
+                >
+                  按席位包月报价
+                </button>
+                <button
+                  type="button"
+                  class="inv-segmented-btn !py-1 !px-2.5 !text-xs"
+                  :class="{ 'inv-segmented-btn--active': phaseMode === 'usage_multiplier' }"
+                  @click="phaseMode = 'usage_multiplier'"
+                >
+                  按官方折扣月结
+                </button>
+              </div>
+              <ChartFullscreenButton />
             </div>
           </div>
 
@@ -906,8 +914,37 @@
         </div>
       </section>
 
-      <!-- ==================== 视图 3：采购成本台账与批次单位成本对比（宽屏 8 + 4 弹性铺满） ==================== -->
-      <section v-else class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-1 min-h-0">
+      <!-- ==================== 视图 3：每日成本与产出变化趋势 + 采购成本台账（宽屏全铺） ==================== -->
+      <template v-else>
+        <CostTrendChartCard
+          title="每日产出价值、客户实扣与采购真钱变化趋势"
+          :trend-data="costTrendPoints"
+          :loading="costTrendLoading"
+          :all-time-stats="stats"
+        >
+          <template #controls>
+            <div class="inv-segmented" role="tablist" aria-label="成本趋势周期">
+              <button
+                type="button"
+                class="inv-segmented-btn !py-0.5 !px-2.5 !text-[11px]"
+                :class="{ 'inv-segmented-btn--active': costTrendDays === 14 }"
+                @click="selectCostTrendDays(14)"
+              >
+                近 14 日
+              </button>
+              <button
+                type="button"
+                class="inv-segmented-btn !py-0.5 !px-2.5 !text-[11px]"
+                :class="{ 'inv-segmented-btn--active': costTrendDays === 30 }"
+                @click="selectCostTrendDays(30)"
+              >
+                近 30 日
+              </button>
+            </div>
+          </template>
+        </CostTrendChartCard>
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-1 min-h-0">
         <!-- 左 8 列：采购成本台账 -->
         <div class="inv-bento-card lg:col-span-8">
           <div class="inv-bento-head">
@@ -1035,6 +1072,7 @@
                 align="right"
               />
             </div>
+            <ChartFullscreenButton />
           </div>
 
           <div class="flex flex-col gap-2">
@@ -1083,6 +1121,7 @@
           </div>
         </div>
       </section>
+      </template>
 
       <!-- 录入新采购成本弹窗 -->
       <div
@@ -1192,9 +1231,11 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
+import ChartFullscreenButton from '@/custom/shared/ChartFullscreenButton.vue'
+import CostTrendChartCard from '@/custom/shared/CostTrendChartCard.vue'
 import { adminAPI } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
-import type { AccountListItem, AccountUsageInfo, DashboardStats } from '@/types'
+import type { AccountListItem, AccountUsageInfo, DashboardStats, TrendDataPoint } from '@/types'
 import {
   DEFAULT_FX_CNY_PER_USD,
   createDefaultCostLedger,
@@ -1242,6 +1283,9 @@ const tobConfig = reactive(loadToBScenarioFromStorage())
 const stats = ref<(DashboardStats & { uptime?: number }) | null>(null)
 const accounts = ref<AccountListItem[]>([])
 const usageMap = ref<Record<string, AccountUsageInfo>>({})
+const costTrendDays = ref<14 | 30>(14)
+const costTrendPoints = ref<TrendDataPoint[]>([])
+const costTrendLoading = ref(false)
 
 const draft = reactive<{
   category: LedgerCategory
@@ -1594,8 +1638,36 @@ function exportLedgerCsv() {
   URL.revokeObjectURL(url)
 }
 
+async function loadCostTrend(days: 14 | 30 = costTrendDays.value) {
+  if (!authStore.isAdmin) return
+  costTrendLoading.value = true
+  try {
+    const end = new Date()
+    const start = new Date(end.getTime() - (days - 1) * 24 * 3600 * 1000)
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const res = await adminAPI.dashboard.getUsageTrend({
+      start_date: fmt(start),
+      end_date: fmt(end),
+      granularity: 'day',
+    })
+    costTrendPoints.value = res?.trend ?? []
+  } catch {
+    costTrendPoints.value = []
+  } finally {
+    costTrendLoading.value = false
+  }
+}
+
+function selectCostTrendDays(days: 14 | 30) {
+  if (costTrendDays.value === days && costTrendPoints.value.length > 0) return
+  costTrendDays.value = days
+  void loadCostTrend(days)
+}
+
 async function loadLiveTelemetry() {
   if (!authStore.isAdmin) return
+  void loadCostTrend(costTrendDays.value)
   try {
     const [statsRes, accRes] = await Promise.allSettled([
       adminAPI.dashboard.getStats(),

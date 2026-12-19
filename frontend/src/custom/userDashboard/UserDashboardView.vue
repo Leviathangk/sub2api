@@ -119,7 +119,7 @@
       <!-- 主工作台双栏：左 62% 趋势曲线 + 右 38% 活跃密钥与一键接入 -->
       <section class="inv-dev-grid">
         <!-- 左 62%：调用与缓存趋势 -->
-        <div>
+        <div data-chart-card class="flex flex-col">
           <div class="inv-section-header">
             <div>
               <h2 class="inv-section-title">调用消耗与缓存效率趋势</h2>
@@ -128,7 +128,7 @@
                 {{ formatUsd(stats?.today_actual_cost ?? 0) }}
               </p>
             </div>
-            <div class="flex items-center gap-4 text-xs" style="color: var(--inv-muted)">
+            <div class="flex items-center gap-3 text-xs" style="color: var(--inv-muted)">
               <span class="inline-flex items-center gap-1.5">
                 <span class="inline-block h-0.5 w-3.5 rounded" style="background: var(--inv-accent)"></span>
                 <span>实扣消耗 ($)</span>
@@ -140,10 +140,11 @@
                 ></span>
                 <span>缓存命中 (%)</span>
               </span>
+              <ChartFullscreenButton />
             </div>
           </div>
 
-          <div ref="chartBox" class="relative mt-2 h-[clamp(220px,28vh,360px)]" @mouseleave="hoverIdx = null">
+          <div ref="chartBox" class="relative mt-2 flex-1 min-h-[220px] h-[clamp(220px,28vh,360px)]" @mouseleave="hoverIdx = null">
             <svg
               v-if="chartGeometry.points.length > 0"
               :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
@@ -418,6 +419,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useChartBox } from '@/custom/shared/useChartBox'
+import ChartFullscreenButton from '@/custom/shared/ChartFullscreenButton.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import { usageAPI, type UserDashboardStats } from '@/api/usage'
