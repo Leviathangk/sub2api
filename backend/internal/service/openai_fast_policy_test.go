@@ -312,9 +312,9 @@ func TestApplyOpenAIFastPolicyToBody_UserScopedRuleOverridesGlobalRule(t *testin
 func TestApplyOpenAIFastPolicyToBody_PriorityFilterLeavesUltrafast(t *testing.T) {
 	svc := newOpenAIGatewayServiceWithSettings(t, openAIFastFilterPriorityPolicy())
 	account := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
-	body := []byte(`{"model":"gpt-5.6-sol","service_tier":"ultrafast"}`)
+	body := []byte(`{"model":"gpt-6.1-sol","service_tier":"ultrafast"}`)
 
-	updated, err := svc.applyOpenAIFastPolicyToBody(context.Background(), account, "gpt-5.6-sol", body)
+	updated, err := svc.applyOpenAIFastPolicyToBody(context.Background(), account, "gpt-6.1-sol", body)
 	require.NoError(t, err)
 	require.Equal(t, OpenAIFastTierUltrafast, gjson.GetBytes(updated, "service_tier").String())
 }
@@ -725,7 +725,8 @@ func TestOpenAIGroupForcedServiceTier(t *testing.T) {
 	}
 }
 
-// 仅强制 Ultra Fast 的分组：不支持的模型保留客户端传入的档位（含省略）。
+// 仅强制 Ultra Fast 的分组：不支持的模型保留客户端传入的档位（含省略），
+// 但客户端显式传入的 ultrafast 会降级到 Fast。
 func TestApplyOpenAIFastPolicyToBody_GroupForceUltrafastSkipsUnsupportedModels(t *testing.T) {
 	svc := newOpenAIGatewayServiceWithSettings(t, DefaultOpenAIFastPolicySettings())
 	account := &Account{Platform: PlatformOpenAI, Type: AccountTypeOAuth}
@@ -737,7 +738,7 @@ func TestApplyOpenAIFastPolicyToBody_GroupForceUltrafastSkipsUnsupportedModels(t
 		{body: `{"model":"gpt-5.6-sol","input":"hi"}`, want: ""},
 		{body: `{"model":"gpt-5.6-sol","service_tier":"fast"}`, want: OpenAIFastTierPriority},
 		{body: `{"model":"gpt-5.6-sol","service_tier":"flex"}`, want: OpenAIFastTierFlex},
-		{body: `{"model":"gpt-5.6-sol","service_tier":"ultrafast"}`, want: OpenAIFastTierUltrafast},
+		{body: `{"model":"gpt-5.6-sol","service_tier":"ultrafast"}`, want: OpenAIFastTierPriority},
 	} {
 		updated, err := svc.applyOpenAIFastPolicyToBody(openAIUltrafastGroupContext(), account, "gpt-5.6-sol", []byte(tt.body))
 		require.NoError(t, err)

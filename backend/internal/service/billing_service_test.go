@@ -1752,7 +1752,7 @@ func TestCalculateCostWithServiceTier_Gpt54MiniPriorityFallsBackToTierMultiplier
 	require.InDelta(t, baseCost.TotalCost*2, priorityCost.TotalCost, 1e-10)
 }
 
-func TestCalculateCostWithServiceTier_Gpt54NanoFlexAppliesHalfMultiplier(t *testing.T) {
+func TestCalculateCostWithServiceTier_Gpt54NanoFlexFallsBackToStandard(t *testing.T) {
 	svc := newTestBillingService()
 	tokens := UsageTokens{InputTokens: 100, OutputTokens: 50, CacheCreationTokens: 40, CacheReadTokens: 20}
 
@@ -1762,11 +1762,12 @@ func TestCalculateCostWithServiceTier_Gpt54NanoFlexAppliesHalfMultiplier(t *test
 	flexCost, err := svc.CalculateCostWithServiceTier("gpt-5.4-nano", tokens, 1.0, "flex")
 	require.NoError(t, err)
 
-	require.InDelta(t, baseCost.InputCost*0.5, flexCost.InputCost, 1e-10)
-	require.InDelta(t, baseCost.OutputCost*0.5, flexCost.OutputCost, 1e-10)
-	require.InDelta(t, baseCost.CacheCreationCost*0.5, flexCost.CacheCreationCost, 1e-10)
-	require.InDelta(t, baseCost.CacheReadCost*0.5, flexCost.CacheReadCost, 1e-10)
-	require.InDelta(t, baseCost.TotalCost*0.5, flexCost.TotalCost, 1e-10)
+	// 官方 pricing.md 未开放 gpt-5.4-nano 的 Flex（仅 Batch），因此按 Standard 结算。
+	require.InDelta(t, baseCost.InputCost, flexCost.InputCost, 1e-10)
+	require.InDelta(t, baseCost.OutputCost, flexCost.OutputCost, 1e-10)
+	require.InDelta(t, baseCost.CacheCreationCost, flexCost.CacheCreationCost, 1e-10)
+	require.InDelta(t, baseCost.CacheReadCost, flexCost.CacheReadCost, 1e-10)
+	require.InDelta(t, baseCost.TotalCost, flexCost.TotalCost, 1e-10)
 }
 
 func TestCalculateCostWithServiceTier_PriorityFallsBackToTierMultiplierWithoutExplicitPriorityPrice(t *testing.T) {

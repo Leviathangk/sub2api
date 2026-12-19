@@ -88,6 +88,12 @@
                 <PlazaSectionTitle>计费</PlazaSectionTitle>
                 <PlazaPricingPanel :model="model" :token-unit="tokenUnit" />
               </section>
+              <section
+                v-if="model.serviceTiers"
+                class="bg-card/60 space-y-4 rounded-xl border p-4 shadow-sm"
+              >
+                <PlazaServiceTierPanel :model="model" />
+              </section>
               <PlazaModelInfoPanel :model="model" />
             </div>
 
@@ -115,6 +121,7 @@ import PlazaIcon from './PlazaIcon.vue'
 import PlazaModelInfoPanel from './PlazaModelInfoPanel.vue'
 import PlazaPricingPanel from './PlazaPricingPanel.vue'
 import PlazaSectionTitle from './PlazaSectionTitle.vue'
+import PlazaServiceTierPanel from './PlazaServiceTierPanel.vue'
 import PlazaVendorIcon from './PlazaVendorIcon.vue'
 
 const props = withDefaults(

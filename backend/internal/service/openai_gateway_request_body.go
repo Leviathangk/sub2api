@@ -2715,7 +2715,9 @@ func openAIGroupForcedServiceTier(ctx context.Context, account *Account, model s
 // applyOpenAIFastPolicyToBody applies the OpenAI fast policy to a raw request
 // body. When action=filter it removes the service_tier field; when
 // action=block it returns (body, *OpenAIFastBlockedError). On pass it
-// normalizes the service_tier value (e.g. client alias "fast" → "priority").
+// normalizes the service_tier value (e.g. client alias "fast" → "priority")
+// and applies model support fallback (unsupported ultrafast → priority when
+// Fast is defined, otherwise strip; unsupported flex → strip/Standard).
 // action=force_priority rewrites any matched known tier to "priority". Before
 // the global policy is evaluated, a trusted request Group with
 // ForceOpenAIFast enabled unconditionally sets service_tier to "priority";
@@ -2755,6 +2757,7 @@ func (s *OpenAIGatewayService) applyOpenAIFastPolicyToBody(ctx context.Context, 
 	if normTier == "" {
 		return body, nil
 	}
+	effectiveTier := normalizeOpenAIServiceTierForModel(model, normTier)
 	action, errMsg := s.evaluateOpenAIFastPolicy(ctx, account, model, normTier)
 	switch action {
 	case BetaPolicyActionBlock:
@@ -2776,11 +2779,18 @@ func (s *OpenAIGatewayService) applyOpenAIFastPolicyToBody(ctx context.Context, 
 		}
 		return updated, nil
 	default:
-		// pass：把别名（如 "fast"）写回为规范值（"priority"）。
-		if normTier == rawTier {
+		// pass：不支持的档位降级/移除；支持的别名（如 "fast"）写回规范值（"priority"）。
+		if effectiveTier == "" {
+			trimmed, err := sjson.DeleteBytes(body, "service_tier")
+			if err != nil {
+				return body, fmt.Errorf("strip unsupported service_tier from body: %w", err)
+			}
+			return trimmed, nil
+		}
+		if effectiveTier == rawTier {
 			return body, nil
 		}
-		updated, err := sjson.SetBytes(body, "service_tier", normTier)
+		updated, err := sjson.SetBytes(body, "service_tier", effectiveTier)
 		if err != nil {
 			return body, fmt.Errorf("normalize service_tier on pass: %w", err)
 		}
@@ -2909,6 +2919,7 @@ func (s *OpenAIGatewayService) applyOpenAIFastPolicyToWSResponseCreate(
 	if normTier == "" {
 		return frame, nil, nil
 	}
+	effectiveTier := normalizeOpenAIServiceTierForModel(model, normTier)
 	action, errMsg := s.evaluateOpenAIFastPolicy(ctx, account, model, normTier)
 	switch action {
 	case BetaPolicyActionBlock:
@@ -2930,10 +2941,17 @@ func (s *OpenAIGatewayService) applyOpenAIFastPolicyToWSResponseCreate(
 		}
 		return updated, nil, nil
 	default:
-		if normTier == rawTier {
+		if effectiveTier == "" {
+			trimmed, err := sjson.DeleteBytes(frame, "service_tier")
+			if err != nil {
+				return frame, nil, fmt.Errorf("strip unsupported service_tier in ws frame: %w", err)
+			}
+			return trimmed, nil, nil
+		}
+		if effectiveTier == rawTier {
 			return frame, nil, nil
 		}
-		updated, err := sjson.SetBytes(frame, "service_tier", normTier)
+		updated, err := sjson.SetBytes(frame, "service_tier", effectiveTier)
 		if err != nil {
 			return frame, nil, fmt.Errorf("normalize service_tier in ws frame: %w", err)
 		}

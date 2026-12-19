@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 )
 
 // PlazaOfficialPricing 模型广场展示用的官方参考价（USD per token），与计费同源：
@@ -20,12 +23,28 @@ type PlazaOfficialPricing struct {
 	Intervals []PricingInterval
 }
 
+// PlazaServiceTierPolicy 模型详情页展示的服务档位规则，与请求归一和计费共用同一套模型判定。
+type PlazaServiceTierPolicy struct {
+	FastSupported              bool    `json:"fast_supported"`
+	FastMultiplier             float64 `json:"fast_multiplier,omitempty"`
+	UltrafastSupported         bool    `json:"ultrafast_supported"`
+	UltrafastMultiplier        float64 `json:"ultrafast_multiplier,omitempty"`
+	UltrafastRegularMultiplier float64 `json:"ultrafast_regular_multiplier,omitempty"`
+	UltrafastPromo             bool    `json:"ultrafast_promo,omitempty"`
+	UltrafastFallback          string  `json:"ultrafast_fallback,omitempty"` // priority | standard
+	FlexSupported              bool    `json:"flex_supported"`
+	FlexMultiplier             float64 `json:"flex_multiplier,omitempty"`
+	FlexFallback               string  `json:"flex_fallback,omitempty"` // standard
+}
+
 // PlazaModel 模型广场中单个模型条目：按实收口径合成的展示定价 + 官方参考价。
 type PlazaModel struct {
 	Name            string
 	Platform        string
 	Pricing         *ChannelModelPricing
 	OfficialPricing *PlazaOfficialPricing
+	// ServiceTiers 仅 OpenAI 文本模型返回；图片模型和未知模型为 nil。
+	ServiceTiers *PlazaServiceTierPolicy
 	// LongContextBasis 多档时的计价基准（整单 / 仅超出部分），单档为空。
 	LongContextBasis ContextPricingBasis
 	// TimePricing 计费会生效的分时倍率时段；无分时为 nil。
@@ -199,6 +218,7 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 	}
 
 	officialMemo := make(map[string]*PlazaOfficialPricing)
+	now := timezone.Now()
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
 		pg := byGroup[gid]
@@ -215,6 +235,9 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		for j := range pg.Models {
 			s.fillDisplayPricing(ctx, &pg.Models[j], g)
 			pg.Models[j].OfficialPricing = s.lookupOfficialPricing(ctx, pg.Models[j].Name, officialMemo)
+			if pg.Models[j].Platform == PlatformOpenAI {
+				pg.Models[j].ServiceTiers = plazaServiceTierPolicy(pg.Models[j].Name, now)
+			}
 		}
 		out = append(out, *pg)
 	}
@@ -345,6 +368,39 @@ func plazaImageDisplayPricing(p *ChannelModelPricing, g *Group) *ChannelModelPri
 		})
 	}
 	return &clone
+}
+
+// plazaServiceTierPolicy 生成模型详情的服务档位说明，判定复用请求归一与计费函数。
+func plazaServiceTierPolicy(modelName string, at time.Time) *PlazaServiceTierPolicy {
+	if IsGPTImageGenerationModel(modelName) {
+		return nil
+	}
+	normalized := normalizeKnownOpenAICodexModel(modelName)
+	if normalized == "" {
+		return nil
+	}
+	policy := &PlazaServiceTierPolicy{}
+	if ratio := openAIModelFastPricingRatio(normalized); ratio > 0 {
+		policy.FastSupported = true
+		policy.FastMultiplier = ratio
+	}
+	if openAIModelSupportsUltrafast(modelName) {
+		policy.UltrafastSupported = true
+		policy.UltrafastMultiplier = openAIUltrafastMultiplier(normalized, at)
+		policy.UltrafastRegularMultiplier = 6
+		policy.UltrafastPromo = policy.UltrafastMultiplier < policy.UltrafastRegularMultiplier
+	} else if policy.FastSupported {
+		policy.UltrafastFallback = "priority"
+	} else {
+		policy.UltrafastFallback = "standard"
+	}
+	if openAIModelSupportsFlex(modelName) {
+		policy.FlexSupported = true
+		policy.FlexMultiplier = 0.5
+	} else {
+		policy.FlexFallback = "standard"
+	}
+	return policy
 }
 
 // lookupOfficialPricing 查询模型的官方参考价（与计费同源：LiteLLM → 内置兜底 → 模型策略），

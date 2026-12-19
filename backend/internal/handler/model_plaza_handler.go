@@ -63,12 +63,28 @@ type modelPlazaTimePricing struct {
 	Periods      []modelPlazaTimePricingPeriod `json:"periods"`
 }
 
+// modelPlazaServiceTierPolicy 模型详情页展示的服务档位规则（与计费/请求归一同一套判定）。
+type modelPlazaServiceTierPolicy struct {
+	FastSupported              bool    `json:"fast_supported"`
+	FastMultiplier             float64 `json:"fast_multiplier,omitempty"`
+	UltrafastSupported         bool    `json:"ultrafast_supported"`
+	UltrafastMultiplier        float64 `json:"ultrafast_multiplier,omitempty"`
+	UltrafastRegularMultiplier float64 `json:"ultrafast_regular_multiplier,omitempty"`
+	UltrafastPromo             bool    `json:"ultrafast_promo,omitempty"`
+	UltrafastFallback          string  `json:"ultrafast_fallback,omitempty"`
+	FlexSupported              bool    `json:"flex_supported"`
+	FlexMultiplier             float64 `json:"flex_multiplier,omitempty"`
+	FlexFallback               string  `json:"flex_fallback,omitempty"`
+}
+
 // modelPlazaModel 广场模型条目：实收口径展示定价（白名单形态）+ 官方参考价。
 type modelPlazaModel struct {
 	Name            string                     `json:"name"`
 	Platform        string                     `json:"platform"`
 	Pricing         *userSupportedModelPricing `json:"pricing"`
 	OfficialPricing *modelPlazaOfficialPricing `json:"official_pricing"`
+	// ServiceTiers 仅 OpenAI 文本模型返回。
+	ServiceTiers *modelPlazaServiceTierPolicy `json:"service_tiers,omitempty"`
 	// LongContextBasis 多档时的计价基准："whole_request"（整单按档）| "marginal"（仅超出部分）。
 	LongContextBasis string `json:"long_context_basis,omitempty"`
 	// TimePricing 分时倍率时段，落在时段内的请求整单乘倍率；无分时省略。
@@ -207,6 +223,7 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64) mo
 			Platform:         m.Platform,
 			Pricing:          toUserPricing(m.Pricing),
 			OfficialPricing:  toModelPlazaOfficialPricing(m.OfficialPricing),
+			ServiceTiers:     toModelPlazaServiceTierPolicy(m.ServiceTiers),
 			LongContextBasis: string(m.LongContextBasis),
 			TimePricing:      toModelPlazaTimePricing(m.TimePricing),
 		})
@@ -250,6 +267,25 @@ func toModelPlazaTimePricing(p *service.TimePricingSchedule) *modelPlazaTimePric
 		})
 	}
 	return &modelPlazaTimePricing{Timezone: p.Timezone, WeekdaysOnly: p.WeekdaysOnly, Periods: periods}
+}
+
+// toModelPlazaServiceTierPolicy 转换服务档位规则；nil 透传（JSON 省略）。
+func toModelPlazaServiceTierPolicy(p *service.PlazaServiceTierPolicy) *modelPlazaServiceTierPolicy {
+	if p == nil {
+		return nil
+	}
+	return &modelPlazaServiceTierPolicy{
+		FastSupported:              p.FastSupported,
+		FastMultiplier:             p.FastMultiplier,
+		UltrafastSupported:         p.UltrafastSupported,
+		UltrafastMultiplier:        p.UltrafastMultiplier,
+		UltrafastRegularMultiplier: p.UltrafastRegularMultiplier,
+		UltrafastPromo:             p.UltrafastPromo,
+		UltrafastFallback:          p.UltrafastFallback,
+		FlexSupported:              p.FlexSupported,
+		FlexMultiplier:             p.FlexMultiplier,
+		FlexFallback:               p.FlexFallback,
+	}
 }
 
 // toModelPlazaOfficialPricing 转换官方参考价；nil 透传（前端显示 "-"）。

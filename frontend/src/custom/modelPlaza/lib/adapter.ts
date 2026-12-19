@@ -2,7 +2,12 @@
  * 把 sub2api /api/v1/model-plaza 的响应适配成页面模型列表。
  * 价格永远来自接口实时数据；静态目录只补描述、上下文、模态等元数据。
  */
-import type { ModelPlazaGroup, ModelPlazaResponse, PlazaModel } from '@/api/modelPlaza'
+import type {
+  ModelPlazaGroup,
+  ModelPlazaResponse,
+  PlazaModel,
+  PlazaServiceTierPolicy
+} from '@/api/modelPlaza'
 import { CAPABILITY_LABELS, formatTokenCount, modalityLabel } from './format'
 
 export interface CatalogEntry {
@@ -60,6 +65,7 @@ export interface AdaptedModel {
   longContextPricingEnabled: boolean
   longContextBasis: string | null
   timePricing: PlazaModel['time_pricing'] | null
+  serviceTiers: PlazaServiceTierPolicy | null
   billingMode: string
   pricing: Record<string, any>
   officialPricing: Record<string, any>
@@ -258,6 +264,7 @@ export function adaptModel(
     longContextPricingEnabled: Boolean(group.long_context_pricing_enabled),
     longContextBasis: model.long_context_basis || null,
     timePricing: model.time_pricing || null,
+    serviceTiers: model.service_tiers || null,
     billingMode,
     pricing,
     officialPricing: official,

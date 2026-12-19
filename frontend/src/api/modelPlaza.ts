@@ -44,12 +44,30 @@ export interface PlazaTimePricing {
   periods: PlazaTimePricingPeriod[]
 }
 
+/** 模型详情页展示的服务档位规则（与请求归一和计费同一套判定）。 */
+export interface PlazaServiceTierPolicy {
+  fast_supported: boolean
+  fast_multiplier?: number
+  ultrafast_supported: boolean
+  ultrafast_multiplier?: number
+  ultrafast_regular_multiplier?: number
+  ultrafast_promo?: boolean
+  /** 传入不支持的 ultrafast 后实际结算档位：priority（Fast）或 standard。 */
+  ultrafast_fallback?: 'priority' | 'standard'
+  flex_supported: boolean
+  flex_multiplier?: number
+  /** 传入不支持的 flex 后实际结算档位：standard。 */
+  flex_fallback?: 'standard'
+}
+
 export interface PlazaModel {
   name: string
   platform: string
   /** 实收口径的展示定价：档位可提供绝对单价或相对基础价倍率；均为标准时段价。 */
   pricing: UserSupportedModelPricing | null
   official_pricing: PlazaOfficialPricing | null
+  /** 仅 OpenAI 文本模型返回。 */
+  service_tiers?: PlazaServiceTierPolicy
   /** 仅多档模型返回。 */
   long_context_basis?: PlazaLongContextBasis
   /** 仅配置了分时倍率的模型返回。 */

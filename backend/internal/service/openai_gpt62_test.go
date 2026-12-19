@@ -120,7 +120,7 @@ func TestGPT62PricingAtRequestTime(t *testing.T) {
 						tier  string
 						at    time.Time
 						ratio float64
-					}{{"", before, 1}, {"priority", before, 2}, {"flex", before, 0.5}, {"ultrafast", before, 3}, {"ultrafast", after, 6}, {"ultrafast", before, 3}} {
+					}{{"", before, 1}, {"priority", before, 2}, {"flex", before, 1}, {"ultrafast", before, 3}, {"ultrafast", after, 6}, {"ultrafast", before, 3}} {
 						input.ServiceTier = tc.tier
 						input.PricingAt = tc.at
 						cost, err := svc.CalculateCostUnified(input)

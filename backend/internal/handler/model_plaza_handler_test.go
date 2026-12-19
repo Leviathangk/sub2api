@@ -160,6 +160,38 @@ func TestToModelPlazaOfficialPricing_NilPassthrough(t *testing.T) {
 	require.Nil(t, toModelPlazaOfficialPricing(nil))
 }
 
+func TestToModelPlazaGroupDTO_ServiceTiers(t *testing.T) {
+	g := service.PlazaGroup{
+		ID: 2, Name: "Codex-Pro", Platform: "openai", RateMultiplier: 0.3,
+		Models: []service.PlazaModel{
+			{
+				Name: "gpt-5.6-sol", Platform: "openai",
+				ServiceTiers: &service.PlazaServiceTierPolicy{
+					FastSupported: true, FastMultiplier: 2,
+					UltrafastSupported: false, UltrafastFallback: "priority",
+					FlexSupported: true, FlexMultiplier: 0.5,
+				},
+			},
+			{Name: "gpt-image-2", Platform: "openai"},
+		},
+	}
+	dto := toModelPlazaGroupDTO(&g, nil)
+	raw, err := json.Marshal(dto)
+	require.NoError(t, err)
+	var decoded struct {
+		Models []map[string]any `json:"models"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &decoded))
+	require.Len(t, decoded.Models, 2)
+	tiers, ok := decoded.Models[0]["service_tiers"].(map[string]any)
+	require.True(t, ok, "OpenAI 文本模型应输出 service_tiers")
+	require.Equal(t, true, tiers["fast_supported"])
+	require.Equal(t, "priority", tiers["ultrafast_fallback"])
+	require.Equal(t, true, tiers["flex_supported"])
+	_, hasTiers := decoded.Models[1]["service_tiers"]
+	require.False(t, hasTiers, "无档位说明的模型应省略 service_tiers")
+}
+
 func TestToModelPlazaGroupDTO_LongContextTiersAndBasis(t *testing.T) {
 	maxTokens := 272000
 	g := service.PlazaGroup{

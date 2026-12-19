@@ -67,7 +67,15 @@ const samplePayload = {
               }
             ]
           },
-          long_context_basis: 'whole_request'
+          long_context_basis: 'whole_request',
+          service_tiers: {
+            fast_supported: true,
+            fast_multiplier: 2,
+            ultrafast_supported: false,
+            ultrafast_fallback: 'priority',
+            flex_supported: true,
+            flex_multiplier: 0.5
+          }
         },
         {
           name: 'codex-auto-review',
@@ -103,6 +111,9 @@ describe('模型广场适配层', () => {
     expect(luna.intervals).toHaveLength(2)
     expect(firstTier(luna).inputPrice).toBe(1e-7)
     expect(firstOfficialTier(luna).inputPrice).toBe(1e-7)
+    expect(luna.serviceTiers?.fast_multiplier).toBe(2)
+    expect(luna.serviceTiers?.ultrafast_fallback).toBe('priority')
+    expect(luna.serviceTiers?.flex_multiplier).toBe(0.5)
   })
 
   it('没有 models.dev 目录的模型正常降级', () => {

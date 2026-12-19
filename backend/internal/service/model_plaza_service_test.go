@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/stretchr/testify/require"
@@ -581,4 +582,57 @@ func TestListGroups_TimePricingPassthrough(t *testing.T) {
 	require.InDelta(t, 0.5, m.TimePricing.Periods[0].Multiplier, 1e-12)
 	// 展示单价为标准时段价
 	require.InDelta(t, 0.28e-6, *m.Pricing.InputPrice, 1e-15)
+}
+
+func TestPlazaServiceTierPolicyMatchesModelSupport(t *testing.T) {
+	before := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	after := time.Date(2027, 3, 2, 0, 0, 0, 0, time.UTC)
+
+	// GPT-6.2 Sol：支持 Ultrafast 促销 3x，之后恢复 6x；不支持 Flex。
+	sol := plazaServiceTierPolicy("gpt-6.2-sol", before)
+	require.NotNil(t, sol)
+	require.True(t, sol.FastSupported)
+	require.InDelta(t, 2, sol.FastMultiplier, 1e-9)
+	require.True(t, sol.UltrafastSupported)
+	require.InDelta(t, 3, sol.UltrafastMultiplier, 1e-9)
+	require.InDelta(t, 6, sol.UltrafastRegularMultiplier, 1e-9)
+	require.True(t, sol.UltrafastPromo)
+	require.False(t, sol.FlexSupported)
+	require.Equal(t, "standard", sol.FlexFallback)
+
+	solAfter := plazaServiceTierPolicy("gpt-6.2-sol", after)
+	require.InDelta(t, 6, solAfter.UltrafastMultiplier, 1e-9)
+	require.False(t, solAfter.UltrafastPromo)
+
+	// GPT-5.6 Sol：不支持 Ultrafast，降级到 Fast；支持 Flex。
+	gpt56 := plazaServiceTierPolicy("gpt-5.6-sol", before)
+	require.NotNil(t, gpt56)
+	require.False(t, gpt56.UltrafastSupported)
+	require.Equal(t, "priority", gpt56.UltrafastFallback)
+	require.True(t, gpt56.FlexSupported)
+	require.InDelta(t, 0.5, gpt56.FlexMultiplier, 1e-9)
+
+	// GPT-6.3 Astra：不支持 Ultrafast / Flex，但支持 Fast。
+	gpt63 := plazaServiceTierPolicy("gpt-6.3-astra", before)
+	require.NotNil(t, gpt63)
+	require.False(t, gpt63.UltrafastSupported)
+	require.Equal(t, "priority", gpt63.UltrafastFallback)
+	require.False(t, gpt63.FlexSupported)
+
+	// 图片模型不展示文本服务档位。
+	require.Nil(t, plazaServiceTierPolicy("gpt-image-2.6-flare", before))
+}
+
+func TestListGroups_OpenAIModelsIncludeServiceTierPolicy(t *testing.T) {
+	ch := plazaPricedChannel(1, "ch", []int64{10}, PlatformOpenAI, "gpt-5.6-sol", "gpt-image-2")
+	groups := []Group{{ID: 10, Name: "g", Platform: PlatformOpenAI, RateMultiplier: 1}}
+	out, err := newPlazaService([]Channel{ch}, groups, nil).ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	byName := map[string]PlazaModel{}
+	for _, m := range out[0].Models {
+		byName[m.Name] = m
+	}
+	require.NotNil(t, byName["gpt-5.6-sol"].ServiceTiers)
+	require.Nil(t, byName["gpt-image-2"].ServiceTiers)
 }
