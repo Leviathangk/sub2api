@@ -19,19 +19,16 @@
         </div>
       </div>
 
-      <!-- 右侧：一键复制网关地址 + 公告 + 语言 + 静默余额 + 用户头像菜单 -->
+      <!-- 右侧：默认 API 端点 + 公告 + 语言 + 静默余额 + 用户头像菜单 -->
       <div class="flex shrink-0 items-center gap-2 sm:gap-3">
-        <button
-          v-if="user"
-          type="button"
-          class="inv-endpoint-pill hidden md:inline-flex"
-          :title="`点击复制 API Base URL: ${gatewayEndpoint}`"
-          @click="copyEndpoint"
-        >
-          <span class="inv-dot inv-dot--emerald"></span>
-          <span class="inv-endpoint-text">{{ gatewayEndpoint }}</span>
-          <span class="inv-endpoint-copy">{{ copied ? '已复制' : '⧉' }}</span>
-        </button>
+        <div v-if="user" class="hidden md:flex">
+          <EndpointChip
+            name="API 端点"
+            badge="默认"
+            :endpoint="gatewayEndpoint"
+            dot
+          />
+        </div>
 
         <AnnouncementBell v-if="user" />
 
@@ -154,6 +151,7 @@ import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMi
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { sanitizeUrl } from '@/utils/url'
 import { apiEndpoint, INVERGE_BRAND } from '@/custom/shared/brand'
+import EndpointChip from '@/custom/shared/EndpointChip.vue'
 import {
   ADMIN_DOMAIN_GROUPS,
   USER_DOMAIN_GROUPS,
@@ -168,7 +166,6 @@ const authStore = useAuthStore()
 
 const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
-const copied = ref(false)
 
 const user = computed(() => authStore.user)
 const isAdmin = computed(() => authStore.isAdmin)
@@ -221,18 +218,6 @@ const domainContext = computed(() => {
     pageTitle: titleKey ? t(titleKey) : ((route.meta.title as string) || INVERGE_BRAND.nameEn),
   }
 })
-
-async function copyEndpoint() {
-  try {
-    await navigator.clipboard.writeText(gatewayEndpoint.value)
-    copied.value = true
-    setTimeout(() => {
-      copied.value = false
-    }, 1800)
-  } catch {
-    // 忽略剪切板权限异常
-  }
-}
 
 function toggleMobileSidebar() {
   appStore.toggleMobileSidebar()
@@ -318,38 +303,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.inv-endpoint-pill {
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.7rem;
-  border-radius: 9px;
-  background: var(--inv-surface-subtle);
-  border: 1px solid var(--inv-border);
-  font-family: var(--inv-font-mono);
-  font-size: 0.75rem;
-  color: var(--inv-ink-secondary);
-  transition: border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.inv-endpoint-pill:hover {
-  border-color: var(--inv-border-strong);
-  background: var(--inv-surface-hover);
-}
-
-.inv-endpoint-text {
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.inv-endpoint-copy {
-  color: var(--inv-accent);
-  font-family: var(--inv-font-sans);
-  font-size: 0.72rem;
-  font-weight: 560;
 }
 
 .inv-balance-link {
