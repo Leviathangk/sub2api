@@ -381,137 +381,131 @@
           </div>
         </div>
 
-        <!-- 右 5 列：单位成本 ($1 官方原价) 构成拆解与基准横评 -->
+        <!-- 右 5 列：单位成本 ($1 官方原价) 真实账单拆解与各方单价对比 -->
         <div class="inv-bento-card lg:col-span-5 justify-between" data-chart-card>
-          <div>
-            <div class="inv-bento-head">
-              <div class="inv-bento-title">
-                <span>单位成本 (每 $1 官方原价) 构成拆解与基准横评</span>
-                <ChartHelpPopover
-                  title="每 $1 官方原价的成本构成瀑布与外部基准对比"
-                  what="左侧四项拆解本平台每产出 $1 官方原价所分摊的账号采购、凭证失效损耗、静态住宅代理 IP 与服务器成本；右侧同图对比官方 Plus、Pro 100 订阅实效单价及平台 0.30x 计费单价。"
-                  :how="[
-                    '所有柱体单位统一为「人民币 / 每 $1 官方原价 (¥/$1)」，底部括号同步标注对应倍率 (x)；',
-                    '右上角切换「按摊销成本 / 按采购总支出」时，左侧拆解柱自动按对应口径重算。',
-                  ]"
-                  align="right"
-                />
-              </div>
-              <ChartFullscreenButton />
+          <div class="inv-bento-head">
+            <div class="inv-bento-title">
+              <span>单位成本（每 $1 官方原价）真实账单拆解与比价</span>
+              <ChartHelpPopover
+                title="每 $1 官方原价的真实台账成本拆解与各方单价对比"
+                what="上半部分直接拿采购成本台账中的 4 类真实账单除以累计产出的官方原价 ($)，直观看到每 $1 产出在各类资源上实际花了几分钱；下半部分以 OpenAI 官方按量 API (1.000x) 为 100% 满格标尺，对比各方每 $1 官方原价的人民币花费。"
+                :how="[
+                  '① 账单直算：各类别当期摊销（或采购总支出）÷ 累计官方原价 ($)，四项相加严格等于顶部「单位成本」；',
+                  '② 单价对比随左侧「单人月度工作量强度」及右上角「按摊销成本 / 按采购总支出」实时联动重算。',
+                ]"
+                align="right"
+              />
+            </div>
+            <ChartFullscreenButton />
+          </div>
+
+          <!-- 第一层：100% 宽度放大拆解平台自身的单位成本构成 -->
+          <div class="flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-baseline justify-between gap-1 text-xs">
+              <strong style="color: var(--inv-ink)">
+                ① 你的「¥{{ activeUnitCny.toFixed(3) }} / $1」花在哪了？
+              </strong>
+              <span class="font-mono text-[11px]" style="color: var(--inv-muted)">
+                {{ accountingMode === 'accrued' ? '当期总摊销' : '采购总支出' }}
+                {{ formatCny(activeTotalCostCny, 2) }} ÷ {{ formatUsd(report.totalOfficialUsd, 0) }}
+              </span>
             </div>
 
-            <!-- 常驻显式图例 -->
-            <div class="inv-mini-readout justify-between">
-              <span class="text-[11px]" style="color: var(--inv-muted)">
-                口径：<strong style="color: var(--inv-ink)">{{
-                  accountingMode === 'accrued' ? '当期摊销成本' : '采购总支出'
-                }}</strong>
-              </span>
-              <div class="flex flex-wrap items-center gap-2.5 text-[11px]" style="color: var(--inv-muted)">
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-amber)"></span>
-                  <span>平台成本分项</span>
-                </span>
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-emerald)"></span>
-                  <span>平台单位总成本</span>
-                </span>
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-accent)"></span>
-                  <span>官方订阅 / 计费基准</span>
-                </span>
+            <!-- 100% 分段比例条 -->
+            <div class="flex h-5 w-full overflow-hidden rounded-md gap-0.5" style="background: var(--inv-surface-subtle)">
+              <div
+                v-for="seg in ledgerUnitBreakdown"
+                :key="seg.key"
+                class="h-full flex items-center justify-center text-[10px] font-mono font-semibold text-white whitespace-nowrap overflow-hidden px-1 transition-all duration-300"
+                :style="{
+                  width: `${Math.max(2, seg.sharePct)}%`,
+                  background: seg.color,
+                }"
+                :title="`${seg.title}: ¥${seg.unitCny.toFixed(3)}/$1 (${seg.sharePct.toFixed(1)}%)`"
+              >
+                <span v-if="seg.sharePct >= 11">{{ seg.shortLabel }} {{ Math.round(seg.sharePct) }}%</span>
+              </div>
+            </div>
+
+            <!-- 2×2 真实账单公式卡 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div
+                v-for="seg in ledgerUnitBreakdown"
+                :key="`card-${seg.key}`"
+                class="px-2.5 py-2 rounded-lg flex flex-col gap-0.5"
+                style="background: var(--inv-surface-subtle); border: 1px solid var(--inv-border)"
+              >
+                <div class="flex items-center justify-between gap-1 text-xs tabular-nums">
+                  <span class="inline-flex items-center gap-1.5 font-semibold truncate" style="color: var(--inv-ink)">
+                    <span class="inline-block h-2.5 w-2.5 rounded-xs shrink-0" :style="{ background: seg.color }"></span>
+                    <span class="truncate">{{ seg.title }}</span>
+                  </span>
+                  <strong class="font-mono shrink-0" style="color: var(--inv-ink)">
+                    ¥{{ seg.unitCny.toFixed(3) }}
+                    <span class="text-[10.5px] font-normal" style="color: var(--inv-muted)">
+                      ({{ seg.sharePct.toFixed(0) }}%)
+                    </span>
+                  </strong>
+                </div>
+                <div class="text-[10.5px] font-mono truncate" style="color: var(--inv-faint)">
+                  {{ formatCny(seg.costCny, 1) }} ÷ {{ formatUsd(report.totalOfficialUsd, 0) }} = ¥{{
+                    seg.unitCny.toFixed(3)
+                  }}/$1
+                </div>
               </div>
             </div>
           </div>
 
-          <div ref="wfBoxRef" class="relative flex-1 min-h-[245px] mt-1">
-            <svg
-              class="w-full h-full overflow-visible select-none"
-              :viewBox="`0 0 ${wfBoxW} ${wfBoxH}`"
-            >
-              <g v-for="tk in benchChartGeom.yTicks" :key="tk.label">
-                <line
-                  :x1="benchChartGeom.left"
-                  :y1="tk.y"
-                  :x2="benchChartGeom.right"
-                  :y2="tk.y"
-                  stroke="var(--inv-hairline)"
-                />
-                <text
-                  :x="benchChartGeom.left - 6"
-                  :y="tk.y + 3.5"
-                  text-anchor="end"
-                  fill="var(--inv-faint)"
-                  font-size="10.5"
-                  style="font-family: var(--inv-font-mono)"
+          <!-- 分割线 -->
+          <div class="my-3 border-t" style="border-color: var(--inv-hairline)"></div>
+
+          <!-- 第二层：同样用 $1 官方原价，各方人民币单价对比（解决矮柱被压扁问题） -->
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-baseline justify-between gap-1 text-xs">
+              <strong style="color: var(--inv-ink)">
+                ② 同样用「$1 官方原价」的量，各方要花多少人民币？
+              </strong>
+              <span class="text-[11px]" style="color: var(--inv-faint)">
+                以官方按量 ¥{{ report.fxCnyPerUsd.toFixed(2) }}/$1 为 100% 满格
+              </span>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <div
+                v-for="cmp in unitPriceComparisons"
+                :key="cmp.key"
+                class="grid grid-cols-12 items-center gap-2 text-xs tabular-nums"
+              >
+                <div
+                  class="col-span-5 truncate font-medium"
+                  :style="{ color: cmp.highlight ? 'var(--inv-emerald)' : 'var(--inv-ink-secondary)' }"
+                  :title="cmp.label"
                 >
-                  {{ tk.label }}
-                </text>
-              </g>
-
-              <g v-for="(col, idx) in benchChartGeom.cols" :key="col.key">
-                <line
-                  v-if="col.isStep && idx > 0"
-                  :x1="benchChartGeom.cols[idx - 1].x + benchChartGeom.cols[idx - 1].w"
-                  :y1="benchChartGeom.cols[idx - 1].endY"
-                  :x2="col.x"
-                  :y2="benchChartGeom.cols[idx - 1].endY"
-                  stroke="var(--inv-border-strong)"
-                  stroke-dasharray="2.5 2.5"
-                />
-
-                <rect
-                  :x="col.x"
-                  :y="col.topY"
-                  :width="col.w"
-                  :height="Math.max(3, col.barH)"
-                  rx="4"
-                  :fill="col.fill"
-                  :opacity="col.opacity"
-                />
-
-                <text
-                  :x="col.x + col.w / 2"
-                  :y="Math.max(12, col.topY - 5)"
-                  text-anchor="middle"
-                  fill="var(--inv-ink)"
-                  font-size="10.5"
-                  font-weight="600"
-                  style="font-family: var(--inv-font-mono)"
+                  {{ cmp.label }}
+                </div>
+                <div class="col-span-4">
+                  <div
+                    class="h-3 w-full rounded-full overflow-hidden"
+                    style="background: var(--inv-surface-subtle); border: 1px solid var(--inv-border)"
+                  >
+                    <div
+                      class="h-full rounded-full transition-all duration-300"
+                      :style="{
+                        width: `${cmp.barWidthPct}%`,
+                        background: cmp.color,
+                        opacity: cmp.opacity,
+                      }"
+                    ></div>
+                  </div>
+                </div>
+                <div
+                  class="col-span-3 text-right font-mono font-semibold"
+                  :style="{ color: cmp.highlight ? 'var(--inv-emerald)' : cmp.accentText || 'var(--inv-ink)' }"
                 >
-                  {{ col.valText }}
-                </text>
-
-                <text
-                  :x="col.x + col.w / 2"
-                  :y="benchChartGeom.bottom + 15"
-                  text-anchor="middle"
-                  fill="var(--inv-ink-secondary)"
-                  font-size="10.5"
-                  font-weight="500"
-                >
-                  {{ col.label }}
-                </text>
-                <text
-                  :x="col.x + col.w / 2"
-                  :y="benchChartGeom.bottom + 28"
-                  text-anchor="middle"
-                  fill="var(--inv-faint)"
-                  font-size="10"
-                  style="font-family: var(--inv-font-mono)"
-                >
-                  {{ col.rateText }}
-                </text>
-              </g>
-
-              <line
-                :x1="benchChartGeom.left"
-                :y1="benchChartGeom.bottom"
-                :x2="benchChartGeom.right"
-                :y2="benchChartGeom.bottom"
-                stroke="var(--inv-border-strong)"
-              />
-            </svg>
+                  ¥{{ cmp.cnyPerUsd.toFixed(cmp.cnyPerUsd >= 0.5 ? 2 : 3) }}/$1
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -577,7 +571,7 @@
                           class="inv-dot"
                           :class="row.errorCount > 0 ? 'inv-dot--amber' : 'inv-dot--emerald'"
                         ></span>
-                        <span>{{ row.aliveCount }} 正常</span>
+                        <span>{{ Math.max(0, row.aliveCount - row.cooldownCount) }} 正常</span>
                         <span v-if="row.cooldownCount > 0" style="color: var(--inv-amber)">
                           / {{ row.cooldownCount }} 冷却
                         </span>
@@ -844,13 +838,11 @@ import {
   evaluateLedgerWithTelemetry,
   loadCostLedgerFromStorage,
   saveCostLedgerToStorage,
-  summarizePoolHeadroom,
   type CostAccountingMode,
   type LedgerCategory,
 } from '@/custom/shared/costEngine'
-import { buildCohortEfficiencyFrontier, buildUnitCostWaterfall } from '@/custom/shared/costEconomics'
+import { buildCohortEfficiencyFrontier } from '@/custom/shared/costEconomics'
 import { formatCny, formatUsd } from '@/custom/shared/formatters'
-import { useChartBox } from '@/custom/shared/useChartBox'
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -867,8 +859,6 @@ const usageMap = ref<Record<string, AccountUsageInfo>>({})
 const costTrendDays = ref<14 | 30>(14)
 const costTrendPoints = ref<TrendDataPoint[]>([])
 const costTrendLoading = ref(false)
-
-const { containerRef: wfBoxRef, width: wfBoxW, height: wfBoxH } = useChartBox(480, 245, 210)
 
 const draft = reactive<{
   category: LedgerCategory
@@ -892,8 +882,6 @@ const draft = reactive<{
   accountIdEnd: null,
 })
 
-const poolHeadroom = computed(() => summarizePoolHeadroom(accounts.value, usageMap.value))
-
 const report = computed(() =>
   evaluateLedgerWithTelemetry(ledgerStore.value, {
     totalOfficialUsd: stats.value?.total_cost ?? 2984,
@@ -902,6 +890,10 @@ const report = computed(() =>
     accounts: accounts.value,
     usageMap: usageMap.value,
   }),
+)
+
+const activeTotalCostCny = computed(() =>
+  accountingMode.value === 'accrued' ? report.value.accruedCostCny : report.value.totalCashCny,
 )
 
 const activeUnitCny = computed(() =>
@@ -959,155 +951,140 @@ function badgeToneStyle(tone: 'emerald' | 'amber' | 'rose' | 'indigo') {
   return 'background: var(--inv-accent-soft); color: var(--inv-accent); border: 1px solid var(--inv-accent-border)'
 }
 
-/** 右侧：单位成本拆解瀑布 + 官方订阅 & 计费单价基准横评几何计算 */
-const benchChartGeom = computed(() => {
-  const W = Math.max(360, wfBoxW.value)
-  const H = Math.max(210, wfBoxH.value)
-  const left = 42
-  const right = W - 12
-  const top = 20
-  const bottom = H - 36
-  const plotW = Math.max(120, right - left)
-  const plotH = Math.max(90, bottom - top)
+/** 右侧第一层：直接按真实台账 4 大开销类别拆解每 $1 官方原价的单位成本（零模型虚词） */
+const ledgerUnitBreakdown = computed(() => {
+  const isAccrued = accountingMode.value === 'accrued'
+  const suffix = isAccrued ? '摊销' : '支出'
+  const totalOffUsd = Math.max(1, report.value.totalOfficialUsd)
 
+  let proCost = 0
+  let proQty = 0
+  let plusCost = 0
+  let plusQty = 0
+  let proxyCost = 0
+  let proxyQty = 0
+  let infraCost = 0
+
+  for (const r of report.value.rows) {
+    const val = isAccrued ? r.accruedCny : r.item.amountCny
+    const qty = Math.max(0, r.item.quantity || 0)
+    if (r.item.category === 'account' && r.item.planType === 'prolite') {
+      proCost += val
+      proQty += qty
+    } else if (r.item.category === 'account') {
+      plusCost += val
+      plusQty += qty
+    } else if (r.item.category === 'proxy') {
+      proxyCost += val
+      proxyQty += qty
+    } else {
+      infraCost += val
+    }
+  }
+
+  const rawGroups = [
+    {
+      key: 'pro_account',
+      title: proQty > 0 ? `${proQty} 个 Pro 100 号${suffix}` : `Pro 100 号${suffix}`,
+      shortLabel: 'Pro 100 号',
+      costCny: proCost,
+      color: '#2563eb',
+    },
+    {
+      key: 'plus_account',
+      title: plusQty > 0 ? `${plusQty} 个 Plus 号${suffix}` : `Plus 号${suffix}`,
+      shortLabel: 'Plus 号',
+      costCny: plusCost,
+      color: '#0ea5e9',
+    },
+    {
+      key: 'proxy_ip',
+      title: proxyQty > 0 ? `${proxyQty} 个静态住宅 IP` : '静态住宅代理 IP',
+      shortLabel: '代理 IP',
+      costCny: proxyCost,
+      color: '#d97706',
+    },
+    {
+      key: 'server_domain',
+      title: '服务器与域名',
+      shortLabel: '主机域名',
+      costCny: infraCost,
+      color: '#64748b',
+    },
+  ].filter((g) => g.costCny > 0)
+
+  const sumCost = Math.max(0.01, rawGroups.reduce((s, g) => s + g.costCny, 0))
+  return rawGroups.map((g) => ({
+    ...g,
+    unitCny: g.costCny / totalOffUsd,
+    sharePct: (g.costCny / sumCost) * 100,
+  }))
+})
+
+/** 右侧第二层：交付每 $1 官方原价的各方人民币单价对比（以官方按量 1.000x 为 100% 满格） */
+const unitPriceComparisons = computed(() => {
   const fx = report.value.fxCnyPerUsd
-  const steps = buildUnitCostWaterfall({
-    report: report.value,
-    mode: accountingMode.value,
-    sellMultiplier: DEFAULT_SELL_MULTIPLIER,
-    errorAccounts: poolHeadroom.value.errorAccounts || 0,
-    totalAccounts: accounts.value.length || 37,
-  })
-
-  // 从 buildUnitCostWaterfall 提取成本分项 + 平台单位总成本，再并列官方 Plus、Pro 100 实效单价与 0.30x 计费单价
-  const costParts = steps.filter((s) => s.kind === 'base' || s.kind === 'add')
-  const totalStep = steps.find((s) => s.kind === 'subtotal')
-  const totalUnitCny = totalStep ? totalStep.endCny : activeUnitCny.value
-
   const plusPlan = evaluatedPlans.value.find((p) => p.spec.key === 'plus') || evaluatedPlans.value[1]
   const pro100Plan =
     evaluatedPlans.value.find((p) => p.spec.key === 'pro_100') || evaluatedPlans.value[3]
-  const billedUnitCny = Number((DEFAULT_SELL_MULTIPLIER * fx).toFixed(3))
+  const billedRate = DEFAULT_SELL_MULTIPLIER
+  const billedCny = billedRate * fx
+  const maxRefCny = Math.max(fx, pro100Plan.effectiveUnitCnyPerUsd, billedCny)
 
-  interface RawCol {
-    key: string
-    label: string
-    startCny: number
-    endCny: number
-    valCny: number
-    rate: number
-    fill: string
-    opacity: number
-    isStep: boolean
-  }
+  const pct = (cny: number) => Math.min(100, Math.max(2.2, (cny / Math.max(0.1, maxRefCny)) * 100))
 
-  const rawCols: RawCol[] = []
-  let running = 0
-  for (const part of costParts) {
-    const val = Math.max(0.001, part.deltaCny)
-    const next = running + val
-    rawCols.push({
-      key: part.key,
-      label:
-        part.key === 'base_floor'
-          ? '纯号底价'
-          : part.key === 'window_idle'
-            ? '窗口空置'
-            : part.key === 'pro5x_mix'
-              ? 'Pro100储备'
-              : part.key === 'attrition_401'
-                ? '失效损耗'
-                : '代理主机',
-      startCny: running,
-      endCny: next,
-      valCny: val,
-      rate: val / fx,
-      fill: 'var(--inv-amber)',
-      opacity: 0.78,
-      isStep: true,
-    })
-    running = next
-  }
-
-  rawCols.push({
-    key: 'platform_total',
-    label: '平台总成本',
-    startCny: 0,
-    endCny: totalUnitCny,
-    valCny: totalUnitCny,
-    rate: totalUnitCny / fx,
-    fill: 'var(--inv-emerald)',
-    opacity: 0.92,
-    isStep: false,
-  })
-
-  rawCols.push({
-    key: 'official_plus',
-    label: 'Plus 实效',
-    startCny: 0,
-    endCny: plusPlan.effectiveUnitCnyPerUsd,
-    valCny: plusPlan.effectiveUnitCnyPerUsd,
-    rate: plusPlan.effectiveRate,
-    fill: 'var(--inv-accent)',
-    opacity: 0.58,
-    isStep: false,
-  })
-
-  rawCols.push({
-    key: 'official_pro100',
-    label: 'Pro100 实效',
-    startCny: 0,
-    endCny: pro100Plan.effectiveUnitCnyPerUsd,
-    valCny: pro100Plan.effectiveUnitCnyPerUsd,
-    rate: pro100Plan.effectiveRate,
-    fill: 'var(--inv-accent)',
-    opacity: 0.75,
-    isStep: false,
-  })
-
-  rawCols.push({
-    key: 'platform_billed',
-    label: '计费 (0.3x)',
-    startCny: 0,
-    endCny: billedUnitCny,
-    valCny: billedUnitCny,
-    rate: DEFAULT_SELL_MULTIPLIER,
-    fill: 'var(--inv-accent)',
-    opacity: 0.95,
-    isStep: false,
-  })
-
-  const maxY = Math.max(0.5, ...rawCols.map((c) => c.endCny)) * 1.16
-  const yOf = (v: number) => bottom - Math.min(1, Math.max(0, v / maxY)) * plotH
-
-  const slotW = plotW / rawCols.length
-  const barW = Math.min(44, Math.max(20, slotW * 0.58))
-
-  const cols = rawCols.map((c, idx) => {
-    const x = left + idx * slotW + (slotW - barW) / 2
-    const y0 = yOf(c.startCny)
-    const y1 = yOf(c.endCny)
-    const topY = Math.min(y0, y1)
-    const barH = Math.abs(y0 - y1)
-    return {
-      ...c,
-      x,
-      w: barW,
-      topY,
-      endY: y1,
-      barH,
-      valText: `¥${c.valCny.toFixed(c.valCny >= 1 ? 2 : 3)}`,
-      rateText: `${c.rate.toFixed(3)}x`,
-    }
-  })
-
-  const yTicks = [
-    { y: top, label: `¥${maxY.toFixed(2)}` },
-    { y: (top + bottom) / 2, label: `¥${(maxY / 2).toFixed(2)}` },
-    { y: bottom, label: '¥0' },
+  return [
+    {
+      key: 'official_api',
+      label: 'OpenAI 官方按量 (1.000x)',
+      cnyPerUsd: fx,
+      barWidthPct: pct(fx),
+      color: '#64748b',
+      opacity: 0.55,
+      highlight: false,
+      accentText: '',
+    },
+    {
+      key: 'platform_billed',
+      label: `本平台计费 (${billedRate.toFixed(3)}x)`,
+      cnyPerUsd: billedCny,
+      barWidthPct: pct(billedCny),
+      color: 'var(--inv-accent)',
+      opacity: 0.95,
+      highlight: false,
+      accentText: 'var(--inv-accent)',
+    },
+    {
+      key: 'official_pro100',
+      label: `官网直购 Pro 100 (${pro100Plan.effectiveRate.toFixed(3)}x)`,
+      cnyPerUsd: pro100Plan.effectiveUnitCnyPerUsd,
+      barWidthPct: pct(pro100Plan.effectiveUnitCnyPerUsd),
+      color: '#d97706',
+      opacity: 0.85,
+      highlight: false,
+      accentText: '',
+    },
+    {
+      key: 'official_plus',
+      label: `官网直购 Plus (${plusPlan.effectiveRate.toFixed(3)}x)`,
+      cnyPerUsd: plusPlan.effectiveUnitCnyPerUsd,
+      barWidthPct: pct(plusPlan.effectiveUnitCnyPerUsd),
+      color: '#0ea5e9',
+      opacity: 0.88,
+      highlight: false,
+      accentText: '',
+    },
+    {
+      key: 'platform_cost',
+      label: `本平台真实成本 (${activePlatformRatio.value.toFixed(3)}x)`,
+      cnyPerUsd: activeUnitCny.value,
+      barWidthPct: pct(activeUnitCny.value),
+      color: 'var(--inv-emerald)',
+      opacity: 1,
+      highlight: true,
+      accentText: '',
+    },
   ]
-
-  return { left, right, top, bottom, cols, yTicks }
 })
 
 const cohortFrontier = computed(() => buildCohortEfficiencyFrontier(report.value))
