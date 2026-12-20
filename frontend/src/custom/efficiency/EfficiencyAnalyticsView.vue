@@ -8,8 +8,8 @@
           <span class="inv-eff-banner">
             <span class="inv-dot inv-dot--emerald"></span>
             <span>
-              上下文缓存累计节省约 ${{ coupling.estimatedSavedOfficialUsd.toLocaleString() }} 等价额度 ·
-              容灾重试吸收 {{ failover.totalAbsorbedFaults }}/{{ failover.totalUpstreamFaults }} 次上游波动
+              上下文缓存累计节省约 ${{ coupling.estimatedSavedOfficialUsd.toLocaleString() }} 官方原价配额 ·
+              容灾重路由吸收 {{ failover.totalAbsorbedFaults }}/{{ failover.totalUpstreamFaults }} 次上游波动
             </span>
           </span>
         </div>
@@ -75,13 +75,13 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>上下文缓存命中率</span>
+            <span>缓存命中率</span>
             <ChartHelpPopover
               title="上下文缓存命中率"
-              what="多轮对话中命中上游 Prompt 缓存的输入 Token 占比。命中部分通常仅按标准输入单价的 10% 计减额度。"
+              what="多轮对话中命中上游 Prompt 缓存的输入 Token 占比。命中部分通常仅按标准输入单价的 10% (0.1x) 扣减窗口配额。"
               :how="[
-                '高缓存命中率可大幅压低单次请求的平均额度消耗；',
-                '当命中率跌破 85% 时，单次请求的额度成本会显著上升。',
+                '公式：缓存读取 Token / (新输入 Token + 缓存读取 Token)；',
+                '高缓存命中率可大幅降低单次请求的平均窗口配额消耗；跌破 85% 时单次配额消耗会显著升高。',
               ]"
             />
           </div>
@@ -90,7 +90,7 @@
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--indigo"></span>
-            <span>单次均耗 ${{ coupling.overallCostPerReqUsd }}</span>
+            <span>单次配额消耗 ${{ coupling.overallCostPerReqUsd }}</span>
             <span>·</span>
             <span>累计节省 ${{ coupling.estimatedSavedOfficialUsd.toLocaleString() }}</span>
           </div>
@@ -98,13 +98,13 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>会话路由粘性率</span>
+            <span>会话粘性率</span>
             <ChartHelpPopover
-              title="会话路由粘性率"
-              what="同一连续会话始终命中同一上游账号完成调用的比例，用于保障上游上下文缓存不被跨账号打断。"
+              title="会话粘性率"
+              what="同一连续会话始终命中同一上游账号完成调用的比例，用于保障上游上下文缓存不被跨账号切换打断。"
               :how="[
                 '网关默认基于会话指纹执行粘性绑定；',
-                '仅当原绑定账号触发窗口限流或异常时，才会自动平滑切换至备用账号。',
+                '仅当原绑定账号触发限流冷却 (429) 或凭证失效 (401) 时，才会自动平滑切换至备用账号。',
               ]"
             />
           </div>
@@ -143,48 +143,83 @@
         </div>
       </section>
 
-      <!-- 第二排（宽屏弹性 7 + 5）：左「缓存命中率与单次请求成本趋势」 + 右「上游异常拦截与容灾统计」 -->
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-[1.12] min-h-0">
+      <!-- 第二排（宽屏弹性 7 + 5）：左「缓存命中率与单次配额消耗趋势」 + 右「上游异常重路由与容灾统计」 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-[1.15] min-h-0">
         <div class="inv-bento-card lg:col-span-7">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>缓存命中率与单次请求成本趋势</span>
+              <span>缓存命中率与单次配额消耗趋势</span>
               <ChartHelpPopover
                 title="缓存命中率与单次请求配额消耗耦合图"
                 what="折线（左轴 %）展示各时段上下文缓存命中率，柱状图（右轴 $/次）展示同一时段单次请求的平均窗口配额消耗。"
                 :how="[
-                  '两者呈显著反向关系：缓存命中率稳定在 85% 基准线以上时，单次请求配额消耗极低；',
-                  '若某时段出现红色高亮柱，代表有客户端未复用会话上下文，导致单次消耗脉冲式升高。',
+                  '两者呈显著反向关系（Pearson 负相关）：缓存命中率稳定在 85% 基准线以上时，单次请求配额消耗极低；',
+                  '若某时段出现红色高亮柱，代表有客户端未复用会话上下文（命中率 < 85%），导致单次配额消耗脉冲式升高。',
                 ]"
               />
             </div>
 
-            <div class="flex items-center gap-2.5">
-              <div class="hidden sm:flex items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="flex flex-wrap items-center gap-3 text-[11px]" style="color: var(--inv-muted)">
                 <span class="inline-flex items-center gap-1">
                   <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
-                  <span>缓存命中率 (%)</span>
-                </span>
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-rose)"></span>
-                  <span>低缓存高消耗时段 ($/次)</span>
+                  <span>缓存命中率 (左轴 %)</span>
                 </span>
                 <span class="inline-flex items-center gap-1">
                   <span
                     class="inline-block h-2 w-2 rounded-xs"
-                    style="background: var(--inv-faint); opacity: 0.45"
+                    style="background: var(--inv-accent); opacity: 0.3"
                   ></span>
-                  <span>常规单次消耗 ($/次)</span>
+                  <span>常规单次配额消耗 (右轴 $)</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-rose)"></span>
+                  <span>低缓存异常高耗 (&lt;85%)</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span
+                    class="inline-block h-0.5 w-3 border-t border-dashed"
+                    style="border-color: var(--inv-amber)"
+                  ></span>
+                  <span>85% 基准线</span>
                 </span>
               </div>
               <ChartFullscreenButton />
             </div>
           </div>
 
-          <div ref="couplingBoxRef" class="relative flex-1 min-h-[180px]">
+          <div class="inv-mini-readout">
+            <template v-if="activeCouplingPt">
+              <strong style="color: var(--inv-ink)">{{ activeCouplingPt.label }}</strong>
+              <span>
+                缓存命中率
+                <strong
+                  :style="{
+                    color: activeCouplingPt.isAnomalyLowCache ? 'var(--inv-rose)' : 'var(--inv-accent)',
+                  }"
+                >
+                  {{ activeCouplingPt.cacheHitPct.toFixed(1) }}%
+                </strong>
+              </span>
+              <span>
+                单次配额消耗
+                <strong style="color: var(--inv-ink)">${{ activeCouplingPt.costPerReqUsd.toFixed(3) }}/次</strong>
+              </span>
+              <span>
+                请求数
+                <strong style="color: var(--inv-ink)">{{ activeCouplingPt.requests.toLocaleString() }}</strong>
+              </span>
+              <span class="ml-auto hidden sm:inline">
+                相关性 r = {{ coupling.pearsonCorrelation.toFixed(2) }}
+              </span>
+            </template>
+          </div>
+
+          <div ref="couplingBoxRef" class="relative flex-1 min-h-[232px]">
             <svg
               class="w-full h-full overflow-visible select-none"
               :viewBox="`0 0 ${couplingBoxW} ${couplingBoxH}`"
+              @mouseleave="hoveredCouplingIdx = null"
             >
               <g v-for="tk in couplingGeom.yTicks" :key="tk.pct">
                 <line
@@ -199,7 +234,7 @@
                   :y="tk.y + 3.5"
                   text-anchor="end"
                   fill="var(--inv-faint)"
-                  font-size="10"
+                  font-size="10.5"
                   style="font-family: var(--inv-font-mono)"
                 >
                   {{ tk.pct }}%
@@ -209,7 +244,7 @@
                   :y="tk.y + 3.5"
                   text-anchor="start"
                   fill="var(--inv-faint)"
-                  font-size="10"
+                  font-size="10.5"
                   style="font-family: var(--inv-font-mono)"
                 >
                   ${{ tk.cpr }}
@@ -231,7 +266,7 @@
                 :y="couplingGeom.warnY + 12"
                 text-anchor="end"
                 fill="var(--inv-amber)"
-                font-size="9.5"
+                font-size="10"
               >
                 85% 基准线
               </text>
@@ -244,7 +279,7 @@
                   :height="bar.h"
                   rx="2.5"
                   :fill="bar.isAnomaly ? 'var(--inv-rose)' : 'var(--inv-accent)'"
-                  :opacity="bar.isAnomaly ? 0.62 : 0.2"
+                  :opacity="hoveredCouplingIdx === bar.idx ? 0.78 : bar.isAnomaly ? 0.62 : 0.24"
                 />
               </g>
 
@@ -262,10 +297,10 @@
                 :key="nd.idx"
                 :cx="nd.x"
                 :cy="nd.y"
-                :r="nd.isAnomaly ? 3.5 : 2.3"
+                :r="hoveredCouplingIdx === nd.idx ? 4.4 : nd.isAnomaly ? 3.5 : 2.5"
                 :fill="nd.isAnomaly ? 'var(--inv-rose)' : 'var(--inv-stage-bg)'"
                 :stroke="nd.isAnomaly ? 'var(--inv-stage-bg)' : 'var(--inv-accent)'"
-                stroke-width="1.6"
+                stroke-width="1.7"
               />
 
               <text
@@ -275,11 +310,23 @@
                 :y="couplingGeom.bottom + 18"
                 text-anchor="middle"
                 fill="var(--inv-faint)"
-                font-size="10"
+                font-size="10.5"
                 style="font-family: var(--inv-font-mono)"
               >
                 {{ xl.label }}
               </text>
+
+              <rect
+                v-for="hz in couplingGeom.hitZones"
+                :key="`ehz-${hz.idx}`"
+                :x="hz.hitX"
+                :y="couplingGeom.top"
+                :width="hz.hitW"
+                :height="couplingGeom.bottom - couplingGeom.top + 8"
+                fill="transparent"
+                class="cursor-crosshair"
+                @mouseenter="hoveredCouplingIdx = hz.idx"
+              />
             </svg>
           </div>
         </div>
@@ -290,10 +337,10 @@
               <span>上游异常重路由与容灾统计</span>
               <ChartHelpPopover
                 title="网关自动故障转移与容灾屏障"
-                what="统计上游单账号发生的 429 限流、529 过载或网络超时次数，以及被网关底层跨号重试自动拦截恢复的次数。"
+                what="统计上游单账号发生的限流冷却 (429)、过载 (529) 或网络超时次数，以及被网关底层跨号重路由自动屏蔽恢复的次数。"
                 :how="[
-                  '「自动切换」代表网关在首字节返回前毫秒级改派池内其他健康账号，下游客户完全无感知；',
-                  '「零错误透传」代表上游波动被号池 100% 吸收，未造成任何客户端报错中断。',
+                  '「自动切换」代表网关在首字节返回前毫秒级改派池内其他正常账号，下游调用方完全无感知；',
+                  '「零错误透传」代表上游单号波动被号池 100% 吸收，未造成下游客户端报错中断。',
                 ]"
                 align="right"
               />
@@ -310,6 +357,21 @@
               </span>
               <ChartFullscreenButton />
             </div>
+          </div>
+
+          <div class="inv-mini-readout">
+            <span class="inline-flex items-center gap-1">
+              <span class="inv-dot inv-dot--amber"></span>
+              <span>上游触发次数</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="inv-dot inv-dot--emerald"></span>
+              <span>网关重路由吸收</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="inv-dot inv-dot--rose"></span>
+              <span>下游透传错误</span>
+            </span>
           </div>
 
           <div class="flex-1 flex flex-col justify-around gap-2">
@@ -345,36 +407,48 @@
         </div>
       </section>
 
-      <!-- 第三排（宽屏弹性 4 + 4 + 4）：左「耗时分布与模型阶段拆解」 + 中「上下文长度消耗结构」 + 右「调用客户端缓存效率」 -->
+      <!-- 第三排（宽屏弹性 4 + 4 + 4）：左「响应耗时分布与阶段拆解」 + 中「上下文长度配额消耗结构」 + 右「客户端缓存命中率分布」 -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-1 min-h-0">
         <div class="inv-bento-card lg:col-span-4 justify-between">
-          <div>
+          <div class="flex-1 flex flex-col min-h-0">
             <div class="inv-bento-head">
               <div class="inv-bento-title">
                 <span>响应耗时分布与阶段拆解</span>
                 <ChartHelpPopover
                   title="请求端到端耗时直方图与模型阶段拆解"
-                  what="上半部分展示全量请求落入不同耗时区间的占比柱状图与累积分布曲线 (CDF)；下半部分按主力模型拆解「首字推理等待」与「流式吐字生成」两段耗时。"
+                  what="上半部分展示全量请求落入不同耗时区间的占比柱状图与累积分布曲线 (CDF)；下半部分按主力模型拆解「首字推理等待 (TTFT)」与「流式吐字生成」两段耗时。"
                   :how="[
-                    '上方柱高表示落在该秒数区间的请求占比，蓝色平滑曲线从左到右累积至 100%；',
+                    '上方浅蓝柱高表示落在该秒数区间的请求占比 (%)，深蓝平滑曲线从左到右累积至 100% (CDF)；',
                     '下方分段条：左侧深蓝段为首字等待 (TTFT)，右侧绿色段为流式生成耗时。',
                   ]"
                 />
               </div>
-              <div class="flex items-center gap-2 text-[10.5px]" style="color: var(--inv-muted)">
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-accent)"></span>
-                  <span>首字</span>
-                </span>
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-emerald); opacity: 0.7"></span>
-                  <span>流式生成</span>
-                </span>
-                <ChartFullscreenButton />
-              </div>
+              <ChartFullscreenButton />
             </div>
 
-            <div ref="histBoxRef" class="relative h-[120px]">
+            <div class="inv-mini-readout">
+              <span class="inline-flex items-center gap-1">
+                <span
+                  class="inline-block h-2 w-2 rounded-xs"
+                  style="background: var(--inv-accent); opacity: 0.3"
+                ></span>
+                <span>区间请求占比</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
+                <span>累积分布 CDF</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-accent)"></span>
+                <span>首字等待</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-2 w-2 rounded-xs" style="background: var(--inv-emerald); opacity: 0.7"></span>
+                <span>流式生成</span>
+              </span>
+            </div>
+
+            <div ref="histBoxRef" class="relative flex-1 min-h-[184px]">
               <svg
                 class="w-full h-full overflow-visible select-none"
                 :viewBox="`0 0 ${histBoxW} ${histBoxH}`"
@@ -402,24 +476,24 @@
                     :height="b.h"
                     rx="3"
                     fill="var(--inv-accent)"
-                    opacity="0.22"
+                    opacity="0.24"
                   />
                   <text
                     :x="b.cx"
-                    :y="Math.max(11, b.y - 3)"
+                    :y="Math.max(12, b.y - 4)"
                     text-anchor="middle"
                     fill="var(--inv-muted)"
-                    font-size="9"
+                    font-size="10"
                     style="font-family: var(--inv-font-mono)"
                   >
                     {{ b.sharePct }}%
                   </text>
                   <text
                     :x="b.cx"
-                    :y="histGeom.bottom + 14"
+                    :y="histGeom.bottom + 15"
                     text-anchor="middle"
                     fill="var(--inv-faint)"
-                    font-size="9.5"
+                    font-size="10"
                     style="font-family: var(--inv-font-mono)"
                   >
                     {{ b.range }}
@@ -430,7 +504,7 @@
                   :d="histGeom.cdfPath"
                   fill="none"
                   stroke="var(--inv-accent)"
-                  stroke-width="1.8"
+                  stroke-width="1.9"
                   stroke-linecap="round"
                 />
               </svg>
@@ -477,31 +551,44 @@
           <div>
             <div class="inv-bento-head">
               <div class="inv-bento-title">
-                <span>上下文长度消耗结构</span>
+                <span>上下文长度配额消耗结构</span>
                 <ChartHelpPopover
-                  title="不同上下文窗口长度的请求量 vs 配额消耗占比"
-                  what="按单次请求上下文长度分档（含 >272K 超长上下文加价档），对比其占总请求次数的比例与占总配额消耗的比例。"
+                  title="不同上下文窗口长度的请求量 vs 窗口配额消耗占比"
+                  what="按单次请求上下文长度分档（含 >272K 超长上下文加价档），对比其占总请求次数的比例与占总窗口配额消耗的比例。"
                   :how="[
-                    '每档左半灰条为「请求次数占比」，右半蓝/红条为「配额消耗占比」；',
-                    '>272K 超长请求通常次数占比不高，但因单价翻倍会消耗较高比例配额，引导客户开启上下文压缩可显著省流。',
+                    '每档左半灰条为「请求次数占比」，右半蓝/红条为「窗口配额消耗占比」；',
+                    '>272K 超长请求通常次数占比不高，但因单价翻倍会消耗较高比例窗口配额，引导调用方开启上下文压缩可显著降低配额开销。',
                   ]"
                 />
               </div>
-              <div class="flex items-center gap-2 text-[10.5px]" style="color: var(--inv-muted)">
-                <span>左:请求占比</span>
-                <span>·</span>
-                <span>右:配额占比</span>
-                <ChartFullscreenButton />
-              </div>
+              <ChartFullscreenButton />
             </div>
 
-            <div class="flex flex-col gap-2.5">
+            <div class="inv-mini-readout">
+              <span class="inline-flex items-center gap-1">
+                <span
+                  class="inline-block h-2 w-2.5 rounded-xs"
+                  style="background: var(--inv-muted); opacity: 0.55"
+                ></span>
+                <span>左条：请求次数占比</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-2 w-2.5 rounded-xs" style="background: var(--inv-accent)"></span>
+                <span>右条：窗口配额占比</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-2 w-2.5 rounded-xs" style="background: var(--inv-rose)"></span>
+                <span>&gt;272K 超长加价档</span>
+              </span>
+            </div>
+
+            <div class="flex flex-col gap-3 mt-1">
               <div
                 v-for="cb in stickiness.contextBuckets"
                 :key="cb.bucket"
                 class="flex flex-col gap-1"
               >
-                <div class="flex items-center justify-between text-[11px] tabular-nums">
+                <div class="flex items-center justify-between text-[11.5px] tabular-nums">
                   <span
                     class="font-medium truncate"
                     :style="{ color: cb.isPremiumTier ? 'var(--inv-rose)' : 'var(--inv-ink)' }"
@@ -509,7 +596,7 @@
                     {{ cb.bucket }}
                   </span>
                   <span style="color: var(--inv-muted)">
-                    请求 {{ cb.requestSharePct }}% · 额度占比
+                    请求 {{ cb.requestSharePct }}% · 配额占比
                     <strong
                       :style="{ color: cb.isPremiumTier ? 'var(--inv-rose)' : 'var(--inv-ink)' }"
                     >
@@ -520,7 +607,7 @@
 
                 <div class="grid grid-cols-2 gap-1.5">
                   <div
-                    class="h-1.5 rounded-full overflow-hidden"
+                    class="h-2 rounded-full overflow-hidden"
                     style="background: var(--inv-surface-subtle)"
                     title="请求量占比"
                   >
@@ -534,9 +621,9 @@
                     ></div>
                   </div>
                   <div
-                    class="h-1.5 rounded-full overflow-hidden"
+                    class="h-2 rounded-full overflow-hidden"
                     style="background: var(--inv-surface-subtle)"
-                    title="消耗额度占比"
+                    title="消耗窗口配额占比"
                   >
                     <div
                       class="h-full rounded-full"
@@ -561,20 +648,20 @@
             <strong style="color: var(--inv-rose)">
               {{ stickiness.contextBuckets[3]?.costSharePct ?? 28.1 }}%
             </strong>
-            窗口额度；启用客户端自动上下文压缩可降低约 18% 额度开销。
+            窗口配额；启用客户端自动上下文压缩可降低约 18% 窗口配额开销。
           </div>
         </div>
 
         <div class="inv-bento-card lg:col-span-4">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>客户端缓存效率分布</span>
+              <span>客户端缓存命中率分布</span>
               <ChartHelpPopover
                 title="调用客户端类型的缓存复用表现"
-                what="按接入客户端（如 Codex CLI、Claude Code、OpenAI SDK 等）统计各自的上下文缓存命中率与单次请求平均配额消耗。"
+                what="按接入客户端（如 Codex CLI、Claude Code、OpenAI SDK 等）统计各自的上下文缓存命中率与单次请求平均窗口配额消耗。"
                 :how="[
-                  '「高效」代表客户端正确携带多轮会话上下文标识，享受 90%+ 的 1 折缓存红利；',
-                  '若某客户端标记为「低缓存」，可提醒对应客户检查请求参数以降低双方额度损耗。',
+                  '「高效 (≥90%)」代表客户端正确携带多轮会话上下文标识，享受 0.1x 缓存输入折扣；',
+                  '若某客户端标记为「低缓存 (<75%)」，可引导调用方检查会话复用参数以降低窗口配额消耗。',
                 ]"
                 align="right"
               />
@@ -582,13 +669,28 @@
             <ChartFullscreenButton />
           </div>
 
+          <div class="inv-mini-readout">
+            <span class="inline-flex items-center gap-1">
+              <span class="inv-dot inv-dot--emerald"></span>
+              <span>高效 (≥90%)</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="inv-dot inv-dot--amber"></span>
+              <span>常规 (75–90%)</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="inv-dot inv-dot--rose"></span>
+              <span>低缓存 (&lt;75%)</span>
+            </span>
+          </div>
+
           <div class="inv-table-wrap flex-1">
             <table class="inv-table inv-table--mini">
               <thead>
                 <tr>
                   <th>客户端标识</th>
-                  <th>缓存率</th>
-                  <th>单次均耗</th>
+                  <th>缓存命中率</th>
+                  <th>单次配额消耗</th>
                   <th class="text-right">状态</th>
                 </tr>
               </thead>
@@ -675,19 +777,29 @@ const tokenStats = ref<OpsOpenAITokenStatsItem[]>([])
 const sampleLogs = ref<AdminUsageLog[]>([])
 const upstreamErrors = ref<OpsErrorLog[]>([])
 
+const hoveredCouplingIdx = ref<number | null>(null)
+
 const {
   containerRef: couplingBoxRef,
   width: couplingBoxW,
   height: couplingBoxH,
-} = useChartBox(720, 195, 168)
+} = useChartBox(720, 238, 220)
 
 const {
   containerRef: histBoxRef,
   width: histBoxW,
   height: histBoxH,
-} = useChartBox(420, 118, 100)
+} = useChartBox(420, 186, 172)
 
 const coupling = computed(() => buildCacheBurnCouplingSeries(trendPoints.value))
+
+const activeCouplingPt = computed(() => {
+  const pts = coupling.value.points
+  if (hoveredCouplingIdx.value !== null && pts[hoveredCouplingIdx.value]) {
+    return pts[hoveredCouplingIdx.value]
+  }
+  return pts[pts.length - 1] ?? null
+})
 
 const latency = computed(() =>
   buildLatencySpectrum({
@@ -803,6 +915,13 @@ const couplingGeom = computed(() => {
         i === arr.length - 1,
     )
 
+  const stepW = w / Math.max(1, pts.length - 1)
+  const hitZones = pts.map((_, idx) => ({
+    idx,
+    hitX: xOf(idx) - stepW / 2,
+    hitW: stepW,
+  }))
+
   return {
     left,
     right,
@@ -814,6 +933,7 @@ const couplingGeom = computed(() => {
     nodes,
     cacheLinePath,
     xLabels,
+    hitZones,
   }
 })
 
@@ -955,6 +1075,20 @@ onMounted(() => {
   border: 1px solid var(--inv-border);
   font-size: 0.735rem;
   color: var(--inv-ink-secondary);
+}
+
+.inv-mini-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.85rem;
+  padding: 0.34rem 0.65rem;
+  margin-bottom: 0.38rem;
+  border-radius: 8px;
+  background: var(--inv-surface-subtle);
+  color: var(--inv-muted);
+  font-size: 0.725rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .inv-failover-row {

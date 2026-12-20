@@ -385,8 +385,8 @@ export function buildUnitCostWaterfall(params: {
   return [
     {
       key: 'base_floor',
-      label: '纯号底价',
-      sublabel: '100%跑满',
+      label: '纯号理论底价',
+      sublabel: '100%满载',
       kind: 'base',
       startCny: 0,
       endCny: s0,
@@ -395,8 +395,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'window_idle',
-      label: mode === 'cash' ? '未用余量' : '闲时损耗',
-      sublabel: mode === 'cash' ? '预付库存' : '夜间未满',
+      label: mode === 'cash' ? '未用窗口余量' : '闲时窗口空置',
+      sublabel: mode === 'cash' ? '在库配额' : '夜间未满',
       kind: 'add',
       startCny: s0,
       endCny: s1,
@@ -405,7 +405,7 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'pro5x_mix',
-      label: 'Pro 5x',
+      label: 'Pro 100 储备',
       sublabel: '峰值分摊',
       kind: 'add',
       startCny: s1,
@@ -415,8 +415,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'attrition_401',
-      label: '掉线损耗',
-      sublabel: `${errAcc}号失效`,
+      label: '凭证失效损耗',
+      sublabel: `${errAcc}号 (401)`,
       kind: 'add',
       startCny: s2,
       endCny: s3,
@@ -425,8 +425,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'infra_opex',
-      label: '代理主机',
-      sublabel: 'IP+服务器',
+      label: '代理与服务器',
+      sublabel: 'IP+主机',
       kind: 'add',
       startCny: s3,
       endCny: s4,
@@ -435,8 +435,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'realized_cost',
-      label: '真实总成本',
-      sublabel: `官方${(s4 / fx).toFixed(3)}x`,
+      label: '平台单位成本',
+      sublabel: `倍率 ${(s4 / fx).toFixed(3)}x`,
       kind: 'subtotal',
       startCny: 0,
       endCny: s4,
@@ -445,11 +445,8 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'billed_rev',
-      label: '折算合同价',
-      sublabel:
-        netMargin >= 0
-          ? `净差 +¥${netMargin.toFixed(2)}`
-          : `净差 -¥${Math.abs(netMargin).toFixed(2)}`,
+      label: '计费金额折算',
+      sublabel: `${(mult * 1).toFixed(2)}x 倍率`,
       kind: 'revenue',
       startCny: 0,
       endCny: Math.max(0.01, unitRevenue),
@@ -740,7 +737,7 @@ export function buildCohortEfficiencyFrontier(
 
       const roleTag =
         planType === 'prolite'
-          ? '高并发储备号（无 5 小时窗口上限，适合承载突发流量）'
+          ? 'Pro 100 储备号（无 5 小时窗口上限，适合承载突发高并发）'
           : unitAcq < 6
             ? '低成本批次（单位成本低，约 18% 凭证失效率）'
             : '主力标准批次（在线稳定性高，适合常规补充）'

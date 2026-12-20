@@ -38,10 +38,10 @@ function syncRootClasses(target: HTMLElement | null, prev: HTMLElement | null) {
 export function updateAutoButtonVisual(btn: HTMLButtonElement, active: boolean) {
   btn.classList.toggle('inv-fs-btn--active', active)
   btn.setAttribute('aria-pressed', active ? 'true' : 'false')
-  btn.title = active ? '退出全屏 (Esc)' : '全屏查看此图表'
+  btn.title = active ? '退出放大 (Esc)' : '放大查看此图表（也可双击图表区）'
   btn.innerHTML = active
-    ? `<svg class="inv-fs-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2.5v3.5H2.5M10 2.5v3.5h3.5M6 13.5V10H2.5M10 13.5V10h3.5"/></svg><span>退出全屏 (Esc)</span>`
-    : `<svg class="inv-fs-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10"/></svg>`
+    ? `<svg class="inv-fs-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2.5v3.5H2.5M10 2.5v3.5h3.5M6 13.5V10H2.5M10 13.5V10h3.5"/></svg><span>退出放大 (Esc)</span>`
+    : `<svg class="inv-fs-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10"/></svg><span>放大</span>`
 }
 
 export function openChartFullscreen(cardEl: HTMLElement) {

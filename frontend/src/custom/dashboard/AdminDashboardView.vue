@@ -12,7 +12,7 @@
               :class="errorCount > 0 ? 'inv-dot--amber' : 'inv-dot--emerald'"
             ></span>
             <span>
-              {{ poolSummary.healthyAccounts }}/{{ totalAccountsDisplay }} 个账号在线 · 实时并发
+              {{ poolSummary.healthyAccounts }}/{{ totalAccountsDisplay }} 正常 · 在途并发
               {{ activeConcurrencyDisplay }}/{{ poolSummary.availableConcurrency }} 路
             </span>
           </span>
@@ -23,7 +23,7 @@
             class="inv-alert-chip"
           >
             <span class="inv-dot inv-dot--rose"></span>
-            <span>{{ errorCount }} 个账号凭证异常 →</span>
+            <span>{{ errorCount }} 个账号凭证失效 (401) →</span>
           </router-link>
         </div>
 
@@ -85,13 +85,13 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>今日请求与实时吞吐</span>
+            <span>今日请求与在途并发</span>
             <ChartHelpPopover
-              title="请求量与实时吞吐指标"
-              what="统计今日全站 API 调用总次数、近 5 分钟每分钟请求速率 (RPM) 与每分钟 Token 速率 (TPM)。"
+              title="请求量与在途并发指标"
+              what="统计今日全站有效调用次数、近 5 分钟每分钟请求速率 (RPM)、每分钟 Token 速率 (TPM) 及活跃调用用户数。"
               :how="[
-                '今日活跃用户为当天产生过有效模型调用的账户数；',
-                '平均耗时包含上游首字等待与流式输出全过程。',
+                '活跃用户为当天产生过有效调用的账户数；',
+                '顶栏状态胶囊同步显示当前实时在途并发路数与健康并发上限。',
               ]"
             />
           </div>
@@ -111,50 +111,61 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>账号池剩余窗口配额</span>
+            <span>剩余窗口配额</span>
             <ChartHelpPopover
-              title="账号池在线状态与窗口剩余配额"
-              what="汇总当前正常参与调度的订阅账号数，以及 5 小时与 7 日免费刷新窗口内剩余的上游基础配额（与明细页「号池窗口消耗」同一把尺子）。"
+              title="订阅号池剩余窗口配额"
+              what="汇总当前正常账号在 5 小时与 7 日周期内剩余的窗口配额（按官方原价折算度量，属资源水位，非财务支出）。"
               :how="[
-                '限流冷却账号会在 5 小时或 7 日窗口重置时刻到达后自动回满配额并恢复调度；',
-                '如出现 401 凭证异常账号，可点击进入账号池重新授权。',
+                '限流冷却 (429) 账号在窗口重置时间到达后自动清零恢复正常调度；',
+                '凭证失效 (401) 账号需人工重新登录授权或更换。',
               ]"
             />
           </div>
           <div class="inv-kpi-card-val">
             {{ formatUsd(poolSummary.remaining5hUsd, 0) }}
             <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
-              (5h 剩余 · 7日余 {{ formatUsd(poolSummary.remaining7dUsd, 0) }})
+              (5h 剩余 · 7d 剩余 {{ formatUsd(poolSummary.remaining7dUsd, 0) }})
             </span>
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--emerald"></span>
-            <span>在线 {{ poolSummary.healthyAccounts }}/{{ totalAccountsDisplay }}</span>
+            <span>正常 {{ poolSummary.healthyAccounts }}/{{ totalAccountsDisplay }}</span>
             <span>·</span>
-            <span>冷却 {{ cooldownCount }}</span>
+            <span>限流冷却 {{ cooldownCount }}</span>
             <span>·</span>
-            <span>6h 预计恢复 +{{ formatUsd(fluid5h.totalUpcomingInflowUsd, 0) }}</span>
+            <span>6h 重置 +{{ formatUsd(fluid5h.totalUpcomingInflowUsd, 0) }}</span>
           </div>
         </div>
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>累计交付标准价 & 采购真钱</span>
+            <span class="inline-flex items-center gap-1">
+              <span>摊销成本 & 成本倍率</span>
+              <ChartHelpPopover
+                title="摊销成本、平台成本倍率与双基准对比"
+                what="汇总平台累计产出的官方原价 (1.000x)、当期摊销成本、平台成本倍率，并同屏对标官方 Coding Plan 订阅等效倍率。"
+                :how="[
+                  '平台成本倍率 = 单位摊销成本 (¥/$1) ÷ 汇率基准——例如 0.014x 代表底层成本为官方 API 原价的 1.4%；',
+                  '点击「成本核算」可对比 OpenAI 官方全系 7 档 Coding Plan 订阅等效倍率及采购台账明细。',
+                ]"
+                align="right"
+              />
+            </span>
             <router-link :to="COST_ANALYTICS_PATH" class="inv-link-action !text-xs">
-              <span>成本台账 →</span>
+              <span>成本核算 →</span>
             </router-link>
           </div>
           <div class="inv-kpi-card-val">
-            {{ formatUsd(ledgerReport.totalOfficialUsd, 0) }}
+            {{ ledgerReport.accruedEffectiveMultiplier.toFixed(3) }}x
             <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
-              (今日标准价 {{ formatUsd(stats?.today_cost ?? 0, 0) }})
+              (摊销 {{ formatCny(ledgerReport.accruedCostCny, 0) }} · 官方原价 {{ formatUsd(ledgerReport.totalOfficialUsd, 0) }})
             </span>
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--indigo"></span>
-            <span>采购真钱 {{ formatCny(ledgerReport.totalCashCny, 0) }}</span>
+            <span>单位成本 ¥{{ ledgerReport.accruedUnitCnyPerUsd.toFixed(3) }}/$1</span>
             <span>·</span>
-            <span>真钱单价 ¥{{ ledgerReport.accruedUnitCnyPerUsd.toFixed(3) }}/$1</span>
+            <span>官方订阅基准 {{ officialSubBench.effectiveRate.toFixed(3) }}x</span>
           </div>
         </div>
       </section>
@@ -167,21 +178,21 @@
             <div class="inv-bento-title">
               <span>{{ activeRange === '24h' ? '平台分时用量趋势' : '平台每日用量趋势' }}</span>
               <ChartHelpPopover
-                title="平台流量与多口径成本走势"
-                what="展示所选周期内每小时（或每日）的总 Token 吞吐构成，以及「折前标准价 ($)」「客户实扣 ($)」与「采购真钱摊销 (¥)」三线对比走势。"
+                title="平台流量与多基准成本对比趋势"
+                what="展示所选周期内每小时（或每日）的总 Token 吞吐结构，以及「官方原价 (1.000x)」「官方订阅等效」「计费金额」与「摊销成本」四线对比。"
                 :how="[
-                  '「Token 用量」视图：深色柱段为新增输入与生成输出，浅色柱段为命中 Prompt 缓存的复用流量；',
-                  '「多口径成本 ($/¥)」视图：灰色虚线为折前官方标准价，蓝色实线为客户按分组折扣实扣金额，底部琥珀实线为买号+住宅 IP 真实人民币摊销成本（折合美元同比例绘制）。',
+                  '「Token 用量」视图：深蓝柱段为新输入与生成输出，浅蓝柱段为缓存命中读取流量；',
+                  '「成本与基准 ($/¥)」视图：灰虚线为官方原价，蓝实线为计费金额，绿虚线为直购官方 Coding Plan 等效成本，底部琥珀实线为平台摊销成本。',
                 ]"
               />
-              <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
+              <span class="hidden xl:inline text-xs font-normal ml-1" style="color: var(--inv-muted)">
                 区间合计 {{ formatCompactTokens(rangeTotals.tokens) }} Token ·
-                {{ rangeTotals.requests.toLocaleString() }} 次请求 ·
+                {{ rangeTotals.requests.toLocaleString() }} 次请求 · 官方原价
                 {{ formatUsd(rangeTotals.cost, 0) }}
               </span>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
               <div class="inv-segmented">
                 <button
                   type="button"
@@ -197,7 +208,7 @@
                   :class="{ 'inv-segmented-btn--active': trendMetric === 'cost' }"
                   @click="trendMetric = 'cost'"
                 >
-                  多口径成本 ($/¥)
+                  成本与基准 ($/¥)
                 </button>
               </div>
 
@@ -229,19 +240,23 @@
                   {{ formatCompactTokens(activeTrendPoint.raw.output_tokens) }}
                 </span>
                 <span>请求 {{ activeTrendPoint.raw.requests.toLocaleString() }} 次</span>
-                <span>折前标准 {{ formatUsd(activeTrendPoint.raw.cost) }}</span>
+                <span>官方原价 {{ formatUsd(activeTrendPoint.raw.cost) }}</span>
               </template>
               <template v-else>
                 <span>
-                  客户实扣
-                  <strong style="color: var(--inv-accent)">{{ formatUsd(activeTrendPoint.billedUsd) }}</strong>
-                </span>
-                <span>
-                  折前标准
+                  官方原价
                   <strong style="color: var(--inv-ink)">{{ formatUsd(activeTrendPoint.raw.cost) }}</strong>
                 </span>
                 <span>
-                  采购真钱摊销
+                  计费金额
+                  <strong style="color: var(--inv-accent)">{{ formatUsd(activeTrendPoint.billedUsd) }}</strong>
+                </span>
+                <span>
+                  订阅等效
+                  <strong style="color: var(--inv-emerald)">{{ formatUsd(activeTrendPoint.subUsd) }}</strong>
+                </span>
+                <span>
+                  摊销成本
                   <strong style="color: var(--inv-amber)">≈ {{ formatCny(activeTrendPoint.cashCny, 2) }}</strong>
                 </span>
                 <span>请求 {{ activeTrendPoint.raw.requests.toLocaleString() }} 次</span>
@@ -251,7 +266,7 @@
 
             <div
               v-if="trendMetric === 'tokens'"
-              class="hidden xl:flex items-center gap-3 text-[11px] shrink-0"
+              class="flex flex-wrap items-center gap-3 text-[11px]"
               style="color: var(--inv-muted)"
             >
               <span class="inline-flex items-center gap-1">
@@ -259,38 +274,42 @@
                   class="inline-block h-2 w-2.5 rounded-xs"
                   style="background: var(--inv-accent-bright); opacity: 0.9"
                 ></span>
-                <span>输入与输出</span>
+                <span>新输入与输出</span>
               </span>
               <span class="inline-flex items-center gap-1">
                 <span
                   class="inline-block h-2 w-2.5 rounded-xs"
                   style="background: var(--inv-accent-bright); opacity: 0.22"
                 ></span>
-                <span>缓存命中</span>
+                <span>缓存命中读取</span>
               </span>
             </div>
             <div
               v-else
-              class="hidden xl:flex items-center gap-3 text-[11px] shrink-0"
+              class="flex flex-wrap items-center gap-3 text-[11px]"
               style="color: var(--inv-muted)"
             >
               <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
-                <span>客户实扣 ($)</span>
+                <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-faint)"></span>
+                <span>官方原价 (1.00x)</span>
               </span>
               <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-faint)"></span>
-                <span>折前标准价 ($)</span>
+                <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
+                <span>计费金额 ($)</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-emerald)"></span>
+                <span>官方订阅等效 ({{ officialSubBench.effectiveRate.toFixed(3) }}x)</span>
               </span>
               <span class="inline-flex items-center gap-1">
                 <span class="inline-block h-0.5 w-3" style="background: var(--inv-amber)"></span>
-                <span>采购真钱摊销 (¥)</span>
+                <span>摊销成本 (¥)</span>
               </span>
             </div>
           </div>
 
-          <!-- 自适应宽高 SVG 画布：1080p 与 2K/4K 均 1:1 无变形撑满卡片 -->
-          <div ref="trendBoxRef" class="relative flex-1 min-h-[120px]">
+          <!-- 自适应宽高 SVG 画布：高度舒展，支持放大 -->
+          <div ref="trendBoxRef" class="relative flex-1 min-h-[240px]">
             <svg
               v-if="trafficGeom.points.length > 0"
               :viewBox="`0 0 ${trendBoxW} ${trendBoxH}`"
@@ -353,6 +372,13 @@
                   stroke="var(--inv-faint)"
                   stroke-width="1.4"
                   stroke-dasharray="4 3"
+                />
+                <path
+                  :d="trafficGeom.subPath"
+                  fill="none"
+                  stroke="var(--inv-emerald)"
+                  stroke-width="1.65"
+                  stroke-dasharray="4.5 2.5"
                 />
                 <path
                   :d="trafficGeom.billedPath"
@@ -456,11 +482,11 @@
               <div class="inv-bento-title">
                 <span>账号池运行状态</span>
                 <ChartHelpPopover
-                  title="账号池实时健康与代理状态"
-                  what="展示全池订阅账号当前处于正常调度、窗口限流冷却（到点自动恢复）与 401 凭证异常的实时分布。"
+                  title="账号池实时状态与代理绑定"
+                  what="展示全池订阅账号当前处于正常、限流冷却 (429)（到点自动重置）与凭证失效 (401) 的实时分布。"
                   :how="[
-                    '顶部三色比例条：绿色为健康在线、琥珀色为窗口冷却休息、红色为需重新授权；',
-                    '点击任意异常项可直接跳转「账号池态势」定位具体账号与静态住宅代理节点。',
+                    '顶部三色比例条：绿色为正常调度、琥珀色为限流冷却 (429)、红色为凭证失效 (401)；',
+                    '点击任意状态项可直接跳转「账号池态势」定位具体账号与静态住宅代理节点。',
                   ]"
                   align="right"
                 />
@@ -473,9 +499,24 @@
               </div>
             </div>
 
-            <!-- 账号状态比例条 -->
+            <!-- 账号状态三色显式图例 + 比例条 -->
+            <div class="flex items-center justify-between text-[11px]" style="color: var(--inv-muted)">
+              <span class="inline-flex items-center gap-1">
+                <span class="inv-dot inv-dot--emerald"></span>
+                <span>正常</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inv-dot inv-dot--amber"></span>
+                <span>限流冷却 (429)</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inv-dot inv-dot--rose"></span>
+                <span>凭证失效 (401)</span>
+              </span>
+            </div>
+
             <div
-              class="h-2 w-full rounded-full overflow-hidden flex"
+              class="h-2.5 w-full rounded-full overflow-hidden flex"
               style="background: var(--inv-surface-subtle)"
             >
               <div
@@ -506,12 +547,12 @@
               <div class="inv-health-row">
                 <span class="inline-flex items-center gap-1.5 font-medium">
                   <span class="inv-dot inv-dot--emerald"></span>
-                  <span>在线正常调度</span>
+                  <span>正常</span>
                 </span>
                 <span>
                   <strong>{{ poolSummary.healthyAccounts }} 个</strong>
                   <span class="ml-1" style="color: var(--inv-faint)">
-                    ({{ poolSummary.availableConcurrency }} 路并发)
+                    ({{ poolSummary.availableConcurrency }} 路并发上限)
                   </span>
                 </span>
               </div>
@@ -519,11 +560,11 @@
               <div class="inv-health-row">
                 <span class="inline-flex items-center gap-1.5 font-medium">
                   <span class="inv-dot inv-dot--amber"></span>
-                  <span>窗口限流冷却</span>
+                  <span>限流冷却 (429)</span>
                 </span>
                 <span>
                   <strong>{{ cooldownCount }} 个</strong>
-                  <span class="ml-1" style="color: var(--inv-faint)">(到期自动恢复)</span>
+                  <span class="ml-1" style="color: var(--inv-faint)">(窗口重置自动恢复)</span>
                 </span>
               </div>
 
@@ -533,7 +574,7 @@
                     class="inv-dot"
                     :class="errorCount > 0 ? 'inv-dot--rose' : 'inv-dot--emerald'"
                   ></span>
-                  <span>凭证异常 (401)</span>
+                  <span>凭证失效 (401)</span>
                 </span>
                 <span :style="{ color: errorCount > 0 ? 'var(--inv-rose)' : 'var(--inv-muted)' }">
                   <strong>{{ errorCount }} 个</strong>
@@ -579,11 +620,11 @@
             <div class="inv-bento-title">
               <span>用户用量排行</span>
               <ChartHelpPopover
-                title="区间活跃客户用量排行"
-                what="按当前所选时间范围统计各客户的请求次数、总 Token、缓存读取量与折前官方标准价贡献占比。"
+                title="区间活跃用户用量排行"
+                what="按当前所选时间范围统计各调用用户的请求次数、总 Token、缓存命中读取量与官方原价贡献占比。"
                 :how="[
-                  '支持按「Token 总量」或「折前标准价」排序；',
-                  '点击任意客户行可直接穿透跳转至「用量与排行」查看该客户的逐笔调用流水。',
+                  '支持按「Token 总量」或「官方原价」排序；',
+                  '点击任意用户行可直接跳转至「用量与排行」查看该用户的逐笔调用流水。',
                 ]"
               />
               <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
@@ -607,7 +648,7 @@
                   :class="{ 'inv-segmented-btn--active': userSortBy === 'cost' }"
                   @click="userSortBy = 'cost'"
                 >
-                  按额度
+                  按官方原价
                 </button>
               </div>
 
@@ -628,7 +669,7 @@
                   <th class="text-right">请求次数</th>
                   <th class="text-right">总 Token</th>
                   <th class="text-right hidden sm:table-cell">缓存读取</th>
-                  <th class="text-right">折前标准价</th>
+                  <th class="text-right">官方原价</th>
                   <th class="w-24 text-right hidden md:table-cell">用量占比</th>
                 </tr>
               </thead>
@@ -707,9 +748,9 @@
               <span>模型用量分布</span>
               <ChartHelpPopover
                 title="主力模型调用占比分布"
-                what="统计当前所选时间范围内各模型占全站 Token 与折前标准价的消耗结构。"
+                what="统计当前所选时间范围内各模型占全站 Token 与官方原价的消耗结构及缓存命中率。"
                 :how="[
-                  '便于识别主力高消耗模型（如旗舰推理或长上下文代码模型）并优化分组路由策略。',
+                  '蓝色比例条代表各模型的 Token 用量相对占比；右侧依次列出请求次数、缓存命中率、总 Token 与官方原价。',
                 ]"
                 align="right"
               />
@@ -791,6 +832,7 @@ import {
   loadCostLedgerFromStorage,
   summarizePoolHeadroom,
 } from '@/custom/shared/costEngine'
+import { getCodingPlanBenchmarkRate } from '@/custom/shared/codingPlanBenchmarks'
 import { buildQuotaFluidTrajectory } from '@/custom/shared/poolDynamics'
 import {
   computeCacheHitPct,
@@ -922,6 +964,10 @@ const ledgerReport = computed(() =>
   }),
 )
 
+const officialSubBench = computed(() =>
+  getCodingPlanBenchmarkRate('auto_best', 360, ledgerReport.value.fxCnyPerUsd),
+)
+
 const rankedUsers = computed(() => {
   const sorted = [...userRows.value].sort((a, b) =>
     userSortBy.value === 'tokens'
@@ -983,6 +1029,7 @@ const trafficGeom = computed(() => {
     return {
       points: [],
       costPath: '',
+      subPath: '',
       billedPath: '',
       cashPath: '',
       marginAreaPath: '',
@@ -998,8 +1045,9 @@ const trafficGeom = computed(() => {
   }
 
   const unitCny =
-    ledgerReport.value.accruedUnitCnyPerUsd > 0 ? ledgerReport.value.accruedUnitCnyPerUsd : 0.095
-  const fx = ledgerReport.value.fxCnyPerUsd || 7.25
+    ledgerReport.value.accruedUnitCnyPerUsd > 0 ? ledgerReport.value.accruedUnitCnyPerUsd : 0.09
+  const fx = ledgerReport.value.fxCnyPerUsd || 6.735
+  const subRate = officialSubBench.value.effectiveRate
 
   const totals = list.map(
     (d) =>
@@ -1028,12 +1076,14 @@ const trafficGeom = computed(() => {
 
     const stdUsd = Math.max(0, d.cost || 0)
     const billedUsd = Math.max(0, d.actual_cost || 0)
+    const subUsd = stdUsd * subRate
     const cashCny = stdUsd * unitCny
     const cashUsdEquiv = cashCny / fx
 
     const yTotalTop = bottom - hTotal
     const yCacheTop = bottom - hCache
     const yCost = bottom - (stdUsd / maxCost) * plotH
+    const ySub = bottom - (subUsd / maxCost) * plotH
     const yBilled = bottom - (billedUsd / maxCost) * plotH
     const yCash = bottom - (cashUsdEquiv / maxCost) * plotH
     const yReq = bottom - ((d.requests || 0) / maxReqs) * (plotH * 0.82)
@@ -1044,12 +1094,14 @@ const trafficGeom = computed(() => {
       x,
       totalTokens,
       billedUsd,
+      subUsd,
       cashCny,
       hCache,
       hFresh,
       yTotalTop,
       yCacheTop,
       yCost,
+      ySub,
       yBilled,
       yCash,
       yReq,
@@ -1064,6 +1116,9 @@ const trafficGeom = computed(() => {
 
   const costPath = points
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yCost.toFixed(1)}`)
+    .join(' ')
+  const subPath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.ySub.toFixed(1)}`)
     .join(' ')
   const billedPath = points
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yBilled.toFixed(1)}`)
@@ -1108,6 +1163,7 @@ const trafficGeom = computed(() => {
   return {
     points,
     costPath,
+    subPath,
     billedPath,
     cashPath,
     marginAreaPath,

@@ -15,7 +15,7 @@ describe('双层信息架构分组导航 (domainNav)', () => {
       '全局总览',
       '用量与排行',
       '容量与性能',
-      '成本与报价',
+      '成本核算',
     ])
     for (const g of ADMIN_DOMAIN_GROUPS.slice(1)) {
       expect(g.items).toHaveLength(2)

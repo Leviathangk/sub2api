@@ -931,12 +931,12 @@ export function analyzePoolDistribution(
 
   return {
     bands: [
-      mkBand('idle', '额度充裕 (<20%)', '已用 0–20%', b0, 'emerald'),
+      mkBand('idle', '配额充裕 (<20%)', '已用 0–20%', b0, 'emerald'),
       mkBand('light', '轻度负载 (20–50%)', '已用 20–50%', b1, 'indigo'),
       mkBand('balanced', '常规负载 (50–80%)', '已用 50–80%', b2, 'indigo'),
       mkBand('near_cap', '临近限流 (>80%)', '已用 80–99%', b3, 'amber'),
-      mkBand('cooldown', '限流冷却', '等待窗口重置', bCooldown, 'slate'),
-      mkBand('error', '凭证异常 (401)', '需重新授权', bError, 'rose'),
+      mkBand('cooldown', '限流冷却 (429)', '等待窗口重置', bCooldown, 'slate'),
+      mkBand('error', '凭证失效 (401)', '需重新授权', bError, 'rose'),
     ],
     giniCoefficient: Number(gini.toFixed(3)),
     contaminatedProxies,
@@ -1098,7 +1098,7 @@ export function evaluateAutoscalingSignals(params: {
   const attritionSignal: QuantitativeAlertSignal = {
     id: 'attrition_401_hazard',
     title: '账号凭证与代理节点健康度',
-    metricLabel: '凭证异常账号占比',
+    metricLabel: '凭证失效 (401) 账号占比',
     currentValue: `${params.errorAccounts}/${totalAcc} 个异常 (${errRatioPct.toFixed(1)}%)`,
     thresholdText: '异常率 < 8% · 同节点无关联异常',
     formulaNote: `单代理节点上限 ${MAX_ACCOUNTS_PER_PROXY} 个账号`,
@@ -1179,7 +1179,7 @@ export function evaluateAutoscalingSignals(params: {
     action === 'SCALE_OUT'
       ? `建议补充 +${recommendedPlusDelta} 个 Plus 账号及 +${recommendedProxyDelta} 个静态代理 IP（预估成本 ¥${estimatedIncrementalCny}），将可用并发提升至 ${targetEffectiveConcurrency} 路。`
       : action === 'PREWARM'
-        ? `当前额度与并发余量充足，存在 ${params.errorAccounts} 个凭证异常账号，可按需重新授权或预留 +${recommendedPlusDelta} 个备用账号。`
+        ? `当前窗口配额与并发余量充足，存在 ${params.errorAccounts} 个凭证失效 (401) 账号，可按需重新授权或预留 +${recommendedPlusDelta} 个备用账号。`
         : '未来 6 小时窗口额度、定时重置节奏与并发通道均处于健康水平，无需新增采购。'
 
   return {

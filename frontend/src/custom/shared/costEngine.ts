@@ -62,7 +62,7 @@ export function createDefaultCostLedger(): CostLedgerStoreData {
       {
         id: 'batch-pro5x-1',
         category: 'account',
-        name: 'Pro 5x 成品号 × 1',
+        name: 'Pro 100 ($100 档) 成品号 × 1',
         detail: '¥627.08 + 开票费 ¥40',
         amountCny: 667.08,
         quantity: 1,

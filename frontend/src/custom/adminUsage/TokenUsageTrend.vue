@@ -11,22 +11,22 @@
           :how="[
             '青蓝色面积代表命中上下文缓存的复用读取流量，越高说明单次请求消耗的新鲜配额越省；',
             '蓝色虚线（右轴 0%~100%）代表各时段的整体 Prompt 缓存命中率；',
-            '点击右上角全屏图标可放大检视完整时间轴细节。',
+            '点击右上角「放大」按钮或双击画布可全屏检视完整时间轴细节。',
           ]"
         />
       </div>
       <ChartFullscreenButton />
     </div>
 
-    <div v-if="loading" class="flex h-48 items-center justify-center">
+    <div v-if="loading" class="flex h-56 items-center justify-center">
       <LoadingSpinner />
     </div>
-    <div v-else-if="trendData.length > 0 && chartData" class="h-48">
+    <div v-else-if="trendData.length > 0 && chartData" class="h-56 flex-1 min-h-[224px]">
       <Line :data="chartData" :options="lineOptions" />
     </div>
     <div
       v-else
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      class="flex h-56 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>

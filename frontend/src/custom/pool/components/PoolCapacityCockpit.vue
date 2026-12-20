@@ -10,18 +10,18 @@
         </div>
         <div class="inv-kpi-meta">
           <span class="inv-dot inv-dot--emerald"></span>
-          <span>{{ summary.healthyAccounts }} 在线</span>
+          <span>{{ summary.healthyAccounts }} 正常</span>
           <span>·</span>
-          <span>{{ summary.cooldownAccounts }} 冷却</span>
+          <span>{{ summary.cooldownAccounts }} 限流冷却 (429)</span>
           <template v-if="summary.errorAccounts > 0">
             <span>·</span>
-            <span>{{ summary.errorAccounts }} 凭证异常</span>
+            <span>{{ summary.errorAccounts }} 凭证失效 (401)</span>
           </template>
         </div>
       </div>
 
       <div class="inv-kpi-item">
-        <span class="inv-kpi-label">5 小时窗口剩余额度</span>
+        <span class="inv-kpi-label">5 小时剩余窗口配额</span>
         <div class="inv-kpi-value">{{ formatUsd(summary.remaining5hUsd) }}</div>
         <div class="inv-kpi-meta">
           <span>单账号基准 ${{ PLUS_5H_ANCHOR_USD.toFixed(0) }} / 5h</span>
@@ -29,10 +29,10 @@
       </div>
 
       <div class="inv-kpi-item">
-        <span class="inv-kpi-label">7 日窗口剩余额度</span>
+        <span class="inv-kpi-label">7 日剩余窗口配额</span>
         <div class="inv-kpi-value">{{ formatUsd(summary.remaining7dUsd) }}</div>
         <div class="inv-kpi-meta">
-          <span>Plus ${{ PLUS_7D_ANCHOR_USD }} · Pro 5x ${{ PRO5X_7D_ANCHOR_USD }}</span>
+          <span>Plus ${{ PLUS_7D_ANCHOR_USD }} · Pro 100 ${{ PRO5X_7D_ANCHOR_USD }}</span>
         </div>
       </div>
 

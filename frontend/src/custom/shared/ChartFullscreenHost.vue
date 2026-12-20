@@ -115,8 +115,21 @@ function scheduleEnhance() {
   }
 }
 
+function onDblClick(ev: MouseEvent) {
+  const target = ev.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('button, a, input, select, .inv-segmented, .inv-help-wrap')) return
+  const visualArea = target.closest('svg, canvas')
+  if (!visualArea) return
+  const card = target.closest<HTMLElement>('[data-chart-card], .inv-bento-card, .card')
+  if (card && card.querySelector('.inv-fs-btn')) {
+    toggleChartFullscreen(card)
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('dblclick', onDblClick)
   void nextTick(() => {
     enhanceCanvasCards()
     const targetRoot = document.querySelector('main.inv-stage-main') || document.body
@@ -129,6 +142,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('dblclick', onDblClick)
   observer?.disconnect()
   closeChartFullscreen()
 })
@@ -139,19 +153,19 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
-  height: 24px;
-  min-width: 24px;
-  padding: 0 6px;
+  gap: 0.28rem;
+  height: 25px;
+  padding: 0 8px;
   border-radius: 7px;
-  border: 1px solid var(--inv-border);
+  border: 1px solid var(--inv-border-strong);
   background: var(--inv-surface-subtle);
-  color: var(--inv-muted);
+  color: var(--inv-ink-secondary);
   font-size: 11px;
-  font-weight: 550;
+  font-weight: 560;
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
+  white-space: nowrap;
   transition:
     color 0.15s ease,
     border-color 0.15s ease,
@@ -225,12 +239,17 @@ html.inv-has-chart-fs .inv-stage-surface {
   z-index: 135 !important;
 }
 
-/* 全屏态下，固定高度 viewBox SVG 图表自适应放大铺满舞台 */
+/* 全屏态下，响应式图表容器与固定高度 viewBox SVG 均放大铺满舞台 */
+.inv-chart-card--fullscreen > div[class*='min-h-'] {
+  flex: 1 1 auto !important;
+  min-height: 460px !important;
+}
+
 .inv-chart-card--fullscreen svg.w-full[viewBox] {
   flex: 1 1 auto !important;
-  height: auto !important;
-  min-height: 360px !important;
-  max-height: calc(100vh - 210px) !important;
+  height: 100% !important;
+  min-height: 440px !important;
+  max-height: calc(100vh - 200px) !important;
 }
 
 /* 全屏态下，上游 Chart.js 折线/环形图与明细表同步舒展放大 */

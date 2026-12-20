@@ -1,15 +1,15 @@
 <template>
-  <section class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4" aria-label="所选时间范围统计指标">
-    <!-- 1. 所选时间范围请求数 -->
+  <div class="inv-kpi-strip" data-testid="inv-usage-stats-cards">
+    <!-- 1. 区间请求总数 -->
     <div class="inv-kpi-card">
       <div class="inv-kpi-card-top">
         <span>区间请求总数</span>
         <ChartHelpPopover
-          title="所选时间范围请求总数"
-          what="仅统计下方「时间范围」与筛选条件当前命中的有效 API 请求次数（默认打开为近 24 小时）。"
+          title="区间请求总数"
+          what="统计下方「时间范围」与筛选条件内的有效模型调用总次数。"
           :how="[
-            '如需查看建站以来的全站历史累计请求与 Token，请前往「全局总览」；',
-            '切换下方时间范围或用户/模型筛选后，本组卡片将同步重算。',
+            '默认展示近 24 小时数据；切换日期范围、用户、密钥或模型筛选器时将实时联动重算；',
+            '如需查看平台自上线以来的全量历史累计总数，请前往「全局总览」。',
           ]"
         />
       </div>
@@ -22,111 +22,128 @@
       </div>
     </div>
 
-    <!-- 2. 所选时间范围 Token 用量（同时标注中文“亿”与国际“M/B”，并写明加法构成） -->
+    <!-- 2. 区间 Token 用量（双单位 + 缓存命中率构成） -->
     <div class="inv-kpi-card">
       <div class="inv-kpi-card-top">
         <span>区间 Token 用量</span>
         <ChartHelpPopover
-          title="区间总 Token 构成公式"
-          what="区间总 Token = 未命中缓存的新输入 + 模型生成输出 + 缓存命中 Token（含缓存读取与写入）。"
+          title="区间 Token 用量与缓存命中率"
+          what="汇总当前筛选范围内的新输入、模型输出与缓存命中读取 Token 总和。"
           :how="[
-            `新输入：${formatTokensIntl(inputTokens)}（按标准输入单价计费）`,
-            `生成输出：${formatTokensIntl(outputTokens)}（按标准输出单价计费）`,
-            `缓存读取：${formatTokensIntl(cacheReadTokens)} · 缓存写入：${formatTokensIntl(cacheCreationTokens)}（缓存读取通常仅按 1 折扣减窗口配额）`,
+            '同时提供中文（万/亿）与国际通用单位（M = 百万，B = 十亿）对照：例如 5.88 亿 = 588.13M；',
+            '公式：总 Token = 新输入 + 输出 + 缓存命中读取；缓存命中部分上游仅按 0.1x 扣减窗口配额。',
           ]"
         />
       </div>
-      <div class="inv-kpi-card-val flex flex-wrap items-baseline gap-1.5">
-        <span>{{ formatTokensPrimary(totalTokens) }}</span>
-        <span
-          v-if="secondaryTokenUnit"
-          class="text-xs font-normal"
-          style="color: var(--inv-muted)"
-        >
-          ({{ secondaryTokenUnit }})
+      <div class="inv-kpi-card-val flex items-baseline gap-1.5 flex-wrap">
+        <span>{{ formatCompactTokens(totalTokens) }}</span>
+        <span v-if="intlTokensLabel" class="text-xs font-mono font-normal" style="color: var(--inv-muted)">
+          ({{ intlTokensLabel }})
         </span>
       </div>
-      <div class="inv-kpi-card-sub">
+      <div
+        class="inv-kpi-card-sub"
+        :title="`新输入 ${formatIntlTokens(inputTokens)} + 输出 ${formatIntlTokens(outputTokens)} + 缓存 ${formatIntlTokens(cacheTokens)}`"
+      >
         <span>
-          新输入 {{ formatTokensIntl(inputTokens) }} + 输出 {{ formatTokensIntl(outputTokens) }} + 缓存
-          {{ formatTokensIntl(cacheTokens) }}
+          新输入 {{ formatIntlTokens(inputTokens) }} + 输出 {{ formatIntlTokens(outputTokens) }} + 缓存
+          {{ formatIntlTokens(cacheTokens) }}
         </span>
-        <span v-if="cacheHitPct > 0" style="color: var(--inv-emerald)">
-          ({{ cacheHitPct }}%)
+        <span style="color: var(--inv-emerald); font-weight: 600">
+          (缓存命中率 {{ cacheHitPct.toFixed(1) }}%)
         </span>
       </div>
     </div>
 
-    <!-- 3. 费用与配额三本账（管理端明确区分：客户实扣 / 折前标准价 / 号池窗口消耗 / 采购摊销真钱） -->
+    <!-- 3. 计费金额与摊销成本（严格区分财务金额与资源侧窗口配额） -->
     <div class="inv-kpi-card">
       <div class="inv-kpi-card-top">
-        <span>{{ showAccountCost ? '客户实扣与号池消耗' : '区间实扣余额' }}</span>
+        <span>{{ showAccountCost ? '计费金额 & 摊销成本' : '计费金额' }}</span>
         <ChartHelpPopover
           v-if="showAccountCost"
-          title="四项金额口径说明（避免把窗口配额误认为真钱支出）"
-          what="明确区分客户账户虚拟余额扣费、号池免费刷新窗口配额消耗，以及我们实际采购账号与代理的人民币真钱摊销成本。"
+          title="官方原价、计费金额、摊销成本与窗口配额说明"
+          what="严格按行业标准区分财务侧金额与资源侧配额，避免概念混淆："
           :how="[
-            `客户实扣 ($${actualCost.toFixed(4)})：按分组倍率（如 0.3x）从客户平台余额实际扣除的金额；`,
-            `折前标准价 ($${standardCost.toFixed(4)})：按对客模型阶梯单价（含 >272K 长上下文加价）算出的折前官方 API 参考总价；`,
-            `号池窗口消耗 ($${(totalAccountCost ?? 0).toFixed(4)})：从订阅号池 5h/7d 免费刷新窗口扣减的基础配额（与首页「账号池剩余窗口配额」同一把尺子，不是付给上游的真钱！）；`,
-            `采购真钱摊销 (≈ ${estimatedTrueCnyLabel})：按「成本与报价」台账日均单位成本 (¥${unitCnyPerUsd.toFixed(3)}/$1) 折算，支撑本区间流量实际消耗的买号+静态住宅 IP 人民币真钱。`,
+            `官方原价 ($${standardCost.toFixed(4)} · 1.000x)：按 OpenAI 官方按量 API 价格表计算的产出基准；`,
+            `计费金额 ($${actualCost.toFixed(4)})：按分组计费倍率（如 0.300x）对调用方账户记账扣减的金额；`,
+            `摊销成本 (≈ ${formatCny(estimatedAmortizedCny, 2)})：按台账实测单位成本 (¥${unitCnyPerUsd.toFixed(3)}/$1) 分摊的账号与静态代理人民币成本；`,
+            `订阅等效基准 (≈ $${subEquivUsd.toFixed(2)})：同等工作量直购官方 Plus ($20) 订阅的实效折算参考；`,
+            totalAccountCost != null
+              ? `已用窗口配额 ($${totalAccountCost.toFixed(2)})：资源侧订阅号 5h/7d 窗口扣减的配额水位（到点自动重置，非现金成本）。`
+              : '前往「成本核算」可查看完整 7 档官方 Coding Plan 对标与台账明细。',
           ]"
         />
         <ChartHelpPopover
           v-else
-          title="区间实扣余额与折扣节省"
-          what="展示当前筛选时间范围内从您账户余额实际扣除的金额，以及对比官方标准 API 原价为您节省的额度。"
+          title="计费金额与官方原价对比"
+          what="展示所选时间范围内按分组计费倍率实际扣减的账户金额，以及对应的 OpenAI 官方原价基准。"
           :how="[
-            `实扣余额：$${actualCost.toFixed(4)}（已乘分组专属折扣倍率）`,
-            `折前官方标准价：$${standardCost.toFixed(4)}`,
+            '计费金额 = 官方原价 × 当前密钥所属分组的计费倍率（例如 0.30x 即官方原价 3 折）。',
           ]"
         />
       </div>
 
-      <div class="inv-kpi-card-val flex flex-wrap items-baseline gap-1.5">
-        <span>${{ actualCost.toFixed(4) }}</span>
-        <span class="text-xs font-normal" style="color: var(--inv-muted)">
-          折前标准
-          <span :class="{ 'line-through': strikeStandardCost || standardCost > actualCost }">
-            ${{ standardCost.toFixed(4) }}
-          </span>
+      <div class="inv-kpi-card-val flex items-baseline gap-1.5 flex-wrap">
+        <span>${{ formatMoney4(actualCost) }}</span>
+        <span
+          class="text-xs font-mono font-normal"
+          :class="{ 'line-through': strikeStandardCost && hasDiscount }"
+          style="color: var(--inv-muted)"
+        >
+          官方原价 ${{ formatMoney4(standardCost) }}
         </span>
       </div>
 
+      <!-- 管理端：展示摊销成本 + 订阅等效 + 已用窗口配额 -->
       <div v-if="showAccountCost" class="inv-kpi-card-sub">
-        <span v-if="totalAccountCost != null">
-          号池窗口消耗 <strong style="color: var(--inv-ink-secondary)">${{ totalAccountCost.toFixed(2) }}</strong>
-        </span>
-        <span v-if="totalAccountCost != null">·</span>
         <RouterLink
           :to="COST_ANALYTICS_PATH"
-          class="inv-true-cny-link"
-          :title="`按采购台账日均单位成本 ¥${unitCnyPerUsd.toFixed(3)}/$1 折算的人民币真钱成本，点击查看成本台账`"
+          class="hover:underline font-medium"
+          style="color: var(--inv-amber)"
+          title="点击前往「成本核算」查看全系官方 Coding Plan 对标与采购台账"
         >
-          采购真钱摊销 ≈ {{ estimatedTrueCnyLabel }}
+          摊销成本 ≈ {{ formatCny(estimatedAmortizedCny, 2) }}
         </RouterLink>
+        <template v-if="totalAccountCost != null">
+          <span>·</span>
+          <span title="订阅号池 5h/7d 周期内已使用的窗口配额水位（到点自动重置，非财务现金支出）">
+            已用窗口配额 <strong style="color: var(--inv-ink-secondary)">${{ totalAccountCost.toFixed(2) }}</strong>
+          </span>
+        </template>
       </div>
+
+      <!-- 开发者工作台：仅展示计费倍率节省金额 -->
       <div v-else class="inv-kpi-card-sub">
         <span class="inv-dot inv-dot--emerald"></span>
-        <span>
-          分组折扣已为您节省 ${{ Math.max(0, standardCost - actualCost).toFixed(4) }}
+        <span v-if="hasDiscount" style="color: var(--inv-emerald)">
+          计费倍率已为您节省 ${{ formatMoney4(Math.max(0, standardCost - actualCost)) }}
         </span>
+        <span v-else>按当前分组计费倍率结算</span>
       </div>
     </div>
 
     <!-- 4. 平均响应耗时 -->
     <div class="inv-kpi-card">
       <div class="inv-kpi-card-top">
-        <span>平均响应总耗时</span>
+        <span>平均响应耗时</span>
+        <ChartHelpPopover
+          title="端到端平均响应耗时"
+          what="统计所选区间内有效请求从网关接收至流式输出完毕的平均总耗时。"
+          :how="[
+            '包含上游模型首字推理等待 (TTFT) 与完整流式生成时间；',
+            '如需查看首字耗时直方图与各模型阶段拆解，请前往「容量与性能 → 缓存与响应性能」。',
+          ]"
+          align="right"
+        />
       </div>
       <div class="inv-kpi-card-val">
-        {{ formatDuration(stats?.average_duration_ms || 0) }}
+        {{ formatDuration(stats?.average_duration_ms ?? 0) }}
       </div>
       <div class="inv-kpi-card-sub">
-        <span>含首字推理等待与流式输出全过程</span>
+        <span>含首字推理等待与流式生成全过程</span>
       </div>
     </div>
-  </section>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -136,13 +153,15 @@ import { adminAPI } from '@/api/admin'
 import type { AdminUsageStatsResponse } from '@/api/admin/usage'
 import type { UsageStatsResponse } from '@/types'
 import ChartHelpPopover from '@/custom/shared/ChartHelpPopover.vue'
-import { adminUsageBridge } from './usageBridge'
+import { getCodingPlanBenchmarkRate } from '@/custom/shared/codingPlanBenchmarks'
 import {
   COST_ANALYTICS_PATH,
+  DEFAULT_FX_CNY_PER_USD,
   evaluateLedgerWithTelemetry,
   loadCostLedgerFromStorage,
 } from '@/custom/shared/costEngine'
 import { computeCacheHitPct, formatCompactTokens, formatCny } from '@/custom/shared/formatters'
+import { adminUsageBridge } from './usageBridge'
 
 const props = withDefaults(
   defineProps<{
@@ -179,13 +198,14 @@ const totalAccountCost = computed(() => {
   return typeof s?.total_account_cost === 'number' ? s.total_account_cost : null
 })
 
-// 同步读取「成本与报价」台账与全局吞吐，计算真实的每 $1 标准额度人民币摊销单价
-const unitCnyPerUsd = ref<number>(0.095)
+const unitCnyPerUsd = ref<number>(0.09)
+const fxRate = ref<number>(DEFAULT_FX_CNY_PER_USD)
 
 onMounted(async () => {
   if (!props.showAccountCost) return
   try {
     const ledger = loadCostLedgerFromStorage()
+    fxRate.value = ledger.fxCnyPerUsd || DEFAULT_FX_CNY_PER_USD
     const dashStats = await adminAPI.dashboard.getStats()
     if (dashStats && Number(dashStats.total_cost) > 0) {
       const report = evaluateLedgerWithTelemetry(ledger, {
@@ -202,42 +222,34 @@ onMounted(async () => {
   }
 })
 
-const estimatedTrueCny = computed(() => standardCost.value * unitCnyPerUsd.value)
-const estimatedTrueCnyLabel = computed(() =>
-  formatCny(estimatedTrueCny.value, estimatedTrueCny.value >= 100 ? 1 : 2),
-)
+const estimatedAmortizedCny = computed(() => standardCost.value * unitCnyPerUsd.value)
+const subEquivUsd = computed(() => {
+  const bench = getCodingPlanBenchmarkRate('plus', 360, fxRate.value)
+  return standardCost.value * bench.effectiveRate
+})
+const hasDiscount = computed(() => standardCost.value > actualCost.value + 0.00005)
 
-function formatTokensIntl(value: number): string {
-  if (value >= 1e9) return `${(value / 1e9).toFixed(2)}B`
-  if (value >= 1e6) return `${(value / 1e6).toFixed(2)}M`
-  if (value >= 1e3) return `${(value / 1e3).toFixed(1)}K`
-  return value.toLocaleString()
+function formatIntlTokens(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0'
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)}B`
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`
+  return Math.round(value).toLocaleString()
 }
 
-function formatTokensPrimary(value: number): string {
-  if (value >= 1e8) return formatCompactTokens(value)
-  return formatTokensIntl(value)
-}
-
-const secondaryTokenUnit = computed(() => {
-  if (totalTokens.value >= 1e8) {
-    return formatTokensIntl(totalTokens.value)
-  }
-  return ''
+const intlTokensLabel = computed(() => {
+  if (totalTokens.value < 10_000) return ''
+  return formatIntlTokens(totalTokens.value)
 })
 
+function formatMoney4(val: number): string {
+  if (!Number.isFinite(val)) return '0.0000'
+  return val.toFixed(4)
+}
+
 function formatDuration(ms: number): string {
-  return ms < 1000 ? `${ms.toFixed(0)}ms` : `${(ms / 1000).toFixed(2)}s`
+  if (!Number.isFinite(ms) || ms <= 0) return '0ms'
+  if (ms < 1000) return `${Math.round(ms)}ms`
+  return `${(ms / 1000).toFixed(2)}s`
 }
 </script>
-
-<style scoped>
-.inv-true-cny-link {
-  color: var(--inv-accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-.inv-true-cny-link:hover {
-  text-decoration: underline;
-}
-</style>

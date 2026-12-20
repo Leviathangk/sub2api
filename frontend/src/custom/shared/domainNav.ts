@@ -92,7 +92,7 @@ export const ADMIN_DOMAIN_GROUPS: DomainNavGroup[] = [
       },
       {
         key: 'admin-cost',
-        label: '成本与报价',
+        label: '成本核算',
         iconName: 'cost',
         defaultPath: COST_ANALYTICS_PATH,
         subTabs: [],

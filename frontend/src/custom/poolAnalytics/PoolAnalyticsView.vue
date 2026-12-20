@@ -46,13 +46,13 @@
       <section class="inv-kpi-strip" aria-label="号池容量核心指标">
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>5 小时窗口可用额度</span>
+            <span>5 小时剩余窗口配额</span>
             <ChartHelpPopover
-              title="5 小时窗口可用额度"
-              what="汇总当前所有在线账号在 5 小时滑动窗口内的剩余等价美金额度，以及未来 6 小时内的预估最低余量。"
+              title="5 小时剩余窗口配额"
+              what="汇总当前所有正常账号在 5 小时滑动窗口内的剩余窗口配额 ($)，以及未来 6 小时内的预估最低水位。"
               :how="[
-                '系统结合当前消耗速率与各账号窗口重置时刻推算余量下限；',
-                '最低余量高于安全阈值时，现有账号池即可平稳承载请求。',
+                '系统结合当前配额消耗速率与各账号窗口重置时刻推算配额下限；',
+                '最低余量高于安全阈值时，现有账号池即可平稳承载请求（窗口配额到点自动重置，非财务现金支出）。',
               ]"
             />
           </div>
@@ -78,13 +78,13 @@
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>未来 6 小时预计重置恢复</span>
+            <span>未来 6 小时预计重置配额</span>
             <ChartHelpPopover
-              title="窗口到期自动重置额度"
-              what="统计已消耗或处于限流冷却中的账号，在未来 6 小时内到达窗口重置时间后即将释放的额度。"
+              title="窗口到期自动重置配额"
+              what="统计已消耗或处于限流冷却 (429) 中的账号，在未来 6 小时内到达窗口重置时间后即将释放的窗口配额。"
               :how="[
-                '账号到达 5 小时或 7 日窗口重置点后将自动清空窗口累计用量并恢复调度；',
-                '下方同时显示全池 7 日长周期总剩余额度。',
+                '账号到达 5 小时或 7 日窗口重置点后将自动清空窗口已用配额并恢复调度；',
+                '下方同时显示全池 7 日长周期剩余窗口配额。',
               ]"
             />
           </div>
@@ -95,19 +95,19 @@
             <span class="inv-dot inv-dot--emerald"></span>
             <span>同步释放 +{{ fluid5h.totalUpcomingUnlockSlots }} 路并发</span>
             <span>·</span>
-            <span>7 日窗口余量 {{ formatUsd(headroom.remaining7dUsd, 0) }}</span>
+            <span>7 日剩余配额 {{ formatUsd(headroom.remaining7dUsd, 0) }}</span>
           </div>
         </div>
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>实时并发通道负载</span>
+            <span>在途并发与通道上限</span>
             <ChartHelpPopover
-              title="并发通道占用与容量上限"
-              what="对比当前在途并发请求数与在线健康账号所能提供的总并发通道数。"
+              title="在途并发与可用通道上限"
+              what="对比当前实时在途并发请求数与正常账号所能提供的总并发通道数。"
               :how="[
-                '峰值并发根据近期吞吐速率与平均响应耗时估算；',
-                '等待率低于 3% 时请求可即时分发至空闲账号。',
+                '峰值在途并发根据近期吞吐速率与平均响应耗时估算；',
+                '排队等待率低于 3% 时请求可即时分发至空闲账号。',
               ]"
             />
           </div>
@@ -118,30 +118,42 @@
             </span>
           </div>
           <div class="inv-kpi-card-sub">
-            <span>峰值预估 {{ queuing.peakBurstInFlight }} 路</span>
+            <span>突发峰值预估 {{ queuing.peakBurstInFlight }} 路</span>
             <span>·</span>
-            <span>平均响应 {{ queuing.avgServiceDurationSec }}s</span>
+            <span>平均耗时 {{ queuing.avgServiceDurationSec }}s</span>
           </div>
         </div>
 
         <div class="inv-kpi-card">
           <div class="inv-kpi-card-top">
-            <span>账号与代理在线规模</span>
-            <router-link to="/admin/proxies" class="inv-link-action !text-xs">
-              <span>代理节点 →</span>
-            </router-link>
+            <span>账号状态与代理节点</span>
+            <div class="flex items-center gap-1.5">
+              <router-link to="/admin/proxies" class="inv-link-action !text-xs">
+                <span>代理节点 →</span>
+              </router-link>
+              <ChartHelpPopover
+                title="账号状态三级分类与代理绑定"
+                what="统一按三级标准状态统计号池健康度：正常、限流冷却 (429)、凭证失效 (401)。"
+                :how="[
+                  '正常：窗口配额未满且鉴权正常，实时参与请求调度；',
+                  '限流冷却 (429)：当前 5h 或 7d 窗口配额已满，等待到点自动重置恢复，无需人工干预；',
+                  '凭证失效 (401)：Refresh Token 失效或风控掉线，需人工重登授权或补充新号。',
+                ]"
+                align="right"
+              />
+            </div>
           </div>
           <div class="inv-kpi-card-val">
             {{ headroom.healthyAccounts }}
             <span class="text-xs font-normal ml-0.5" style="color: var(--inv-muted)">
-              / {{ accounts.length }} 在线
+              / {{ accounts.length }} 正常
             </span>
           </div>
           <div class="inv-kpi-card-sub">
-            <span>限流冷却 {{ headroom.cooldownAccounts }}</span>
+            <span>限流冷却 (429) {{ headroom.cooldownAccounts }}</span>
             <span>·</span>
             <span :style="{ color: headroom.errorAccounts > 0 ? 'var(--inv-rose)' : 'var(--inv-faint)' }">
-              凭证异常 {{ headroom.errorAccounts }}
+              凭证失效 (401) {{ headroom.errorAccounts }}
             </span>
             <span v-if="proxies.length > 0">· 代理 {{ proxies.length }} 个</span>
           </div>
@@ -150,25 +162,25 @@
 
       <!-- 第二排（宽屏弹性 8 + 4）：左「窗口剩余额度与重置趋势」 + 右「账号饱和度分层与代理状态」 -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-[1.12] min-h-0">
-        <!-- 左 8 列：窗口剩余额度变化与重置趋势 -->
+        <!-- 左 8 列：窗口剩余配额变化与重置趋势 -->
         <div class="inv-bento-card lg:col-span-8">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>窗口剩余额度与重置趋势</span>
+              <span>窗口剩余配额与重置趋势</span>
               <ChartHelpPopover
                 title="窗口剩余配额走势与重置恢复预测"
-                what="左侧实线展示过去实际剩余配额走势，右侧虚线与阴影带推演未来窗口剩余配额轨迹（结合当前消耗速率与各账号到点自动回满事件）。"
+                what="左侧实线展示过去实际剩余窗口配额走势，右侧虚线与阴影带推演未来窗口剩余配额轨迹（结合当前消耗速率与各账号到点自动重置事件）。"
                 :how="[
-                  '蓝色虚线 (P50)：常规请求负载下的预期剩余配额走势；阴影下沿 (P90) 为突发高峰压力下的保守下限；',
-                  '底部绿色短柱：对应时刻有账号到达 5h/7d 重置点，自动回满并注入池中的配额脉冲；',
-                  '红色虚线（安全阈值）：只要预测下限始终位于红线上方，说明现有号池靠自动循环恢复即可平稳承载，无需额外补号。',
+                  '蓝色实线 / 虚线 (P50)：历史实测与常规请求负载下的预期剩余窗口配额走势；阴影下沿 (P90) 为突发高峰压力下的保守下限；',
+                  '底部绿色短柱：对应时刻有账号到达 5h/7d 重置点，自动清零并注入池中的窗口配额脉冲；',
+                  '红色虚线（安全阈值）：只要预测下限始终位于红线上方，说明现有号池靠自动循环重置即可平稳承载，无需额外补号。',
                 ]"
               />
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
               <div
-                class="hidden sm:flex items-center gap-3 text-[11px]"
+                class="flex flex-wrap items-center gap-3 text-[11px]"
                 style="color: var(--inv-muted)"
               >
                 <span class="inline-flex items-center gap-1">
@@ -176,14 +188,21 @@
                     class="inline-block h-0.5 w-3 rounded"
                     style="background: var(--inv-accent)"
                   ></span>
-                  <span>剩余额度</span>
+                  <span>历史实测配额</span>
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span
+                    class="inline-block h-0.5 w-3 border-t border-dashed"
+                    style="border-color: var(--inv-accent)"
+                  ></span>
+                  <span>预测中位 (P50) 与波动带</span>
                 </span>
                 <span class="inline-flex items-center gap-1">
                   <span
                     class="inline-block h-2 w-1.5 rounded-xs"
                     style="background: var(--inv-emerald)"
                   ></span>
-                  <span>窗口重置</span>
+                  <span>窗口重置脉冲</span>
                 </span>
                 <span class="inline-flex items-center gap-1">
                   <span
@@ -224,13 +243,13 @@
                 <span v-if="activeFluidPoint.isFuture" style="color: var(--inv-muted)">(预估)</span>
               </strong>
               <span>
-                剩余额度
+                剩余窗口配额
                 <strong style="color: var(--inv-ink)">
                   {{ formatUsd(activeFluidPoint.actualUsd ?? activeFluidPoint.p50Usd ?? 0) }}
                 </strong>
               </span>
               <span v-if="activeFluidPoint.p90Usd !== null">
-                峰值下限
+                峰值下限 (P90)
                 <strong
                   :style="{
                     color:
@@ -246,12 +265,12 @@
                 窗口重置 +{{ formatUsd(activeFluidPoint.inflowUsd) }}
               </span>
               <span v-if="activeFluidPoint.burnUsd > 0">
-                时段消耗 -{{ formatUsd(activeFluidPoint.burnUsd) }}
+                时段配额消耗 -{{ formatUsd(activeFluidPoint.burnUsd) }}
               </span>
             </template>
           </div>
 
-          <div ref="fluidBoxRef" class="relative flex-1 min-h-[188px]">
+          <div ref="fluidBoxRef" class="relative flex-1 min-h-[240px]">
             <svg
               class="w-full h-full overflow-visible select-none"
               :viewBox="`0 0 ${fluidBoxW} ${fluidBoxH}`"
@@ -421,14 +440,14 @@
           <div>
             <div class="inv-bento-head">
               <div class="inv-bento-title">
-                <span>账号额度饱和度分布</span>
+                <span>账号窗口配额饱和度分布</span>
                 <ChartHelpPopover
-                  title="账号池窗口饱和度分层"
-                  what="按每个账号当前窗口已用百分比，将全部账号划分为充裕、常规、高载、限流冷却与 401 凭证异常五档。"
+                  title="账号池窗口配额饱和度分层"
+                  what="按每个账号当前窗口已用配额百分比，将全部账号划分为配额充裕、轻度/常规负载、临近限流、限流冷却 (429) 与凭证失效 (401) 六档。"
                   :how="[
-                    '充裕 / 常规负载占比越高，说明网关负载均衡越健康；',
-                    '限流冷却账号并非故障，到达窗口重置时刻后会自动清零回归充裕档；',
-                    '仅「凭证异常 (401)」需要人工重新登录授权或替换。',
+                    '配额充裕 / 常规负载占比越高，说明网关负载均衡越健康；',
+                    '限流冷却 (429) 账号并非故障，到达窗口重置时刻后会自动清零回归充裕档；',
+                    '仅「凭证失效 (401)」需要人工重新登录授权或替换。',
                   ]"
                   align="right"
                 />
@@ -488,10 +507,10 @@
                 >
                   <span class="font-mono">{{ px.proxyName }}</span>
                   <span v-if="px.error401Count > 0" style="color: var(--inv-rose)">
-                    {{ px.error401Count }} 异常
+                    {{ px.error401Count }} 失效(401)
                   </span>
                   <span v-else-if="px.cooldownCount > 0" style="color: var(--inv-muted)">
-                    {{ px.cooldownCount }} 冷却
+                    {{ px.cooldownCount }} 冷却(429)
                   </span>
                 </span>
               </div>
@@ -508,18 +527,18 @@
 
       <!-- 第三排（宽屏弹性 6 + 6）：左「窗口重置时间分布」 + 右「并发容量与请求负载趋势」 -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:flex-1 min-h-0">
-        <!-- 左 6 列：未来窗口重置时间分布 -->
+        <!-- 左 6 列：未来窗口重置配额时间分布 -->
         <div class="inv-bento-card lg:col-span-6">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>窗口重置时间分布</span>
+              <span>窗口重置配额时间分布</span>
               <ChartHelpPopover
-                title="窗口重置回满时间表（双轴叠柱图）"
-                what="展示未来 6 小时（或 7 日）内，各个时间段即将到点自动重置回满的窗口配额分布。"
+                title="窗口重置配额时间表（双轴叠柱图）"
+                what="展示未来 6 小时（或 7 日）内，各个时间段即将到点自动重置恢复的窗口配额分布。"
                 :how="[
-                  '绿色实心柱（左轴）：当前已刷满暂停的「限流冷却账号」在该时段解封复活释放的配额；',
-                  '蓝色叠柱（左轴）：当前仍在线正常接流、已消耗部分配额的账号在该时段到点清空回满的配额；',
-                  '绿色阶梯虚线（右轴）：从现在起随时间推进累计回满的配额总额——阶梯爬升越快，说明号池配额恢复越密集。',
+                  '绿色实心柱（左轴）：当前处于「限流冷却 (429)」的账号在该时段解封释放的窗口配额；',
+                  '蓝色叠柱（左轴）：当前处于「正常」状态、已消耗部分配额的账号在该时段到点清空重置的配额；',
+                  '绿色阶梯虚线（右轴）：从当前时刻起随时间推进累计重置恢复的窗口配额总额。',
                 ]"
               />
             </div>
@@ -581,7 +600,7 @@
             </div>
           </div>
 
-          <div ref="specBoxRef" class="relative flex-1 min-h-[145px]">
+          <div ref="specBoxRef" class="relative flex-1 min-h-[210px]">
             <svg
               class="w-full h-full overflow-visible select-none"
               :viewBox="`0 0 ${specBoxW} ${specBoxH}`"
@@ -733,18 +752,18 @@
           </div>
         </div>
 
-        <!-- 右 6 列：并发通道容量与在途请求趋势 -->
+        <!-- 右 6 列：并发通道上限与在途并发趋势 -->
         <div class="inv-bento-card lg:col-span-6">
           <div class="inv-bento-head">
             <div class="inv-bento-title">
-              <span>并发通道容量与请求负载趋势</span>
+              <span>并发通道上限与在途并发趋势</span>
               <ChartHelpPopover
-                title="并发通道天花板 vs 实际同时请求数"
-                what="对比号池健康账号提供的「最大同时并行通道数（顶部绿线）」与客户实际发起的「同时在途请求数（底部蓝线）」。"
+                title="可用并发通道上限 vs 实时在途并发"
+                what="对比号池正常账号提供的「可用并发通道上限（顶部绿线）」与下游实际发起的「在途并发请求数（底部蓝线）」。"
                 :how="[
-                  '顶部绿色阶梯线（可用并发上限）：账号进入 429 冷却时会暂时摘除其并发路数（曲线下台阶），到点解封后自动加回（右侧阶梯回升）；',
-                  '底部深蓝实线 / 浅蓝虚线：实际平均同时在跑的请求路数与突发峰值包络；',
-                  '中间留白越大越好：代表并发通道余量极其宽裕、客户请求零排队（排队等待率 0.0%）；只有蓝线逼近顶部绿线时才需扩容并发。',
+                  '顶部绿色阶梯线（可用并发上限）：账号进入限流冷却 (429) 时暂时移出其并发通道（曲线下台阶），窗口重置后自动恢复（右侧阶梯回升）；',
+                  '底部深蓝实线 / 浅蓝虚线：平均在途并发请求数与突发 P95 在途包络；',
+                  '两线间距越大代表并发通道越宽裕、排队等待率接近 0.0%。',
                 ]"
                 align="right"
               />
@@ -757,7 +776,7 @@
             </div>
           </div>
 
-          <!-- 并发悬停读数条 -->
+          <!-- 并发图例 + 悬停读数条 -->
           <div class="inv-mini-readout justify-between">
             <div v-if="activeConcPoint" class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
               <strong style="color: var(--inv-ink)">
@@ -769,26 +788,31 @@
                 <strong style="color: var(--inv-emerald)">{{ activeConcPoint.effectiveCeiling }} 路</strong>
               </span>
               <span>
-                平均在途
+                平均在途并发
                 <strong style="color: var(--inv-ink)">{{ activeConcPoint.meanInFlight.toFixed(1) }} 路</strong>
               </span>
               <span>
                 突发峰值
                 <strong style="color: var(--inv-accent)">{{ activeConcPoint.p95BurstInFlight.toFixed(1) }} 路</strong>
               </span>
-              <span style="color: var(--inv-muted)">
-                空闲余量
-                {{
-                  Math.max(
-                    0,
-                    100 - (activeConcPoint.meanInFlight / Math.max(1, activeConcPoint.effectiveCeiling)) * 100,
-                  ).toFixed(1)
-                }}%
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 text-[11px]" style="color: var(--inv-muted)">
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3" style="background: var(--inv-emerald)"></span>
+                <span>可用并发上限</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
+                <span>平均在途并发</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-accent)"></span>
+                <span>突发 P95 包络</span>
               </span>
             </div>
           </div>
 
-          <div ref="concBoxRef" class="relative flex-1 min-h-[145px]">
+          <div ref="concBoxRef" class="relative flex-1 min-h-[210px]">
             <svg
               class="w-full h-full overflow-visible select-none"
               :viewBox="`0 0 ${concBoxW} ${concBoxH}`"
@@ -939,32 +963,21 @@
             </svg>
           </div>
 
-          <div class="inv-wave-footer justify-between">
-            <div class="flex items-center gap-3.5 text-[11px]" style="color: var(--inv-muted)">
-              <span class="inline-flex items-center gap-1">
-                <span
-                  class="inline-block h-0.5 w-2.5"
-                  style="background: var(--inv-emerald)"
-                ></span>
-                <span>可用并发上限 ({{ queuing.effectiveCeiling }} 路)</span>
+          <div class="inv-wave-footer justify-between text-[11px]" style="color: var(--inv-muted)">
+            <div class="flex flex-wrap items-center gap-3 tabular-nums">
+              <span>
+                当前可用通道
+                <strong style="color: var(--inv-emerald)">{{ queuing.effectiveCeiling }} 路</strong>
+                / 总配置 {{ queuing.configuredCeiling }} 路
               </span>
-              <span class="inline-flex items-center gap-1">
-                <span
-                  class="inline-block h-0.5 w-2.5"
-                  style="background: var(--inv-accent)"
-                ></span>
-                <span>平均在途并发</span>
-              </span>
-              <span class="inline-flex items-center gap-1">
-                <span
-                  class="inline-block h-0.5 w-2.5 border-t border-dashed"
-                  style="border-color: var(--inv-accent)"
-                ></span>
-                <span>突发并发包络</span>
+              <span>·</span>
+              <span>
+                通道占用率
+                <strong style="color: var(--inv-ink)">{{ queuing.utilizationPct.toFixed(1) }}%</strong>
               </span>
             </div>
-            <span class="text-[11px] tabular-nums" style="color: var(--inv-faint)">
-              排队等待率 {{ queuing.currentErlangCWaitPct.toFixed(1) }}%
+            <span class="tabular-nums" style="color: var(--inv-faint)">
+              Erlang-C 排队等待率 {{ queuing.currentErlangCWaitPct.toFixed(1) }}%
             </span>
           </div>
         </div>
@@ -1022,19 +1035,19 @@ const {
   containerRef: fluidBoxRef,
   width: fluidBoxW,
   height: fluidBoxH,
-} = useChartBox(760, 210, 175)
+} = useChartBox(760, 246, 224)
 
 const {
   containerRef: specBoxRef,
   width: specBoxW,
   height: specBoxH,
-} = useChartBox(520, 155, 138)
+} = useChartBox(520, 214, 196)
 
 const {
   containerRef: concBoxRef,
   width: concBoxW,
   height: concBoxH,
-} = useChartBox(520, 155, 138)
+} = useChartBox(520, 214, 196)
 
 const headroom = computed(() =>
   summarizePoolHeadroom(accounts.value, usageByAccountId.value, nowMs.value),
@@ -1127,21 +1140,21 @@ const capacityState = computed(() => {
   if (fluid5h.value.netTtdMinutesP90 !== null || queuing.value.currentErlangCWaitPct >= 10) {
     return {
       tone: 'rose' as const,
-      label: '余量偏紧',
-      summary: '窗口剩余额度或并发余量接近阈值，建议补充在线账号',
+      label: '配额余量偏紧',
+      summary: '剩余窗口配额或在途并发余量接近阈值，建议补充正常账号',
     }
   }
   if (headroom.value.errorAccounts > 0 || queuing.value.currentErlangCWaitPct >= 3) {
     return {
       tone: 'amber' as const,
       label: '关注凭证状态',
-      summary: `当前有 ${headroom.value.errorAccounts} 个账号凭证异常，整体额度与并发余量平稳`,
+      summary: `当前有 ${headroom.value.errorAccounts} 个账号凭证失效 (401)，整体窗口配额与并发余量平稳`,
     }
   }
   return {
     tone: 'emerald' as const,
     label: '容量充裕',
-    summary: '窗口剩余额度、定时重置恢复与并发通道余量均处于健康区间',
+    summary: '剩余窗口配额、定时重置恢复与在途并发通道余量均处于健康区间',
   }
 })
 

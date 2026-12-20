@@ -68,7 +68,7 @@ export function buildCacheBurnCouplingSeries(trend: TrendDataPoint[]): CacheCoup
       cacheHitPct: Number(cachePct.toFixed(1)),
       costPerReqUsd: Number(cpr.toFixed(3)),
       officialCostUsd: Number(cost.toFixed(2)),
-      isAnomalyLowCache: reqs >= 10 && cachePct < 75,
+      isAnomalyLowCache: reqs >= 10 && cachePct < 85,
     }
   })
 
@@ -334,10 +334,10 @@ export function analyzeClientAndContextEfficiency(
       { reqs: number; inp: number; cache: number; cost: number }
     >()
     const ctxDefs = [
-      { key: '0–32K 短对话', max: 32_000, prem: false },
-      { key: '32K–128K 日常写代码', max: 128_000, prem: false },
-      { key: '128K–272K 长对话', max: 272_000, prem: false },
-      { key: '>272K 超长对话 (双倍扣费)', max: Infinity, prem: true },
+      { key: '0–32K 短上下文', max: 32_000, prem: false },
+      { key: '32K–128K 常规编码', max: 128_000, prem: false },
+      { key: '128K–272K 长上下文', max: 272_000, prem: false },
+      { key: '>272K 超长上下文 (2x 配额)', max: Infinity, prem: true },
     ]
     const ctxAgg = ctxDefs.map((d) => ({
       bucket: d.key,
@@ -501,7 +501,7 @@ export function analyzeClientAndContextEfficiency(
     ],
     contextBuckets: [
       {
-        bucket: '0–32K 短对话',
+        bucket: '0–32K 短上下文',
         isPremiumTier: false,
         requests: 754,
         requestSharePct: 4.7,
@@ -511,7 +511,7 @@ export function analyzeClientAndContextEfficiency(
         amplificationFactor: 0.49,
       },
       {
-        bucket: '32K–128K 日常写代码',
+        bucket: '32K–128K 常规编码',
         isPremiumTier: false,
         requests: 7351,
         requestSharePct: 45.9,
@@ -521,7 +521,7 @@ export function analyzeClientAndContextEfficiency(
         amplificationFactor: 0.79,
       },
       {
-        bucket: '128K–272K 长对话',
+        bucket: '128K–272K 长上下文',
         isPremiumTier: false,
         requests: 6371,
         requestSharePct: 39.8,
@@ -531,7 +531,7 @@ export function analyzeClientAndContextEfficiency(
         amplificationFactor: 0.84,
       },
       {
-        bucket: '>272K 超长对话 (双倍扣费)',
+        bucket: '>272K 超长上下文 (2x 配额)',
         isPremiumTier: true,
         requests: 1540,
         requestSharePct: 9.6,
@@ -629,11 +629,11 @@ export function analyzeUpstreamFailoverFunnel(params: {
     }
   }
 
-  // 实测生产库 ops_error_logs 基线（116 次上游异常中 113 次被无感切号消化返回 HTTP 200）
+  // 实测生产库 ops_error_logs 基线（119 次上游异常中 116 次被无感切号消化返回 HTTP 200）
   const categories: UpstreamFaultCategory[] = [
     {
-      codeLabel: '429 · 单号额度用满',
-      description: '某个号 5 小时额度满了，系统毫秒级自动换下一个号继续跑',
+      codeLabel: '429 · 单号限流冷却 (429)',
+      description: '单账号 5h/7d 窗口配额触顶，网关毫秒级重路由至池内正常账号',
       totalOccurrences: 82,
       absorbedByFailover: 82,
       leakedToClient: 0,
@@ -641,8 +641,8 @@ export function analyzeUpstreamFailoverFunnel(params: {
       tone: 'indigo',
     },
     {
-      codeLabel: '503 · 官方临时拥堵',
-      description: 'OpenAI 官方偶尔忙碌，网关自动换出口 IP 重试成功',
+      codeLabel: '503 · 上游临时拥堵',
+      description: 'OpenAI 官方接口瞬时过载，网关自动切换代理出口重试恢复',
       totalOccurrences: 19,
       absorbedByFailover: 19,
       leakedToClient: 0,
@@ -650,8 +650,8 @@ export function analyzeUpstreamFailoverFunnel(params: {
       tone: 'amber',
     },
     {
-      codeLabel: '401 · 账号登录过期',
-      description: '立刻摘除掉线号并换健康号顶上，同时触发告警提醒重登',
+      codeLabel: '401 · 单号凭证失效 (401)',
+      description: '自动隔离失效账号并重路由至正常账号，同步触发告警提醒重登',
       totalOccurrences: 11,
       absorbedByFailover: 11,
       leakedToClient: 0,
@@ -659,8 +659,8 @@ export function analyzeUpstreamFailoverFunnel(params: {
       tone: 'rose',
     },
     {
-      codeLabel: '502 / 504 · 网络闪断',
-      description: '代理网络偶发抖动或超长输出中途断开',
+      codeLabel: '502 / 504 · 传输网络闪断',
+      description: '代理链路偶发抖动或超长流式输出中途断开',
       totalOccurrences: 7,
       absorbedByFailover: 4,
       leakedToClient: 3,

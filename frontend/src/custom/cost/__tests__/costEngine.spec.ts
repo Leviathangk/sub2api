@@ -8,6 +8,11 @@ import {
   evaluateLedgerWithTelemetry,
   simulatePodSizing,
 } from '@/custom/shared/costEngine'
+import {
+  OFFICIAL_CODING_PLANS,
+  evaluateOfficialCodingPlans,
+  getCodingPlanBenchmarkRate,
+} from '@/custom/shared/codingPlanBenchmarks'
 import { costAnalyticsRoute } from '../route'
 
 describe('成本核算与扩容沙盘引擎', () => {
@@ -71,5 +76,43 @@ describe('成本核算与扩容沙盘引擎', () => {
       sim.recommendedPlusAccounts / sim.recommendedResidentialIps,
     ).toBeLessThanOrEqual(MAX_ACCOUNTS_PER_PROXY)
     expect(sim.grossMarginPct).toBeGreaterThan(85)
+  })
+
+  it('完整覆盖 OpenAI 官方全系 7 档 Coding Plan 并计算订阅等效倍率与单位成本', () => {
+    expect(OFFICIAL_CODING_PLANS.map((p) => p.key)).toEqual([
+      'go',
+      'plus',
+      'business_std',
+      'pro_100',
+      'business_prem',
+      'pro_200',
+      'pro_500',
+    ])
+
+    // 轻度 ($150/月) 强度下，Plus ($20) 配额充足且不撞限流；Go ($8) 标记无 CLI/IDE 权限
+    const lightEvaluated = evaluateOfficialCodingPlans({
+      monthlyWorkloadUsd: 150,
+      fxCnyPerUsd: 6.735,
+    })
+    const goLight = lightEvaluated.find((e) => e.spec.key === 'go')!
+    const plusLight = lightEvaluated.find((e) => e.spec.key === 'plus')!
+    expect(goLight.isQuotaCapped).toBe(true)
+    expect(plusLight.isQuotaCapped).toBe(false)
+    expect(plusLight.effectiveRate).toBeCloseTo(20 / 150, 3)
+
+    // 极重度 ($2,400/月) 强度下，Plus 单号超月上限，Pro 100 ($100) 无 5h 限流且单号周池可覆盖
+    const heavyEvaluated = evaluateOfficialCodingPlans({
+      monthlyWorkloadUsd: 2400,
+      fxCnyPerUsd: 6.735,
+    })
+    const plusHeavy = heavyEvaluated.find((e) => e.spec.key === 'plus')!
+    const pro100Heavy = heavyEvaluated.find((e) => e.spec.key === 'pro_100')!
+    expect(plusHeavy.isQuotaCapped).toBe(true)
+    expect(pro100Heavy.isQuotaCapped).toBe(false)
+    expect(pro100Heavy.effectiveRate).toBeCloseTo(100 / 2400, 3)
+
+    const autoBench = getCodingPlanBenchmarkRate('auto_best', 2400, 6.735)
+    expect(autoBench.label).toContain('Pro 100 ($100)')
+    expect(autoBench.effectiveRate).toBeCloseTo(100 / 2400, 3)
   })
 })
