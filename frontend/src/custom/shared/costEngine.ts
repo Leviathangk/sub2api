@@ -19,6 +19,8 @@ export const BASE_COST_PER_REQ_AT_95_CACHE_USD = 0.105
 
 export const COST_LEDGER_STORAGE_KEY = 'inverge_cost_ledger_v1'
 export const COST_ANALYTICS_PATH = '/admin/cost-analytics'
+/** 生产账号池首批上线基准时刻（防止容器重启导致 stats.uptime 归零而低估摊销时长） */
+export const POOL_GENESIS_MS = Date.parse('2026-12-15T11:27:00Z')
 
 export type LedgerCategory = 'account' | 'proxy' | 'server' | 'domain' | 'other'
 export type CostAccountingMode = 'accrued' | 'cash'
@@ -407,10 +409,11 @@ export function evaluateLedgerWithTelemetry(
     .filter((t) => Number.isFinite(t))
     .sort((a, b) => a - b)[0]
 
+  const genesisHours = Math.max(12, (Date.now() - POOL_GENESIS_MS) / 3_600_000)
   const detectedHours = firstAccountCreatedMs
     ? Math.max(12, (Date.now() - firstAccountCreatedMs) / 3_600_000)
-    : params.uptimeSeconds && params.uptimeSeconds > 0
-      ? Math.max(12, params.uptimeSeconds / 3600)
+    : params.uptimeSeconds !== undefined
+      ? Math.max(12, (params.uptimeSeconds || 0) / 3600, genesisHours)
       : 59
 
   const runtimeHours = ledger.runtimeHoursOverride || Number(detectedHours.toFixed(1))

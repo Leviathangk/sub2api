@@ -429,6 +429,8 @@ import {
 } from './codingPlanBenchmarks'
 import {
   DEFAULT_FX_CNY_PER_USD,
+  type CostAccountingMode,
+  type EvaluatedLedgerReport,
   evaluateLedgerWithTelemetry,
   loadCostLedgerFromStorage,
 } from './costEngine'
@@ -454,6 +456,10 @@ const props = withDefaults(
     monthlyWorkloadUsd?: number | null
     /** 外部联动的官方 Coding Plan 选择 */
     benchmarkPlan?: OfficialCodingPlanKey | 'auto_best'
+    /** 父级已结合全量账号池计算的权威台账报告（传入后与顶部指标卡 100% 同源对齐） */
+    evaluatedReport?: EvaluatedLedgerReport | null
+    /** 成本核算模式（摊销成本 vs 采购总支出） */
+    accountingMode?: CostAccountingMode
   }>(),
   {
     title: '成本与官方 Coding Plan 基准对比趋势',
@@ -462,6 +468,8 @@ const props = withDefaults(
     allTimeStats: null,
     monthlyWorkloadUsd: 360,
     benchmarkPlan: 'plus',
+    evaluatedReport: null,
+    accountingMode: 'accrued',
   },
 )
 
@@ -502,6 +510,7 @@ onMounted(async () => {
 })
 
 const ledgerReport = computed(() => {
+  if (props.evaluatedReport) return props.evaluatedReport
   const src = props.allTimeStats?.total_cost ? props.allTimeStats : fetchedAllTime.value
   return evaluateLedgerWithTelemetry(loadCostLedgerFromStorage(), {
     totalOfficialUsd: src?.total_cost && src.total_cost > 0 ? src.total_cost : 2984,
@@ -511,14 +520,20 @@ const ledgerReport = computed(() => {
 })
 
 const fxRate = computed(() => ledgerReport.value.fxCnyPerUsd || DEFAULT_FX_CNY_PER_USD)
-const baseUnitCny = computed(() =>
-  ledgerReport.value.accruedUnitCnyPerUsd > 0 ? ledgerReport.value.accruedUnitCnyPerUsd : 0.09,
-)
-const platformCostRatio = computed(() =>
-  ledgerReport.value.accruedEffectiveMultiplier > 0
-    ? ledgerReport.value.accruedEffectiveMultiplier
-    : baseUnitCny.value / fxRate.value,
-)
+const baseUnitCny = computed(() => {
+  const unit =
+    props.accountingMode === 'cash'
+      ? ledgerReport.value.cashUnitCnyPerUsd
+      : ledgerReport.value.accruedUnitCnyPerUsd
+  return unit > 0 ? unit : 0.09
+})
+const platformCostRatio = computed(() => {
+  const ratio =
+    props.accountingMode === 'cash'
+      ? ledgerReport.value.cashEffectiveMultiplier
+      : ledgerReport.value.accruedEffectiveMultiplier
+  return ratio > 0 ? ratio : baseUnitCny.value / fxRate.value
+})
 
 const planBenchmark = computed(() =>
   getCodingPlanBenchmarkRate(selectedPlanKey.value, props.monthlyWorkloadUsd, fxRate.value),

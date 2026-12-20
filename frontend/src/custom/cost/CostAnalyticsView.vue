@@ -187,6 +187,8 @@
         :trend-data="costTrendPoints"
         :loading="costTrendLoading"
         :all-time-stats="stats"
+        :evaluated-report="report"
+        :accounting-mode="accountingMode"
         :monthly-workload-usd="activeWorkloadOption.monthlyOfficialUsd"
         :benchmark-plan="'auto_best'"
       >
