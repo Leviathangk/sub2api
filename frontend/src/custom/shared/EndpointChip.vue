@@ -15,21 +15,11 @@
     >
       <Icon :name="copiedEndpoint === endpoint ? 'check' : 'copy'" size="xs" />
     </button>
-    <a
-      class="inv-endpoint-speed"
-      :href="speedTestUrl"
-      target="_blank"
-      rel="noopener noreferrer"
-      :title="`测速 ${name}`"
-      :aria-label="`测速 ${name}`"
-    >
-      <Icon name="bolt" size="xs" />
-    </a>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
 
 const props = withDefaults(defineProps<{
@@ -44,10 +34,6 @@ const props = withDefaults(defineProps<{
 
 const copiedEndpoint = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
-
-const speedTestUrl = computed(() =>
-  `https://www.tcptest.cn/http/${encodeURIComponent(props.endpoint)}`,
-)
 
 async function copyEndpoint() {
   const endpoint = props.endpoint
@@ -129,8 +115,7 @@ onBeforeUnmount(() => {
   font-size: 0.72rem;
   color: var(--inv-muted);
 }
-.inv-endpoint-action,
-.inv-endpoint-speed {
+.inv-endpoint-action {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -149,9 +134,5 @@ onBeforeUnmount(() => {
 .inv-endpoint-action--done:hover {
   background: var(--inv-emerald-soft);
   color: var(--inv-emerald);
-}
-.inv-endpoint-speed:hover {
-  background: var(--inv-amber-soft);
-  color: var(--inv-amber);
 }
 </style>
