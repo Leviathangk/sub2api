@@ -80,6 +80,7 @@ python3 scripts/dev_sub2api.py frontend
 
 - 改 Go 后端：终端 A `Ctrl-C` 后重新执行 `python3 scripts/dev_sub2api.py backend`，请求直接打到本地 `127.0.0.1:8080`；
 - 改前端：保存后 Vite 热更新，页面通过代理访问本地后端；
+- 仅改公开前端页面（如 `/docs`，路由 `requiresAuth: false`）时可只启动 Vite 预览（`python3 scripts/dev_sub2api.py frontend`），不必启动本地后端和 Podman；验证完停止该进程，需要时再执行 `python3 scripts/dev_sub2api.py stop`；
 - 后端单元测试：`cd sub2api/backend && go test -tags=unit ./...`；
 - 本地依赖只使用 `127.0.0.1:15432`（PostgreSQL）和 `127.0.0.1:16379`（Redis）；`.env.dev.local`、`backend/data/`、`deploy/postgres_data/`、`deploy/redis_data/` 均已忽略。
 
