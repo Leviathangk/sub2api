@@ -32,6 +32,16 @@
 
         <AnnouncementBell v-if="user" />
 
+        <RouterLink
+          v-if="user"
+          to="/docs"
+          class="inv-header-doc"
+          :aria-label="t('nav.docs')"
+        >
+          <Icon name="book" size="sm" />
+          <span class="inv-header-doc-text hidden sm:inline">{{ t('nav.docs') }}</span>
+        </RouterLink>
+
         <LocaleSwitcher />
 
         <SubscriptionProgressMini v-if="user && subscriptionFeatureEnabled" />
@@ -303,6 +313,23 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.inv-header-doc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 9px;
+  color: var(--inv-ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.inv-header-doc:hover {
+  background: var(--inv-surface-subtle);
+  color: var(--inv-ink);
 }
 
 .inv-balance-link {

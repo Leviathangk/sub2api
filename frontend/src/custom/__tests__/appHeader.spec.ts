@@ -58,4 +58,16 @@ describe('Inverge top bar endpoint', () => {
     expect(writeText).toHaveBeenCalledWith('https://api.zhuanfan.top/v1')
     wrapper.unmount()
   })
+
+  it('shows the docs entry in the header next to announcements', () => {
+    const RouterLinkStub = {
+      props: ['to'],
+      template: '<a :data-to="to"><slot /></a>',
+    }
+    const wrapper = mount(AppHeader, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    const docLink = wrapper.get('.inv-header-doc')
+    expect(docLink.attributes('data-to')).toBe('/docs')
+    expect(docLink.text()).toContain('nav.docs')
+    wrapper.unmount()
+  })
 })

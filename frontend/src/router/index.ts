@@ -17,6 +17,13 @@ import { transparentPoolRoute } from '@/custom/pool/route'
 import { costAnalyticsRoute } from '@/custom/cost/route'
 import { poolAnalyticsRoute } from '@/custom/poolAnalytics/route'
 import { efficiencyAnalyticsRoute } from '@/custom/efficiency/route'
+import {
+  docsCodexRoute,
+  docsCodexFaqRoute,
+  docsNodeSetupRoute,
+  docsQuickstartRoute,
+  docsRedirectRoute
+} from '@/custom/docs/route'
 
 /**
  * Route definitions with lazy loading
@@ -185,6 +192,13 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'modelPlaza.title'
     }
   },
+
+  // ==================== Docs Routes (custom, public) ====================
+  docsRedirectRoute,
+  docsQuickstartRoute,
+  docsNodeSetupRoute,
+  docsCodexRoute,
+  docsCodexFaqRoute,
 
   // ==================== User Routes ====================
   {
