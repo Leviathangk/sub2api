@@ -745,12 +745,13 @@
         </div>
       </section>
 
-      <!-- 录入新采购项弹窗 -->
-      <div
-        v-if="showAddModal"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
-        @click.self="showAddModal = false"
-      >
+      <!-- 录入新采购项弹窗：Teleport 到 body，保证高于放大状态的台账卡片(z-120) -->
+      <Teleport to="body">
+        <div
+          v-if="showAddModal"
+          class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          @click.self="showAddModal = false"
+        >
         <form
           class="w-full max-w-lg rounded-2xl p-6 flex flex-col gap-4"
           style="
@@ -887,7 +888,8 @@
             </div>
           </div>
         </form>
-      </div>
+        </div>
+      </Teleport>
     </div>
   </AppLayout>
 </template>
