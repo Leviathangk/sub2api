@@ -556,6 +556,7 @@
                 <tr>
                   <th>采购项目</th>
                   <th>采购总支出</th>
+                  <th>采购单价</th>
                   <th>当期摊销</th>
                   <th>账号状态</th>
                   <th>已产出官方原价</th>
@@ -566,7 +567,7 @@
               <tbody>
                 <tr v-for="row in report.rows" :key="row.item.id">
                   <td>
-                    <span class="font-medium">{{ row.item.name }}</span>
+                    <span class="font-medium">{{ composeCostLedgerItemName(row.item) }}</span>
                     <span v-if="row.item.detail" class="text-xs ml-1.5" style="color: var(--inv-faint)">
                       ({{ row.item.detail }})
                     </span>
@@ -578,11 +579,9 @@
                       采购/续费 {{ formatLedgerDate(row.item.purchasedAt) }}
                     </div>
                   </td>
-                  <td class="font-mono font-medium">
-                    {{ formatCny(row.item.amountCny) }}
-                    <div class="font-sans text-[11px] font-normal mt-0.5" style="color: var(--inv-faint)">
-                      {{ row.item.quantity }} 个 · 单价 {{ formatUnitPriceCny(getLedgerItemUnitPriceCny(row.item)) }}
-                    </div>
+                  <td class="font-mono font-medium">{{ formatCny(row.item.amountCny) }}</td>
+                  <td class="font-mono text-xs" style="color: var(--inv-muted)">
+                    {{ formatUnitPriceCny(getLedgerItemUnitPriceCny(row.item)) }}
                   </td>
                   <td class="font-mono text-xs" style="color: var(--inv-muted)">
                     {{ formatCny(row.accruedCny) }}
@@ -868,7 +867,7 @@
 
           <div class="flex items-center justify-between gap-2.5 pt-2">
             <span class="text-xs" style="color: var(--inv-faint)">
-              自动命名：{{ draftName }}
+              自动命名：{{ draftDisplayName }}
             </span>
             <div class="flex gap-2.5">
               <button type="button" class="inv-btn-ghost" @click="showAddModal = false">
@@ -902,6 +901,7 @@ import {
 } from '@/custom/shared/codingPlanBenchmarks'
 import {
   DEFAULT_SELL_MULTIPLIER,
+  composeCostLedgerItemName,
   evaluateLedgerWithTelemetry,
   getLedgerItemUnitPriceCny,
   readLegacyCostLedgerFromStorage,
@@ -983,13 +983,15 @@ const LEDGER_PLAN_LABELS: Record<'plus' | 'prolite', string> = {
   prolite: 'Pro 100',
 }
 
-const draftName = computed(() => {
+const draftBaseName = computed(() => {
+  return draft.category === 'account'
+    ? LEDGER_PLAN_LABELS[draft.planType] || draft.planType
+    : LEDGER_CATEGORY_LABELS[draft.category] || draft.category
+})
+
+const draftDisplayName = computed(() => {
   const quantity = Math.max(0, Math.floor(Number(draft.quantity) || 0))
-  const prefix =
-    draft.category === 'account'
-      ? LEDGER_PLAN_LABELS[draft.planType] || draft.planType
-      : LEDGER_CATEGORY_LABELS[draft.category] || draft.category
-  return `${prefix} × ${quantity}`
+  return `${draftBaseName.value} × ${quantity}`
 })
 
 const canShowLegacyImport = computed(
@@ -1264,7 +1266,7 @@ async function submitNewItem() {
   try {
     await createLedgerItem({
       category: draft.category,
-      name: draftName.value,
+      name: draftBaseName.value,
       detail: draft.detail.trim(),
       amount_cny: Number(draft.amountCny),
       quantity,
@@ -1285,7 +1287,7 @@ async function submitNewItem() {
 async function removeItem(id: string) {
   const target = costLedgerState.data.items.find((item) => item.id === id)
   if (!target?.dbId) return
-  if (!window.confirm(`确认删除采购项「${target.name}」？`)) return
+  if (!window.confirm(`确认删除采购项「${composeCostLedgerItemName(target)}」？`)) return
   try {
     await deleteLedgerItem(target.dbId)
   } catch (err) {
@@ -1338,7 +1340,7 @@ function exportLedgerCsv() {
     '批次成本倍率(x)',
   ]
   const lines = report.value.rows.map((r) => [
-    `"${r.item.name.replace(/"/g, '""')}"`,
+    `"${composeCostLedgerItemName(r.item).replace(/"/g, '""')}"`,
     r.item.category,
     formatLedgerDate(r.item.purchasedAt),
     String(r.item.quantity),

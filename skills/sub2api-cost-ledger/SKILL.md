@@ -15,7 +15,7 @@ Default mode calls LisaHost through SSH and the server-side scoped admin key. Fo
 
 ## Workflow
 
-1. Parse the user's request into: category, quantity, total CNY, purchase/renewal date (default today), cycle days (default 30), optional detail. Project name is auto-generated as `<规则/类别> × 数量`; pass `--name` only when the user explicitly asks for a custom name.
+1. Parse the user's request into: category, quantity, total CNY, purchase/renewal date (default today), cycle days (default 30), optional detail. Project base name is auto-generated from plan/category (quantity is stored separately and combined by the front end as `<name> × <quantity>`); pass `--name` only when the user explicitly asks for a custom base name.
 2. For `account` category also collect `plan_type` (`plus` / `prolite`) and optional account ID range or list. Do not guess account IDs.
 3. Run the write command **without** `--yes` first. It only previews; read the auto-calculated unit price and binding summary back to the user.
 4. After the user confirms, rerun the same command with `--yes`.
@@ -64,7 +64,7 @@ Use local test mode by adding `--local` to any command. Do not print, copy, or c
 
 | User wording | CLI |
 |---|---|
-| 项目名称 | 默认自动生成 `<规则/类别> × 数量`，无需填写；`--name` 可显式覆盖 |
+| 项目名称 | 默认只存基础名称（如 `Plus`、`静态住宅代理 IP`），页面组合为 `名称 × 数量`；`--name` 可显式覆盖基础名 |
 | 多少个 | `--quantity` |
 | 一共多少钱 | `--amount-cny` |
 | 今天 / 某天买的、续费 | `--purchased-at YYYY-MM-DD` |

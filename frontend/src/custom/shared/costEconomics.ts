@@ -9,6 +9,7 @@ import {
   DEFAULT_SELL_MULTIPLIER,
   MAX_ACCOUNTS_PER_PROXY,
   PLUS_7D_ANCHOR_USD,
+  composeCostLedgerItemName,
   getLedgerItemAccountIds,
   type CostAccountingMode,
   type CostLedgerStoreData,
@@ -128,7 +129,7 @@ export function buildBreakEvenTrajectory(params: {
     }
     rawSteps.push({
       hour: Number(offsetHour.toFixed(1)),
-      name: item.name,
+      name: composeCostLedgerItemName(item),
       amountCny: item.amountCny,
     })
   }
@@ -757,7 +758,7 @@ export function buildCohortEfficiencyFrontier(
 
       return {
         id: r.item.id,
-        name: r.item.name,
+        name: composeCostLedgerItemName(r.item),
         planType,
         quantity: qty,
         aliveCount: alive,

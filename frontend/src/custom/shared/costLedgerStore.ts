@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import {
   COST_LEDGER_STORAGE_KEY,
   DEFAULT_FX_CNY_PER_USD,
+  normalizeCostLedgerBaseName,
   type CostLedgerStoreData,
 } from './costEngine'
 import {
@@ -104,7 +105,7 @@ export async function importLegacyLedger(data: CostLedgerStoreData): Promise<{
     items: data.items.map<CostLedgerItemPayload>((item) => ({
       legacy_id: item.id,
       category: item.category,
-      name: item.name,
+      name: normalizeCostLedgerBaseName(item.name),
       detail: item.detail,
       amount_cny: item.amountCny,
       quantity: Math.max(1, Number(item.quantity) || 1),

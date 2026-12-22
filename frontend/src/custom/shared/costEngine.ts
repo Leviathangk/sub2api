@@ -188,6 +188,21 @@ export function getLedgerItemUnitPriceCny(item: CostLedgerItem): number {
   return quantity > 0 ? item.amountCny / quantity : 0
 }
 
+export function normalizeCostLedgerBaseName(name: string): string {
+  const normalized = String(name || '')
+    .replace(/\s*[×xX]\s*\d+\s*$/u, '')
+    .trim()
+  return normalized || String(name || '').trim()
+}
+
+export function composeCostLedgerItemName(
+  item: Pick<CostLedgerItem, 'name' | 'quantity'>,
+): string {
+  const baseName = normalizeCostLedgerBaseName(item.name)
+  const quantity = Math.max(0, Math.floor(Number(item.quantity) || 0))
+  return `${baseName} × ${quantity}`
+}
+
 export interface AccountHeadroomEstimate {
   accountId: number
   planNorm: 'plus' | 'prolite'

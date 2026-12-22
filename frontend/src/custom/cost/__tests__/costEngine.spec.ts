@@ -5,8 +5,10 @@ import {
   MAX_ACCOUNTS_PER_PROXY,
   createDefaultCostLedger,
   estimateAccountHeadroom,
+  composeCostLedgerItemName,
   evaluateLedgerWithTelemetry,
   getLedgerItemUnitPriceCny,
+  normalizeCostLedgerBaseName,
   simulatePodSizing,
 } from '@/custom/shared/costEngine'
 import {
@@ -39,6 +41,15 @@ describe('成本核算与扩容沙盘引擎', () => {
     expect(report.cashUnitCnyPerUsd).toBeCloseTo(0.452, 2)
     expect(report.cashPaybackMultiple).toBeGreaterThan(4.4)
     expect(report.accruedUnitCnyPerUsd).toBeLessThan(report.cashUnitCnyPerUsd)
+  })
+
+  it('名称与数量分开存储，前端组合展示', () => {
+    expect(normalizeCostLedgerBaseName('Plus 试用订阅号 × 11')).toBe('Plus 试用订阅号')
+    expect(normalizeCostLedgerBaseName('Plus')).toBe('Plus')
+    expect(composeCostLedgerItemName({ name: 'Plus', quantity: 10 })).toBe('Plus × 10')
+    expect(composeCostLedgerItemName({ name: 'Plus 试用订阅号 × 11', quantity: 11 })).toBe(
+      'Plus 试用订阅号 × 11',
+    )
   })
 
   it('同一账号多笔采购/续费时产出只归属最新采购项', () => {
