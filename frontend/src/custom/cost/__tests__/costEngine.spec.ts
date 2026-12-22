@@ -6,6 +6,7 @@ import {
   createDefaultCostLedger,
   estimateAccountHeadroom,
   evaluateLedgerWithTelemetry,
+  getLedgerItemUnitPriceCny,
   simulatePodSizing,
 } from '@/custom/shared/costEngine'
 import {
@@ -38,6 +39,66 @@ describe('成本核算与扩容沙盘引擎', () => {
     expect(report.cashUnitCnyPerUsd).toBeCloseTo(0.452, 2)
     expect(report.cashPaybackMultiple).toBeGreaterThan(4.4)
     expect(report.accruedUnitCnyPerUsd).toBeLessThan(report.cashUnitCnyPerUsd)
+  })
+
+  it('同一账号多笔采购/续费时产出只归属最新采购项', () => {
+    const account = {
+      id: 38,
+      name: 'plus-38',
+      status: 'active',
+      schedulable: true,
+      concurrency: 3,
+      credentials: { plan_type: 'plus' },
+      extra: { codex_7d_used_percent: 50 },
+    } as unknown as AccountListItem
+
+    const report = evaluateLedgerWithTelemetry(
+      {
+        fxCnyPerUsd: 6.735,
+        runtimeHoursOverride: null,
+        items: [
+          {
+            id: '1',
+            dbId: 1,
+            category: 'account',
+            name: '首次采购',
+            detail: '',
+            amountCny: 10,
+            quantity: 1,
+            cycleDays: 30,
+            purchasedAt: '2026-11-01T00:00:00Z',
+            planType: 'plus',
+            accountIds: [38],
+          },
+          {
+            id: '2',
+            dbId: 2,
+            category: 'account',
+            name: '续费',
+            detail: '',
+            amountCny: 20,
+            quantity: 1,
+            cycleDays: 30,
+            purchasedAt: '2026-12-20T00:00:00Z',
+            planType: 'plus',
+            accountIds: [38],
+          },
+        ],
+      },
+      {
+        totalOfficialUsd: 100,
+        totalBilledUsd: 30,
+        accounts: [account],
+      },
+    )
+
+    const oldRow = report.rows.find((r) => r.item.id === '1')!
+    const renewalRow = report.rows.find((r) => r.item.id === '2')!
+    expect(oldRow.estimatedProducedUsd).toBe(0)
+    expect(renewalRow.estimatedProducedUsd).toBeCloseTo(100, 2)
+    expect(oldRow.matchedTotal).toBe(1)
+    expect(renewalRow.matchedTotal).toBe(1)
+    expect(getLedgerItemUnitPriceCny(renewalRow.item)).toBe(20)
   })
 
   it('Plus 与 Pro 5x 账号余量按实测美金锚点折算', () => {

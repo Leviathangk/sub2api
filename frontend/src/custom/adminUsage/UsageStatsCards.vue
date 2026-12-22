@@ -158,8 +158,11 @@ import {
   COST_ANALYTICS_PATH,
   DEFAULT_FX_CNY_PER_USD,
   evaluateLedgerWithTelemetry,
-  loadCostLedgerFromStorage,
 } from '@/custom/shared/costEngine'
+import {
+  costLedgerState,
+  ensureCostLedgerLoaded,
+} from '@/custom/shared/costLedgerStore'
 import { computeCacheHitPct, formatCompactTokens, formatCny } from '@/custom/shared/formatters'
 import { adminUsageBridge } from './usageBridge'
 
@@ -204,7 +207,8 @@ const fxRate = ref<number>(DEFAULT_FX_CNY_PER_USD)
 onMounted(async () => {
   if (!props.showAccountCost) return
   try {
-    const ledger = loadCostLedgerFromStorage()
+    await ensureCostLedgerLoaded()
+    const ledger = costLedgerState.data
     fxRate.value = ledger.fxCnyPerUsd || DEFAULT_FX_CNY_PER_USD
     const dashStats = await adminAPI.dashboard.getStats()
     if (dashStats && Number(dashStats.total_cost) > 0) {

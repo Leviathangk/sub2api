@@ -432,8 +432,11 @@ import {
   type CostAccountingMode,
   type EvaluatedLedgerReport,
   evaluateLedgerWithTelemetry,
-  loadCostLedgerFromStorage,
 } from './costEngine'
+import {
+  costLedgerState,
+  ensureCostLedgerLoaded,
+} from './costLedgerStore'
 import { formatCny, formatUsd } from './formatters'
 import { useChartBox } from './useChartBox'
 
@@ -490,6 +493,9 @@ const fetchedAllTime = ref<{ total_cost: number; total_actual_cost: number; upti
 )
 
 onMounted(async () => {
+  void ensureCostLedgerLoaded().catch(() => {
+    // 台账加载失败时保持当前图表可用
+  })
   if (props.allTimeStats?.total_cost) return
   try {
     const d = (await adminAPI.dashboard.getStats()) as unknown as {
@@ -505,14 +511,14 @@ onMounted(async () => {
       }
     }
   } catch {
-    // 离线或单元测试环境下使用默认台账校准值
+    // 离线或单元测试环境下保持空台账安全值
   }
 })
 
 const ledgerReport = computed(() => {
   if (props.evaluatedReport) return props.evaluatedReport
   const src = props.allTimeStats?.total_cost ? props.allTimeStats : fetchedAllTime.value
-  return evaluateLedgerWithTelemetry(loadCostLedgerFromStorage(), {
+  return evaluateLedgerWithTelemetry(costLedgerState.data, {
     totalOfficialUsd: src?.total_cost && src.total_cost > 0 ? src.total_cost : 2984,
     totalBilledUsd: src?.total_actual_cost ?? 895,
     uptimeSeconds: src?.uptime,

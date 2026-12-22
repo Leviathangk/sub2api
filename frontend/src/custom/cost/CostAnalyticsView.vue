@@ -528,12 +528,23 @@
 
             <div class="flex items-center gap-2.5">
               <button
+                v-if="canShowLegacyImport"
+                type="button"
+                class="text-xs transition-opacity hover:opacity-80"
+                style="color: var(--inv-accent)"
+                :disabled="legacyImporting"
+                @click="handleImportLegacyLedger"
+              >
+                {{ legacyImporting ? '导入中...' : `导入本机旧台账 (${legacyLedger?.items.length})` }}
+              </button>
+              <button
                 type="button"
                 class="text-xs transition-opacity hover:opacity-80"
                 style="color: var(--inv-muted)"
-                @click="resetDefaultLedger"
+                :disabled="costLedgerState.loading"
+                @click="refreshLedger"
               >
-                恢复默认台账
+                {{ costLedgerState.loading ? '刷新中...' : '刷新台账' }}
               </button>
               <ChartFullscreenButton />
             </div>
@@ -559,8 +570,20 @@
                     <span v-if="row.item.detail" class="text-xs ml-1.5" style="color: var(--inv-faint)">
                       ({{ row.item.detail }})
                     </span>
+                    <div
+                      v-if="row.item.purchasedAt"
+                      class="text-[11px] mt-0.5"
+                      style="color: var(--inv-faint)"
+                    >
+                      采购/续费 {{ formatLedgerDate(row.item.purchasedAt) }}
+                    </div>
                   </td>
-                  <td class="font-mono font-medium">{{ formatCny(row.item.amountCny) }}</td>
+                  <td class="font-mono font-medium">
+                    {{ formatCny(row.item.amountCny) }}
+                    <div class="font-sans text-[11px] font-normal mt-0.5" style="color: var(--inv-faint)">
+                      {{ row.item.quantity }} 个 · 单价 {{ formatUnitPriceCny(getLedgerItemUnitPriceCny(row.item)) }}
+                    </div>
+                  </td>
                   <td class="font-mono text-xs" style="color: var(--inv-muted)">
                     {{ formatCny(row.accruedCny) }}
                   </td>
@@ -581,14 +604,28 @@
                       </span>
                     </template>
                     <span v-else class="text-xs" style="color: var(--inv-faint)">
-                      {{ row.item.cycleDays >= 360 ? '按年摊销基建' : '按月摊销基建' }}
+                      {{
+                        row.item.category === 'account'
+                          ? '未绑定账号'
+                          : row.item.cycleDays >= 360
+                            ? '按年摊销基建'
+                            : '按月摊销基建'
+                      }}
                     </span>
                   </td>
                   <td class="font-mono">
                     <span v-if="row.estimatedProducedUsd > 0">
                       {{ formatUsd(row.estimatedProducedUsd) }}
                     </span>
-                    <span v-else class="font-sans text-xs" style="color: var(--inv-faint)">公共基础设施</span>
+                    <span v-else class="font-sans text-xs" style="color: var(--inv-faint)">
+                      {{
+                        row.item.category === 'account'
+                          ? row.matchedTotal > 0
+                            ? '无当期产出'
+                            : '未绑定账号'
+                          : '公共基础设施'
+                      }}
+                    </span>
                   </td>
                   <td>
                     <span
@@ -750,6 +787,13 @@
                 required
                 class="input py-2 text-sm"
               />
+              <span class="text-[11px]" style="color: var(--inv-faint)">
+                {{
+                  draftUnitPrice > 0
+                    ? `自动计算单价 ${formatUnitPriceCny(draftUnitPrice)} / 个`
+                    : '填写数量和总支出后自动计算单价'
+                }}
+              </span>
             </label>
           </div>
 
@@ -771,6 +815,30 @@
                 v-model.number="draft.cycleDays"
                 type="number"
                 min="1"
+                required
+                class="input py-2 text-sm"
+              />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1 text-xs">
+              <span style="color: var(--inv-muted)">采购数量</span>
+              <input
+                v-model.number="draft.quantity"
+                type="number"
+                min="1"
+                step="1"
+                required
+                class="input py-2 text-sm"
+              />
+            </label>
+
+            <label class="flex flex-col gap-1 text-xs">
+              <span style="color: var(--inv-muted)">采购/续费日期</span>
+              <input
+                v-model="draft.purchasedAt"
+                type="date"
                 required
                 class="input py-2 text-sm"
               />
@@ -805,11 +873,17 @@
             </label>
           </div>
 
+          <div v-if="formError" class="text-xs" style="color: var(--inv-rose)">
+            {{ formError }}
+          </div>
+
           <div class="flex justify-end gap-2.5 pt-2">
             <button type="button" class="inv-btn-ghost" @click="showAddModal = false">
               取消
             </button>
-            <button type="submit" class="inv-btn-primary">保存至台账</button>
+            <button type="submit" class="inv-btn-primary" :disabled="submitting">
+              {{ submitting ? '保存中...' : '保存至台账' }}
+            </button>
           </div>
         </form>
       </div>
@@ -834,13 +908,22 @@ import {
 } from '@/custom/shared/codingPlanBenchmarks'
 import {
   DEFAULT_SELL_MULTIPLIER,
-  createDefaultCostLedger,
   evaluateLedgerWithTelemetry,
-  loadCostLedgerFromStorage,
-  saveCostLedgerToStorage,
+  getLedgerItemUnitPriceCny,
+  readLegacyCostLedgerFromStorage,
   type CostAccountingMode,
+  type CostLedgerStoreData,
   type LedgerCategory,
 } from '@/custom/shared/costEngine'
+import {
+  costLedgerState,
+  createLedgerItem,
+  deleteLedgerItem,
+  ensureCostLedgerLoaded,
+  getCostLedgerErrorMessage,
+  importLegacyLedger,
+  refreshCostLedger,
+} from '@/custom/shared/costLedgerStore'
 import { buildCohortEfficiencyFrontier } from '@/custom/shared/costEconomics'
 import { formatCny, formatUsd } from '@/custom/shared/formatters'
 
@@ -851,8 +934,12 @@ const isAdmin = computed(() => authStore.isAdmin)
 const accountingMode = ref<CostAccountingMode>('accrued')
 const workloadKey = ref<WorkloadProfileKey>('standard')
 const showAddModal = ref(false)
+const submitting = ref(false)
+const formError = ref('')
+const legacyLedger = ref<CostLedgerStoreData | null>(null)
+const legacyImporting = ref(false)
 
-const ledgerStore = ref(loadCostLedgerFromStorage())
+const ledgerStore = computed(() => costLedgerState.data)
 const stats = ref<(DashboardStats & { uptime?: number }) | null>(null)
 const accounts = ref<AccountListItem[]>([])
 const usageMap = ref<Record<string, AccountUsageInfo>>({})
@@ -867,6 +954,7 @@ const draft = reactive<{
   amountCny: number
   quantity: number
   cycleDays: number
+  purchasedAt: string
   planType: 'plus' | 'prolite'
   accountIdStart: number | null
   accountIdEnd: number | null
@@ -877,10 +965,26 @@ const draft = reactive<{
   amountCny: 101,
   quantity: 10,
   cycleDays: 30,
+  purchasedAt: formatDateInput(new Date()),
   planType: 'plus',
   accountIdStart: null,
   accountIdEnd: null,
 })
+
+const draftUnitPrice = computed(() => {
+  const quantity = Number(draft.quantity)
+  return draft.amountCny > 0 && Number.isFinite(quantity) && quantity > 0
+    ? draft.amountCny / quantity
+    : 0
+})
+
+const canShowLegacyImport = computed(
+  () =>
+    Boolean(legacyLedger.value?.items.length) &&
+    costLedgerState.loaded &&
+    !costLedgerState.loading &&
+    costLedgerState.data.items.length === 0,
+)
 
 const report = computed(() =>
   evaluateLedgerWithTelemetry(ledgerStore.value, {
@@ -1089,6 +1193,28 @@ const unitPriceComparisons = computed(() => {
 
 const cohortFrontier = computed(() => buildCohortEfficiencyFrontier(report.value))
 
+function formatDateInput(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate(),
+  ).padStart(2, '0')}`
+}
+
+function formatUnitPriceCny(value: number | null | undefined): string {
+  if (!value || !Number.isFinite(value) || value <= 0) return '—'
+  const rounded = Number(value.toFixed(4))
+  return `¥${rounded.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  })}`
+}
+
+function formatLedgerDate(value?: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return value.slice(0, 10)
+  return formatDateInput(date)
+}
+
 function openAddModal() {
   draft.category = 'account'
   draft.name = ''
@@ -1096,45 +1222,99 @@ function openAddModal() {
   draft.amountCny = 101
   draft.quantity = 10
   draft.cycleDays = 30
+  draft.purchasedAt = formatDateInput(new Date())
   draft.planType = 'plus'
   draft.accountIdStart = null
   draft.accountIdEnd = null
+  formError.value = ''
   showAddModal.value = true
 }
 
-function submitNewItem() {
-  if (!draft.name || draft.amountCny <= 0) return
-  ledgerStore.value.items.push({
-    id: `custom-${Date.now()}`,
-    category: draft.category,
-    name: draft.name,
-    detail: draft.detail,
-    amountCny: Number(draft.amountCny),
-    quantity: Math.max(1, Number(draft.quantity) || 1),
-    cycleDays: Math.max(1, Number(draft.cycleDays) || 30),
-    planType: draft.category === 'account' ? draft.planType : '',
-    accountIdStart: draft.category === 'account' ? draft.accountIdStart : null,
-    accountIdEnd: draft.category === 'account' ? draft.accountIdEnd : null,
-  })
-  saveCostLedgerToStorage(ledgerStore.value)
-  showAddModal.value = false
+async function submitNewItem() {
+  if (submitting.value) return
+  const quantity = Math.floor(Number(draft.quantity))
+  const cycleDays = Math.floor(Number(draft.cycleDays))
+  if (!draft.name.trim() || !Number.isFinite(draft.amountCny) || draft.amountCny <= 0) return
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    formError.value = '采购数量必须大于 0'
+    return
+  }
+  if (!Number.isFinite(cycleDays) || cycleDays <= 0) {
+    formError.value = '摊销周期必须大于 0'
+    return
+  }
+  formError.value = ''
+  submitting.value = true
+  try {
+    await createLedgerItem({
+      category: draft.category,
+      name: draft.name.trim(),
+      detail: draft.detail.trim(),
+      amount_cny: Number(draft.amountCny),
+      quantity,
+      cycle_days: cycleDays,
+      purchased_at: draft.purchasedAt || null,
+      plan_type: draft.category === 'account' ? draft.planType : null,
+      account_id_start: draft.category === 'account' ? draft.accountIdStart : null,
+      account_id_end: draft.category === 'account' ? draft.accountIdEnd : null,
+    })
+    showAddModal.value = false
+  } catch (err) {
+    formError.value = getCostLedgerErrorMessage(err, '保存采购项失败')
+  } finally {
+    submitting.value = false
+  }
 }
 
-function removeItem(id: string) {
-  ledgerStore.value.items = ledgerStore.value.items.filter((i) => i.id !== id)
-  saveCostLedgerToStorage(ledgerStore.value)
+async function removeItem(id: string) {
+  const target = costLedgerState.data.items.find((item) => item.id === id)
+  if (!target?.dbId) return
+  if (!window.confirm(`确认删除采购项「${target.name}」？`)) return
+  try {
+    await deleteLedgerItem(target.dbId)
+  } catch (err) {
+    window.alert(getCostLedgerErrorMessage(err, '删除采购项失败'))
+  }
 }
 
-function resetDefaultLedger() {
-  ledgerStore.value = createDefaultCostLedger()
-  saveCostLedgerToStorage(ledgerStore.value)
+async function refreshLedger() {
+  try {
+    await refreshCostLedger()
+  } catch (err) {
+    window.alert(getCostLedgerErrorMessage(err, '刷新台账失败'))
+  }
+}
+
+async function handleImportLegacyLedger() {
+  const source = legacyLedger.value
+  if (!source || legacyImporting.value) return
+  if (
+    !window.confirm(
+      `将本机旧台账 ${source.items.length} 项导入服务器，导入成功后清除本机缓存，是否继续？`,
+    )
+  ) {
+    return
+  }
+  legacyImporting.value = true
+  try {
+    const result = await importLegacyLedger(source)
+    legacyLedger.value = null
+    window.alert(`已导入 ${result.imported} 项，跳过 ${result.skipped} 项`)
+  } catch (err) {
+    window.alert(getCostLedgerErrorMessage(err, '导入旧台账失败'))
+  } finally {
+    legacyImporting.value = false
+  }
 }
 
 function exportLedgerCsv() {
   const header = [
     '采购项目',
     '类别',
+    '采购日期',
+    '采购数量',
     '采购总支出(CNY)',
+    '采购单价(CNY)',
     '摊销周期(天)',
     '当期摊销成本(CNY)',
     '已产出官方原价(USD)',
@@ -1144,7 +1324,10 @@ function exportLedgerCsv() {
   const lines = report.value.rows.map((r) => [
     `"${r.item.name.replace(/"/g, '""')}"`,
     r.item.category,
+    formatLedgerDate(r.item.purchasedAt),
+    String(r.item.quantity),
     r.item.amountCny.toFixed(2),
+    getLedgerItemUnitPriceCny(r.item).toFixed(4),
     String(r.item.cycleDays),
     r.accruedCny.toFixed(2),
     r.estimatedProducedUsd.toFixed(2),
@@ -1221,6 +1404,10 @@ onMounted(() => {
     void router.replace('/dashboard')
     return
   }
+  legacyLedger.value = readLegacyCostLedgerFromStorage()
   void loadLiveTelemetry()
+  void ensureCostLedgerLoaded().catch((err) => {
+    console.warn('Failed to load cost ledger:', err)
+  })
 })
 </script>

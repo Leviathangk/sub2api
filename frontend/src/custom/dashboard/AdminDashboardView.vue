@@ -829,9 +829,12 @@ import type {
 import {
   COST_ANALYTICS_PATH,
   evaluateLedgerWithTelemetry,
-  loadCostLedgerFromStorage,
   summarizePoolHeadroom,
 } from '@/custom/shared/costEngine'
+import {
+  costLedgerState,
+  ensureCostLedgerLoaded,
+} from '@/custom/shared/costLedgerStore'
 import { getCodingPlanBenchmarkRate } from '@/custom/shared/codingPlanBenchmarks'
 import { buildQuotaFluidTrajectory } from '@/custom/shared/poolDynamics'
 import {
@@ -882,7 +885,7 @@ const accounts = ref<AccountListItem[]>([])
 const usageByAccountId = ref<Record<string, AccountUsageInfo>>({})
 const liveInUseOverride = ref<number | null>(null)
 
-const ledgerStore = ref(loadCostLedgerFromStorage())
+const ledgerStore = computed(() => costLedgerState.data)
 
 const {
   containerRef: trendBoxRef,
@@ -1362,6 +1365,9 @@ async function loadAll() {
 
 onMounted(() => {
   void loadAll()
+  void ensureCostLedgerLoaded().catch(() => {
+    // 台账读取失败时保持当前页面其余数据可用
+  })
 })
 </script>
 

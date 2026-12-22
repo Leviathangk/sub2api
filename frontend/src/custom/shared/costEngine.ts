@@ -27,13 +27,20 @@ export type CostAccountingMode = 'accrued' | 'cash'
 
 export interface CostLedgerItem {
   id: string
+  /** 服务端采购项 ID；旧 localStorage / 默认台账没有此字段 */
+  dbId?: number
+  legacyId?: string | null
   category: LedgerCategory
   name: string
   detail: string
   amountCny: number
   quantity: number
   cycleDays: number
+  /** 采购/续费发生时间；旧台账可能为空，此时沿用全局运行时长 */
+  purchasedAt?: string | null
   planType?: 'plus' | 'prolite' | ''
+  /** 服务端精确绑定账号列表；旧台账仍兼容 accountIdStart/End 区间 */
+  accountIds?: number[]
   accountIdStart?: number | null
   accountIdEnd?: number | null
 }
@@ -128,15 +135,13 @@ export function createDefaultCostLedger(): CostLedgerStoreData {
   }
 }
 
-export function loadCostLedgerFromStorage(): CostLedgerStoreData {
-  if (typeof window === 'undefined') return createDefaultCostLedger()
+export function readLegacyCostLedgerFromStorage(): CostLedgerStoreData | null {
+  if (typeof window === 'undefined') return null
   try {
     const raw = window.localStorage.getItem(COST_LEDGER_STORAGE_KEY)
-    if (!raw) return createDefaultCostLedger()
+    if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<CostLedgerStoreData>
-    if (!Array.isArray(parsed.items) || parsed.items.length === 0) {
-      return createDefaultCostLedger()
-    }
+    if (!Array.isArray(parsed.items) || parsed.items.length === 0) return null
     return {
       fxCnyPerUsd:
         typeof parsed.fxCnyPerUsd === 'number' && parsed.fxCnyPerUsd > 0
@@ -149,8 +154,12 @@ export function loadCostLedgerFromStorage(): CostLedgerStoreData {
       items: parsed.items,
     }
   } catch {
-    return createDefaultCostLedger()
+    return null
   }
+}
+
+export function loadCostLedgerFromStorage(): CostLedgerStoreData {
+  return readLegacyCostLedgerFromStorage() || createDefaultCostLedger()
 }
 
 export function saveCostLedgerToStorage(data: CostLedgerStoreData): void {
@@ -160,6 +169,23 @@ export function saveCostLedgerToStorage(data: CostLedgerStoreData): void {
   } catch {
     // 忽略隐私模式或配额异常
   }
+}
+
+export function getLedgerItemAccountIds(item: CostLedgerItem): number[] {
+  if (Array.isArray(item.accountIds)) {
+    return item.accountIds.filter((id) => Number.isFinite(id) && id > 0)
+  }
+  if (typeof item.accountIdStart === 'number' && typeof item.accountIdEnd === 'number') {
+    const ids: number[] = []
+    for (let id = item.accountIdStart; id <= item.accountIdEnd; id += 1) ids.push(id)
+    return ids
+  }
+  return []
+}
+
+export function getLedgerItemUnitPriceCny(item: CostLedgerItem): number {
+  const quantity = Math.max(0, Number(item.quantity) || 0)
+  return quantity > 0 ? item.amountCny / quantity : 0
 }
 
 export interface AccountHeadroomEstimate {
@@ -417,6 +443,7 @@ export function evaluateLedgerWithTelemetry(
       : 59
 
   const runtimeHours = ledger.runtimeHoursOverride || Number(detectedHours.toFixed(1))
+  const nowMs = Date.now()
 
   const estById = new Map<number, AccountHeadroomEstimate>()
   for (const acc of params.accounts || []) {
@@ -427,6 +454,27 @@ export function evaluateLedgerWithTelemetry(
   let accountCashCny = 0
   let accruedCostCny = 0
 
+  // 同一账号存在多笔采购/续费时，实时产出只归属最近一条采购项，避免重复计算
+  const productionOwnerByAccount = new Map<number, string>()
+  const accountItems = ledger.items
+    .map((item, index) => {
+      const purchasedMs = item.purchasedAt ? Date.parse(item.purchasedAt) : 0
+      return {
+        item,
+        purchasedMs: Number.isFinite(purchasedMs) ? purchasedMs : 0,
+        seq: typeof item.dbId === 'number' ? item.dbId : index + 1,
+      }
+    })
+    .filter((entry) => entry.item.category === 'account')
+    .sort((a, b) => b.purchasedMs - a.purchasedMs || b.seq - a.seq)
+  for (const { item } of accountItems) {
+    for (const accountId of getLedgerItemAccountIds(item)) {
+      if (!productionOwnerByAccount.has(accountId)) {
+        productionOwnerByAccount.set(accountId, item.id)
+      }
+    }
+  }
+
   // 先按窗口消耗估算各批次相对产出权重，再与全局真实 totalOfficialUsd 对齐
   const rawEstimatedByBatch = new Map<string, number>()
   let sumBatchRawUsd = 0
@@ -434,14 +482,11 @@ export function evaluateLedgerWithTelemetry(
   for (const item of ledger.items) {
     totalCashCny += item.amountCny
     if (item.category === 'account') accountCashCny += item.amountCny
-    if (
-      item.category === 'account' &&
-      typeof item.accountIdStart === 'number' &&
-      typeof item.accountIdEnd === 'number'
-    ) {
+    if (item.category === 'account') {
       let batchEst = 0
-      for (let id = item.accountIdStart; id <= item.accountIdEnd; id += 1) {
-        const est = estById.get(id)
+      for (const accountId of getLedgerItemAccountIds(item)) {
+        if (productionOwnerByAccount.get(accountId) !== item.id) continue
+        const est = estById.get(accountId)
         if (est) batchEst += est.estimatedConsumed7dUsd
       }
       rawEstimatedByBatch.set(item.id, batchEst)
@@ -456,25 +501,28 @@ export function evaluateLedgerWithTelemetry(
 
   const rows: EvaluatedBatchRow[] = ledger.items.map((item) => {
     const cycleHours = Math.max(24, (item.cycleDays || 30) * 24)
-    const timeRatio = Math.min(1, runtimeHours / cycleHours)
+    const purchasedMs = item.purchasedAt ? Date.parse(item.purchasedAt) : NaN
+    const itemRuntimeHours =
+      !item.legacyId && Number.isFinite(purchasedMs)
+        ? Math.max(0, (nowMs - purchasedMs) / 3_600_000)
+        : runtimeHours
+    const timeRatio = Math.min(1, itemRuntimeHours / cycleHours)
 
     let matchedTotal = 0
     let aliveCount = 0
     let cooldownCount = 0
     let errorCount = 0
 
-    if (typeof item.accountIdStart === 'number' && typeof item.accountIdEnd === 'number') {
-      for (let id = item.accountIdStart; id <= item.accountIdEnd; id += 1) {
-        const est = estById.get(id)
-        if (!est) continue
-        matchedTotal += 1
-        if (est.isError) errorCount += 1
-        else if (est.isCooldown) {
-          cooldownCount += 1
-          aliveCount += 1
-        } else {
-          aliveCount += 1
-        }
+    for (const accountId of getLedgerItemAccountIds(item)) {
+      const est = estById.get(accountId)
+      if (!est) continue
+      matchedTotal += 1
+      if (est.isError) errorCount += 1
+      else if (est.isCooldown) {
+        cooldownCount += 1
+        aliveCount += 1
+      } else {
+        aliveCount += 1
       }
     }
 

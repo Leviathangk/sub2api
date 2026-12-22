@@ -9,6 +9,7 @@ import {
   DEFAULT_SELL_MULTIPLIER,
   MAX_ACCOUNTS_PER_PROXY,
   PLUS_7D_ANCHOR_USD,
+  getLedgerItemAccountIds,
   type CostAccountingMode,
   type CostLedgerStoreData,
   type EvaluatedLedgerReport,
@@ -100,12 +101,19 @@ export function buildBreakEvenTrajectory(params: {
   const rawSteps: Array<{ hour: number; name: string; amountCny: number }> = []
   for (const item of params.ledger.items) {
     let offsetHour = 0
-    if (
+    const purchasedMs = item.purchasedAt ? parseTs(item.purchasedAt) : null
+    const itemAccountIds = getLedgerItemAccountIds(item)
+    if (purchasedMs !== null && Number.isFinite(earliestAccMs)) {
+      offsetHour = Math.max(
+        0,
+        Math.min(runtimeHours - 1, (purchasedMs - earliestAccMs) / 3_600_000),
+      )
+    } else if (
       item.category === 'account' &&
-      typeof item.accountIdStart === 'number' &&
+      itemAccountIds.length > 0 &&
       Number.isFinite(earliestAccMs)
     ) {
-      const firstBatchAcc = accountsById.get(item.accountIdStart)
+      const firstBatchAcc = accountsById.get(itemAccountIds[0])
       const ms = parseTs(firstBatchAcc?.created_at)
       if (ms !== null) {
         offsetHour = Math.max(0, Math.min(runtimeHours - 1, (ms - earliestAccMs) / 3_600_000))
@@ -722,7 +730,12 @@ export function buildCohortEfficiencyFrontier(
   report: EvaluatedLedgerReport,
 ): CohortEfficiencyItem[] {
   return report.rows
-    .filter((r) => r.item.category === 'account' && r.item.quantity > 0)
+    .filter(
+      (r) =>
+        r.item.category === 'account' &&
+        r.item.quantity > 0 &&
+        !(r.matchedTotal > 0 && r.estimatedProducedUsd <= 0),
+    )
     .map((r) => {
       const qty = Math.max(1, r.item.quantity)
       const totalMatched = r.matchedTotal > 0 ? r.matchedTotal : qty
