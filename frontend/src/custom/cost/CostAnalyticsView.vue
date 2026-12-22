@@ -745,7 +745,7 @@
         @click.self="showAddModal = false"
       >
         <form
-          class="w-full max-w-md rounded-2xl p-6 flex flex-col gap-4"
+          class="w-full max-w-lg rounded-2xl p-6 flex flex-col gap-4"
           style="
             background: var(--inv-stage-bg);
             border: 1px solid var(--inv-border-strong);
@@ -769,7 +769,7 @@
             <label class="flex flex-col gap-1 text-xs">
               <span style="color: var(--inv-muted)">成本类别</span>
               <select v-model="draft.category" class="input py-2 text-sm">
-                <option value="account">账号批次</option>
+                <option value="account">账号</option>
                 <option value="proxy">静态住宅代理 IP</option>
                 <option value="server">服务器</option>
                 <option value="domain">域名</option>
@@ -799,17 +799,6 @@
 
           <div class="grid grid-cols-2 gap-3">
             <label class="flex flex-col gap-1 text-xs">
-              <span style="color: var(--inv-muted)">项目名称</span>
-              <input
-                v-model.trim="draft.name"
-                type="text"
-                required
-                placeholder="例如：补充 Plus 批次 × 10"
-                class="input py-2 text-sm"
-              />
-            </label>
-
-            <label class="flex flex-col gap-1 text-xs">
               <span style="color: var(--inv-muted)">摊销周期 (天)</span>
               <input
                 v-model.number="draft.cycleDays"
@@ -819,9 +808,7 @@
                 class="input py-2 text-sm"
               />
             </label>
-          </div>
 
-          <div class="grid grid-cols-2 gap-3">
             <label class="flex flex-col gap-1 text-xs">
               <span style="color: var(--inv-muted)">采购数量</span>
               <input
@@ -833,7 +820,9 @@
                 class="input py-2 text-sm"
               />
             </label>
+          </div>
 
+          <div class="grid grid-cols-2 gap-3">
             <label class="flex flex-col gap-1 text-xs">
               <span style="color: var(--inv-muted)">采购/续费日期</span>
               <input
@@ -843,17 +832,17 @@
                 class="input py-2 text-sm"
               />
             </label>
-          </div>
 
-          <label class="flex flex-col gap-1 text-xs">
-            <span style="color: var(--inv-muted)">明细备注</span>
-            <input
-              v-model.trim="draft.detail"
-              type="text"
-              placeholder="例如：单价 ¥10.1"
-              class="input py-2 text-sm"
-            />
-          </label>
+            <label class="flex flex-col gap-1 text-xs">
+              <span style="color: var(--inv-muted)">明细备注</span>
+              <input
+                v-model.trim="draft.detail"
+                type="text"
+                placeholder="例如：单价 ¥10.1"
+                class="input py-2 text-sm"
+              />
+            </label>
+          </div>
 
           <div v-if="draft.category === 'account'" class="grid grid-cols-3 gap-3">
             <label class="flex flex-col gap-1 text-xs">
@@ -877,13 +866,18 @@
             {{ formError }}
           </div>
 
-          <div class="flex justify-end gap-2.5 pt-2">
-            <button type="button" class="inv-btn-ghost" @click="showAddModal = false">
-              取消
-            </button>
-            <button type="submit" class="inv-btn-primary" :disabled="submitting">
-              {{ submitting ? '保存中...' : '保存至台账' }}
-            </button>
+          <div class="flex items-center justify-between gap-2.5 pt-2">
+            <span class="text-xs" style="color: var(--inv-faint)">
+              自动命名：{{ draftName }}
+            </span>
+            <div class="flex gap-2.5">
+              <button type="button" class="inv-btn-ghost" @click="showAddModal = false">
+                取消
+              </button>
+              <button type="submit" class="inv-btn-primary" :disabled="submitting">
+                {{ submitting ? '保存中...' : '保存至台账' }}
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -949,7 +943,6 @@ const costTrendLoading = ref(false)
 
 const draft = reactive<{
   category: LedgerCategory
-  name: string
   detail: string
   amountCny: number
   quantity: number
@@ -960,7 +953,6 @@ const draft = reactive<{
   accountIdEnd: number | null
 }>({
   category: 'account',
-  name: '',
   detail: '',
   amountCny: 101,
   quantity: 10,
@@ -976,6 +968,28 @@ const draftUnitPrice = computed(() => {
   return draft.amountCny > 0 && Number.isFinite(quantity) && quantity > 0
     ? draft.amountCny / quantity
     : 0
+})
+
+const LEDGER_CATEGORY_LABELS: Record<LedgerCategory, string> = {
+  account: '账号',
+  proxy: '静态住宅代理 IP',
+  server: '服务器',
+  domain: '域名',
+  other: '其他基础设施',
+}
+
+const LEDGER_PLAN_LABELS: Record<'plus' | 'prolite', string> = {
+  plus: 'Plus',
+  prolite: 'Pro 100',
+}
+
+const draftName = computed(() => {
+  const quantity = Math.max(0, Math.floor(Number(draft.quantity) || 0))
+  const prefix =
+    draft.category === 'account'
+      ? LEDGER_PLAN_LABELS[draft.planType] || draft.planType
+      : LEDGER_CATEGORY_LABELS[draft.category] || draft.category
+  return `${prefix} × ${quantity}`
 })
 
 const canShowLegacyImport = computed(
@@ -1217,7 +1231,6 @@ function formatLedgerDate(value?: string | null): string {
 
 function openAddModal() {
   draft.category = 'account'
-  draft.name = ''
   draft.detail = ''
   draft.amountCny = 101
   draft.quantity = 10
@@ -1234,7 +1247,10 @@ async function submitNewItem() {
   if (submitting.value) return
   const quantity = Math.floor(Number(draft.quantity))
   const cycleDays = Math.floor(Number(draft.cycleDays))
-  if (!draft.name.trim() || !Number.isFinite(draft.amountCny) || draft.amountCny <= 0) return
+  if (!Number.isFinite(draft.amountCny) || draft.amountCny <= 0) {
+    formError.value = '采购总支出必须大于 0'
+    return
+  }
   if (!Number.isFinite(quantity) || quantity <= 0) {
     formError.value = '采购数量必须大于 0'
     return
@@ -1248,7 +1264,7 @@ async function submitNewItem() {
   try {
     await createLedgerItem({
       category: draft.category,
-      name: draft.name.trim(),
+      name: draftName.value,
       detail: draft.detail.trim(),
       amount_cny: Number(draft.amountCny),
       quantity,

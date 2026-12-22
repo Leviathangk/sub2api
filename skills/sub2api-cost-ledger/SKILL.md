@@ -15,7 +15,7 @@ Default mode calls LisaHost through SSH and the server-side scoped admin key. Fo
 
 ## Workflow
 
-1. Parse the user's request into: category, name (what was bought), quantity, total CNY, purchase/renewal date (default today), cycle days (default 30), optional detail.
+1. Parse the user's request into: category, quantity, total CNY, purchase/renewal date (default today), cycle days (default 30), optional detail. Project name is auto-generated as `<规则/类别> × 数量`; pass `--name` only when the user explicitly asks for a custom name.
 2. For `account` category also collect `plan_type` (`plus` / `prolite`) and optional account ID range or list. Do not guess account IDs.
 3. Run the write command **without** `--yes` first. It only previews; read the auto-calculated unit price and binding summary back to the user.
 4. After the user confirms, rerun the same command with `--yes`.
@@ -30,7 +30,6 @@ Add procurement or renewal:
 ```bash
 python3 scripts/sub2api_cost_ledger.py add \
   --category account \
-  --name "Plus 成品号批次 × 40" \
   --quantity 40 \
   --amount-cny 404 \
   --cycle-days 30 \
@@ -45,7 +44,6 @@ Add non-account cost (no `plan_type` / account binding):
 ```bash
 python3 scripts/sub2api_cost_ledger.py add \
   --category proxy \
-  --name "IPRoyal 静态住宅 IP × 10" \
   --quantity 10 \
   --amount-cny 198.01 \
   --cycle-days 30
@@ -66,7 +64,7 @@ Use local test mode by adding `--local` to any command. Do not print, copy, or c
 
 | User wording | CLI |
 |---|---|
-| 买了什么 | `--name` |
+| 项目名称 | 默认自动生成 `<规则/类别> × 数量`，无需填写；`--name` 可显式覆盖 |
 | 多少个 | `--quantity` |
 | 一共多少钱 | `--amount-cny` |
 | 今天 / 某天买的、续费 | `--purchased-at YYYY-MM-DD` |
