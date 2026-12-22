@@ -87,6 +87,9 @@ func RegisterAdminRoutes(
 		// 运维监控（Ops）
 		registerOpsRoutes(admin, h)
 
+		// 成本核算采购台账
+		registerCostLedgerRoutes(admin, h)
+
 		// 系统管理
 		registerSystemRoutes(admin, h)
 

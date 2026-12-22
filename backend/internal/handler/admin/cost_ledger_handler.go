@@ -1,0 +1,134 @@
+package admin
+
+import (
+	"errors"
+	"log"
+	"net/http"
+	"strconv"
+
+	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/gin-gonic/gin"
+)
+
+type CostLedgerHandler struct {
+	service *service.CostLedgerService
+}
+
+func NewCostLedgerHandler(costLedgerService *service.CostLedgerService) *CostLedgerHandler {
+	return &CostLedgerHandler{service: costLedgerService}
+}
+
+func (h *CostLedgerHandler) Get(c *gin.Context) {
+	ledger, err := h.service.Get(c.Request.Context())
+	if err != nil {
+		writeCostLedgerError(c, "读取成本台账失败", err)
+		return
+	}
+	response.Success(c, ledger)
+}
+
+func (h *CostLedgerHandler) CreateItem(c *gin.Context) {
+	var input service.CostLedgerItemInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.BadRequest(c, "请求参数格式错误")
+		return
+	}
+	item, err := h.service.CreateItem(c.Request.Context(), &input, costLedgerActorUserID(c))
+	if err != nil {
+		writeCostLedgerError(c, "新增采购项失败", err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *CostLedgerHandler) UpdateItem(c *gin.Context) {
+	id, ok := parseCostLedgerID(c)
+	if !ok {
+		return
+	}
+	var input service.CostLedgerItemInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.BadRequest(c, "请求参数格式错误")
+		return
+	}
+	item, err := h.service.UpdateItem(c.Request.Context(), id, &input, costLedgerActorUserID(c))
+	if err != nil {
+		writeCostLedgerError(c, "修改采购项失败", err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *CostLedgerHandler) DeleteItem(c *gin.Context) {
+	id, ok := parseCostLedgerID(c)
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteItem(c.Request.Context(), id); err != nil {
+		writeCostLedgerError(c, "删除采购项失败", err)
+		return
+	}
+	response.Success(c, gin.H{"id": id, "message": "采购项已删除"})
+}
+
+func (h *CostLedgerHandler) UpdateSettings(c *gin.Context) {
+	var input service.CostLedgerSettingsInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.BadRequest(c, "请求参数格式错误")
+		return
+	}
+	settings, err := h.service.UpdateSettings(c.Request.Context(), &input, costLedgerActorUserID(c))
+	if err != nil {
+		writeCostLedgerError(c, "修改成本台账设置失败", err)
+		return
+	}
+	response.Success(c, settings)
+}
+
+func (h *CostLedgerHandler) Import(c *gin.Context) {
+	var input service.CostLedgerImportInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.BadRequest(c, "请求参数格式错误")
+		return
+	}
+	result, err := h.service.Import(c.Request.Context(), &input, costLedgerActorUserID(c))
+	if err != nil {
+		writeCostLedgerError(c, "导入成本台账失败", err)
+		return
+	}
+	response.Success(c, result)
+}
+
+func parseCostLedgerID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "采购项 ID 无效")
+		return 0, false
+	}
+	return id, true
+}
+
+func costLedgerActorUserID(c *gin.Context) *int64 {
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok || subject.UserID <= 0 {
+		return nil
+	}
+	id := subject.UserID
+	return &id
+}
+
+func writeCostLedgerError(c *gin.Context, fallback string, err error) {
+	switch {
+	case errors.Is(err, service.ErrCostLedgerValidation):
+		response.BadRequest(c, err.Error())
+	case errors.Is(err, service.ErrCostLedgerConflict):
+		response.Error(c, http.StatusConflict, err.Error())
+	case errors.Is(err, service.ErrCostLedgerNotFound):
+		response.NotFound(c, err.Error())
+	default:
+		log.Printf("%s: %v", fallback, err)
+		response.InternalError(c, fallback)
+	}
+}
