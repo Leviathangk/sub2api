@@ -192,6 +192,9 @@ func (s *CostLedgerService) CreateItem(ctx context.Context, input *CostLedgerIte
 	if err != nil {
 		return nil, err
 	}
+	if err := validateCostLedgerAccountQuantity(normalized, accountIDs); err != nil {
+		return nil, err
+	}
 
 	purchaseTime := time.Now()
 	if purchasedAt != nil {
@@ -259,6 +262,9 @@ func (s *CostLedgerService) UpdateItem(ctx context.Context, id int64, input *Cos
 	}
 	accountIDs, err := resolveCostLedgerAccountIDs(ctx, tx, normalized, true)
 	if err != nil {
+		return nil, err
+	}
+	if err := validateCostLedgerAccountQuantity(normalized, accountIDs); err != nil {
 		return nil, err
 	}
 
@@ -610,6 +616,17 @@ func resolveCostLedgerAccountIDs(ctx context.Context, q costLedgerQuerier, input
 		return ids, nil
 	}
 	return []int64{}, nil
+}
+
+func validateCostLedgerAccountQuantity(input *CostLedgerItemInput, accountIDs []int64) error {
+	if input.Category != "account" || len(accountIDs) == 0 || len(accountIDs) == input.Quantity {
+		return nil
+	}
+	return costLedgerValidationError(
+		"绑定账号数量（%d）与采购数量（%d）不一致",
+		len(accountIDs),
+		input.Quantity,
+	)
 }
 
 func insertCostLedgerItem(ctx context.Context, tx *sql.Tx, input *CostLedgerItemInput, purchasedAt time.Time, accountIDs []int64, actorUserID *int64) (int64, error) {

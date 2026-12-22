@@ -646,6 +646,14 @@
                     </span>
                     <button
                       type="button"
+                      class="text-xs hover:underline mr-2.5"
+                      style="color: var(--inv-muted)"
+                      @click="openEditModal(row.item)"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
                       class="text-xs hover:underline"
                       style="color: var(--inv-faint)"
                       @click="removeItem(row.item.id)"
@@ -753,7 +761,7 @@
           @submit.prevent="submitNewItem"
         >
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-semibold">录入新采购成本项</h3>
+            <h3 class="text-base font-semibold">{{ editingItem ? '编辑采购成本项' : '录入新采购成本项' }}</h3>
             <button
               type="button"
               class="text-sm"
@@ -874,7 +882,7 @@
                 取消
               </button>
               <button type="submit" class="inv-btn-primary" :disabled="submitting">
-                {{ submitting ? '保存中...' : '保存至台账' }}
+                {{ submitting ? '保存中...' : editingItem ? '保存修改' : '保存至台账' }}
               </button>
             </div>
           </div>
@@ -904,8 +912,10 @@ import {
   composeCostLedgerItemName,
   evaluateLedgerWithTelemetry,
   getLedgerItemUnitPriceCny,
+  normalizeCostLedgerBaseName,
   readLegacyCostLedgerFromStorage,
   type CostAccountingMode,
+  type CostLedgerItem,
   type CostLedgerStoreData,
   type LedgerCategory,
 } from '@/custom/shared/costEngine'
@@ -917,6 +927,7 @@ import {
   getCostLedgerErrorMessage,
   importLegacyLedger,
   refreshCostLedger,
+  updateLedgerItem,
 } from '@/custom/shared/costLedgerStore'
 import { buildCohortEfficiencyFrontier } from '@/custom/shared/costEconomics'
 import { formatCny, formatUsd } from '@/custom/shared/formatters'
@@ -932,6 +943,7 @@ const submitting = ref(false)
 const formError = ref('')
 const legacyLedger = ref<CostLedgerStoreData | null>(null)
 const legacyImporting = ref(false)
+const editingItem = ref<CostLedgerItem | null>(null)
 
 const ledgerStore = computed(() => costLedgerState.data)
 const stats = ref<(DashboardStats & { uptime?: number }) | null>(null)
@@ -984,6 +996,15 @@ const LEDGER_PLAN_LABELS: Record<'plus' | 'prolite', string> = {
 }
 
 const draftBaseName = computed(() => {
+  const editing = editingItem.value
+  if (
+    editing &&
+    editing.category === draft.category &&
+    (draft.category !== 'account' ||
+      (editing.planType || 'plus') === draft.planType)
+  ) {
+    return normalizeCostLedgerBaseName(editing.name)
+  }
   return draft.category === 'account'
     ? LEDGER_PLAN_LABELS[draft.planType] || draft.planType
     : LEDGER_CATEGORY_LABELS[draft.category] || draft.category
@@ -1232,6 +1253,7 @@ function formatLedgerDate(value?: string | null): string {
 }
 
 function openAddModal() {
+  editingItem.value = null
   draft.category = 'account'
   draft.detail = ''
   draft.amountCny = 101
@@ -1241,6 +1263,24 @@ function openAddModal() {
   draft.planType = 'plus'
   draft.accountIdStart = null
   draft.accountIdEnd = null
+  formError.value = ''
+  showAddModal.value = true
+}
+
+function openEditModal(item: CostLedgerItem) {
+  editingItem.value = item
+  draft.category = item.category
+  draft.detail = item.detail || ''
+  draft.amountCny = item.amountCny
+  draft.quantity = item.quantity
+  draft.cycleDays = item.cycleDays
+  draft.purchasedAt = formatLedgerDate(item.purchasedAt) || formatDateInput(new Date())
+  draft.planType = item.planType === 'prolite' ? 'prolite' : 'plus'
+  const accountIds = Array.isArray(item.accountIds)
+    ? [...item.accountIds].sort((a, b) => a - b)
+    : []
+  draft.accountIdStart = accountIds.length > 0 ? accountIds[0] : null
+  draft.accountIdEnd = accountIds.length > 0 ? accountIds[accountIds.length - 1] : null
   formError.value = ''
   showAddModal.value = true
 }
@@ -1261,22 +1301,40 @@ async function submitNewItem() {
     formError.value = '摊销周期必须大于 0'
     return
   }
+  const accountIdStart = draft.category === 'account' ? draft.accountIdStart : null
+  const accountIdEnd = draft.category === 'account' ? draft.accountIdEnd : null
+  if (
+    draft.category === 'account' &&
+    typeof accountIdStart === 'number' &&
+    typeof accountIdEnd === 'number' &&
+    accountIdEnd >= accountIdStart &&
+    accountIdEnd - accountIdStart + 1 !== quantity
+  ) {
+    formError.value = `绑定账号数量（${accountIdEnd - accountIdStart + 1}）与采购数量（${quantity}）不一致`
+    return
+  }
   formError.value = ''
   submitting.value = true
+  const payload = {
+    category: draft.category,
+    name: draftBaseName.value,
+    detail: draft.detail.trim(),
+    amount_cny: Number(draft.amountCny),
+    quantity,
+    cycle_days: cycleDays,
+    purchased_at: draft.purchasedAt || null,
+    plan_type: draft.category === 'account' ? draft.planType : null,
+    account_id_start: accountIdStart,
+    account_id_end: accountIdEnd,
+  }
   try {
-    await createLedgerItem({
-      category: draft.category,
-      name: draftBaseName.value,
-      detail: draft.detail.trim(),
-      amount_cny: Number(draft.amountCny),
-      quantity,
-      cycle_days: cycleDays,
-      purchased_at: draft.purchasedAt || null,
-      plan_type: draft.category === 'account' ? draft.planType : null,
-      account_id_start: draft.category === 'account' ? draft.accountIdStart : null,
-      account_id_end: draft.category === 'account' ? draft.accountIdEnd : null,
-    })
+    if (editingItem.value?.dbId) {
+      await updateLedgerItem(editingItem.value.dbId, payload)
+    } else {
+      await createLedgerItem(payload)
+    }
     showAddModal.value = false
+    editingItem.value = null
   } catch (err) {
     formError.value = getCostLedgerErrorMessage(err, '保存采购项失败')
   } finally {

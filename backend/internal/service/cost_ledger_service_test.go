@@ -88,3 +88,12 @@ func TestNormalizeCostLedgerItemInputRejectsInvalidCases(t *testing.T) {
 }
 
 func costLedgerTestStrPtr(v string) *string { return &v }
+
+func TestValidateCostLedgerAccountQuantity(t *testing.T) {
+	input := &CostLedgerItemInput{Category: "account", Quantity: 11}
+	require.NoError(t, validateCostLedgerAccountQuantity(input, nil))
+	require.NoError(t, validateCostLedgerAccountQuantity(input, []int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}))
+	err := validateCostLedgerAccountQuantity(input, []int64{1, 2, 3})
+	require.ErrorIs(t, err, ErrCostLedgerValidation)
+	require.Contains(t, err.Error(), "绑定账号数量（3）与采购数量（11）不一致")
+}
