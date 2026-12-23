@@ -10,7 +10,6 @@ export interface AccountCostEntry {
   account_type: string
   group_name_snapshot: string
   rate_multiplier_snapshot: number | null
-  source: string
   notes: string
 }
 
@@ -43,6 +42,7 @@ export interface AccountPaybackRow {
 }
 
 export interface AccountPaybackSnapshot {
+  preview: boolean
   fx_cny_per_usd: number
   entries: AccountCostEntry[]
   accounts: AccountPaybackRow[]
@@ -57,7 +57,6 @@ export interface AccountCostEntryPayload {
   account_type?: string
   group_name_snapshot?: string
   rate_multiplier_snapshot?: number | null
-  source?: string
   notes?: string
 }
 

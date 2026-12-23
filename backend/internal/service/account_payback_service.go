@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
+	"sort"
 	"strings"
 	"time"
 )
@@ -74,6 +76,7 @@ type AccountPaybackRow struct {
 }
 
 type AccountPaybackSnapshot struct {
+	Preview     bool                `json:"preview"`
 	FxCNYPerUSD float64             `json:"fx_cny_per_usd"`
 	Entries     []AccountCostEntry  `json:"entries"`
 	Accounts    []AccountPaybackRow `json:"accounts"`
@@ -91,7 +94,7 @@ func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB, fxCNYPerUSD floa
 	if err != nil {
 		return nil, err
 	}
-	return &AccountPaybackSnapshot{FxCNYPerUSD: fxCNYPerUSD, Entries: entries, Accounts: accounts}, nil
+	return &AccountPaybackSnapshot{Preview: paybackPreview, FxCNYPerUSD: fxCNYPerUSD, Entries: entries, Accounts: accounts}, nil
 }
 
 func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostEntryInput) (*AccountCostEntry, error) {
@@ -161,30 +164,38 @@ func DeleteAccountCostEntry(ctx context.Context, db *sql.DB, id int64) error {
 	return nil
 }
 
-func normalizeAccountCostInput(input *AccountCostEntryInput) (*AccountCostEntryInput, time.Time, *time.Time, error) {
+func normalizeAccountCostInput(input *AccountCostEntryInput) (*AccountCostEntryInput, *time.Time, *time.Time, error) {
 	if input == nil {
-		return nil, time.Time{}, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "账号成本参数不能为空"}
+		return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "账号成本参数不能为空"}
 	}
 	out := *input
 	out.AccountEmail = strings.ToLower(strings.TrimSpace(out.AccountEmail))
 	if out.AccountEmail == "" || !strings.Contains(out.AccountEmail, "@") {
-		return nil, time.Time{}, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "账号邮箱格式无效"}
+		return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "账号邮箱格式无效"}
 	}
-	if out.PurchasePriceCNY != nil && *out.PurchasePriceCNY < 0 {
-		return nil, time.Time{}, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "买入价格不能小于 0"}
+	if out.PurchasePriceCNY == nil {
+		zero := 0.0
+		out.PurchasePriceCNY = &zero
+	}
+	if *out.PurchasePriceCNY < 0 {
+		return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "买入价格不能小于 0"}
 	}
 	if out.RateMultiplierSnapshot != nil && *out.RateMultiplierSnapshot <= 0 {
-		return nil, time.Time{}, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "分组倍率必须大于 0"}
+		return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "分组倍率必须大于 0"}
 	}
-	purchasedAt, err := parseAccountCostTime(out.PurchasedAt)
-	if err != nil {
-		return nil, time.Time{}, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "购入日期格式无效，应为 YYYY-MM-DD 或 RFC3339"}
+	var purchasedAt *time.Time
+	if strings.TrimSpace(out.PurchasedAt) != "" {
+		t, err := parseAccountCostTime(out.PurchasedAt)
+		if err != nil {
+			return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "购入日期格式无效"}
+		}
+		purchasedAt = &t
 	}
 	var expiresAt *time.Time
 	if out.ExpiresAt != nil && strings.TrimSpace(*out.ExpiresAt) != "" {
 		t, err := parseAccountCostTime(*out.ExpiresAt)
 		if err != nil {
-			return nil, time.Time{}, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "到期日期格式无效，应为 YYYY-MM-DD 或 RFC3339"}
+			return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "到期日期格式无效，应为 YYYY-MM-DD 或 RFC3339"}
 		}
 		expiresAt = &t
 	}
@@ -207,7 +218,7 @@ func listAccountCostEntries(ctx context.Context, db *sql.DB) ([]AccountCostEntry
 		       COALESCE(account_type, ''), COALESCE(group_name_snapshot, ''), rate_multiplier_snapshot,
 		       COALESCE(notes, '')
 		FROM account_cost_ledger
-		ORDER BY purchased_at DESC, id DESC`)
+		ORDER BY purchased_at DESC NULLS LAST, id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +253,7 @@ func getAccountCostEntry(ctx context.Context, db *sql.DB, id int64) (*AccountCos
 func scanAccountCostEntry(scanner interface{ Scan(...any) error }) (AccountCostEntry, error) {
 	var entry AccountCostEntry
 	var price, rate sql.NullFloat64
-	var purchasedAt time.Time
+	var purchasedAt sql.NullTime
 	var expiresAt sql.NullTime
 	if err := scanner.Scan(&entry.ID, &entry.AccountEmail, &price, &purchasedAt, &expiresAt, &entry.PlanType,
 		&entry.AccountType, &entry.GroupNameSnapshot, &rate, &entry.Notes); err != nil {
@@ -254,7 +265,9 @@ func scanAccountCostEntry(scanner interface{ Scan(...any) error }) (AccountCostE
 	if rate.Valid {
 		entry.RateMultiplierSnapshot = &rate.Float64
 	}
-	entry.PurchasedAt = purchasedAt.Format(time.RFC3339)
+	if purchasedAt.Valid {
+		entry.PurchasedAt = purchasedAt.Time.Format(time.RFC3339)
+	}
 	if expiresAt.Valid {
 		value := expiresAt.Time.Format(time.RFC3339)
 		entry.ExpiresAt = &value
@@ -262,109 +275,68 @@ func scanAccountCostEntry(scanner interface{ Scan(...any) error }) (AccountCostE
 	return entry, nil
 }
 
+// 成本与用量各自聚合后再关联，避免续费或多分组导致收入重复。
 func listAccountPaybackRows(ctx context.Context, db *sql.DB, fx float64) ([]AccountPaybackRow, error) {
-	rows, err := db.QueryContext(ctx, `
-WITH emails AS (
-    SELECT lower(trim(COALESCE(NULLIF(credentials->>'email', ''), NULLIF(extra->>'email', '')))) AS email
-    FROM accounts WHERE deleted_at IS NULL
-    UNION
-    SELECT account_email FROM account_cost_ledger
-), costs AS (
-    SELECT account_email,
-           SUM(COALESCE(purchase_price_cny, 0)) AS cost_cny,
-           COUNT(*) AS cost_entries,
-           COUNT(purchase_price_cny) AS priced_entries
-    FROM account_cost_ledger GROUP BY account_email
-), usage AS (
-    SELECT lower(trim(COALESCE(NULLIF(a.credentials->>'email', ''), NULLIF(a.extra->>'email', '')))) AS email,
-           COALESCE(SUM(ul.total_cost), 0) AS official_usd,
-           COALESCE(SUM(ul.actual_cost), 0) AS actual_usd,
-           COUNT(*) AS requests
-    FROM usage_logs ul
-    JOIN accounts a ON a.id = ul.account_id
-    WHERE ul.actual_cost > 0 AND a.deleted_at IS NULL
-    GROUP BY lower(trim(COALESCE(NULLIF(a.credentials->>'email', ''), NULLIF(a.extra->>'email', ''))))
-), current_accounts AS (
-    SELECT DISTINCT ON (lower(trim(COALESCE(NULLIF(credentials->>'email', ''), NULLIF(extra->>'email', '')))))
-           lower(trim(COALESCE(NULLIF(credentials->>'email', ''), NULLIF(extra->>'email', '')))) AS email,
-           COALESCE(credentials->>'plan_type', extra->>'plan_type', '') AS plan_type,
-           status, schedulable
-    FROM accounts
-    WHERE deleted_at IS NULL
-    ORDER BY lower(trim(COALESCE(NULLIF(credentials->>'email', ''), NULLIF(extra->>'email', '')))), id DESC
-)
-SELECT e.email,
-       COALESCE(ca.plan_type, ''), COALESCE(ca.status, 'not_found'), COALESCE(ca.schedulable, false),
-       c.cost_cny, COALESCE(c.cost_entries, 0), COALESCE(c.priced_entries, 0),
-       COALESCE(u.official_usd, 0), COALESCE(u.actual_usd, 0), COALESCE(u.requests, 0)
-FROM emails e
-LEFT JOIN costs c ON c.account_email = e.email
-LEFT JOIN usage u ON u.email = e.email
-LEFT JOIN current_accounts ca ON ca.email = e.email
-WHERE e.email <> ''
-ORDER BY COALESCE(u.actual_usd, 0) DESC, e.email`)
+	rows, err := db.QueryContext(ctx, `WITH activity AS (`+paybackActivitySQL+`),
+ costs AS (
+  SELECT account_email, sum(coalesce(purchase_price_cny,0)) AS amount, count(*) AS entries,
+         count(*) FILTER (WHERE purchase_price_cny > 0) AS priced,
+         (array_agg(plan_type ORDER BY purchased_at DESC NULLS LAST,id DESC))[1] AS plan
+  FROM account_cost_ledger GROUP BY account_email
+ )
+ SELECT coalesce(a.email,c.account_email),coalesce(nullif(a.plan,''),c.plan,''),
+        coalesce(a.status,'not_found'),coalesce(a.schedulable,false),
+        c.amount,coalesce(c.entries,0),coalesce(c.priced,0),
+        coalesce(a.group_name,'未分组'),coalesce(a.multiplier,0),coalesce(a.requests,0),
+        coalesce(a.standard,0),coalesce(a.billed,0),a.group_id
+ FROM activity a FULL JOIN costs c ON c.account_email=a.email
+ ORDER BY 1, 12 DESC, 8`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	result := make([]AccountPaybackRow, 0)
 	for rows.Next() {
-		var row AccountPaybackRow
-		var cost sql.NullFloat64
-		if err := rows.Scan(&row.AccountEmail, &row.PlanType, &row.AccountStatus, &row.Schedulable,
-			&cost, &row.CostEntryCount, &row.PricedEntryCount, &row.OfficialUSD, &row.ActualUSD, &row.Requests); err != nil {
+		var r AccountPaybackRow
+		var g AccountPaybackGroup
+		if err := rows.Scan(&r.AccountEmail, &r.PlanType, &r.AccountStatus, &r.Schedulable, &r.CostCNY,
+			&r.CostEntryCount, &r.PricedEntryCount, &g.GroupName, &g.RateMultiplier, &g.Requests, &g.OfficialUSD, &g.ActualUSD, &g.GroupID); err != nil {
 			return nil, err
 		}
-		row.CostComplete = row.CostEntryCount > 0 && row.CostEntryCount == row.PricedEntryCount
-		if cost.Valid {
-			row.CostCNY = &cost.Float64
-			row.ActualCNY = row.ActualUSD * fx
-			if row.CostComplete {
-				profit := row.ActualCNY - cost.Float64
-				row.ProfitCNY = &profit
-				if cost.Float64 > 0 {
-					multiple := row.ActualCNY / cost.Float64
-					row.PaybackMultiple = &multiple
-				}
-			}
+		if len(result) == 0 || result[len(result)-1].AccountEmail != r.AccountEmail {
+			r.GroupBreakdown = []AccountPaybackGroup{}
+			result = append(result, r)
 		}
-		row.PaybackStatus = accountPaybackStatus(row)
-		if row.GroupBreakdown, err = listAccountPaybackGroups(ctx, db, row.AccountEmail); err != nil {
-			return nil, err
+		row := &result[len(result)-1]
+		if g.Requests > 0 {
+			row.GroupBreakdown = append(row.GroupBreakdown, g)
+			row.Requests += g.Requests
+			row.OfficialUSD += g.OfficialUSD
+			row.ActualUSD += g.ActualUSD
 		}
-		result = append(result, row)
 	}
-	return result, rows.Err()
-}
-
-func listAccountPaybackGroups(ctx context.Context, db *sql.DB, email string) ([]AccountPaybackGroup, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT ul.group_id, COALESCE(g.name, '未命名分组'),
-		       COALESCE(SUM(ul.actual_cost) / NULLIF(SUM(ul.total_cost), 0), AVG(ul.rate_multiplier), 1),
-		       COUNT(*), COALESCE(SUM(ul.total_cost), 0), COALESCE(SUM(ul.actual_cost), 0)
-		FROM usage_logs ul
-		JOIN accounts a ON a.id = ul.account_id
-		LEFT JOIN groups g ON g.id = ul.group_id
-		WHERE ul.actual_cost > 0
-		  AND lower(trim(COALESCE(NULLIF(a.credentials->>'email', ''), NULLIF(a.extra->>'email', '')))) = $1
-		GROUP BY ul.group_id, g.name ORDER BY SUM(ul.actual_cost) DESC`, email)
-	if err != nil {
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	groups := make([]AccountPaybackGroup, 0)
-	for rows.Next() {
-		var item AccountPaybackGroup
-		var groupID sql.NullInt64
-		if err := rows.Scan(&groupID, &item.GroupName, &item.RateMultiplier, &item.Requests, &item.OfficialUSD, &item.ActualUSD); err != nil {
-			return nil, err
-		}
-		if groupID.Valid {
-			item.GroupID = &groupID.Int64
-		}
-		groups = append(groups, item)
+	for i := range result {
+		finishAccountPayback(&result[i], fx)
 	}
-	return groups, rows.Err()
+	sort.SliceStable(result, func(i, j int) bool { return result[i].ActualUSD > result[j].ActualUSD })
+	return result, nil
+}
+
+func finishAccountPayback(row *AccountPaybackRow, fx float64) {
+	row.ActualCNY = row.ActualUSD * fx
+	row.CostComplete = row.CostEntryCount > 0 && row.CostEntryCount == row.PricedEntryCount && row.CostCNY != nil && *row.CostCNY > 0
+	row.ProfitCNY = nil
+	row.PaybackMultiple = nil
+	if row.CostComplete {
+		profit := math.Round((row.ActualCNY-*row.CostCNY)*100) / 100
+		multiple := row.ActualCNY / *row.CostCNY
+		row.ProfitCNY = &profit
+		row.PaybackMultiple = &multiple
+	}
+	row.PaybackStatus = accountPaybackStatus(*row)
 }
 
 func (s *CostLedgerService) GetAccountPayback(ctx context.Context, fxCNYPerUSD float64) (*AccountPaybackSnapshot, error) {
@@ -382,6 +354,7 @@ func (s *CostLedgerService) UpdateAccountCostEntry(ctx context.Context, id int64
 func (s *CostLedgerService) DeleteAccountCostEntry(ctx context.Context, id int64) error {
 	return DeleteAccountCostEntry(ctx, s.db, id)
 }
+
 func accountPaybackStatus(row AccountPaybackRow) string {
 	if !row.CostComplete || row.CostCNY == nil {
 		return "missing_cost"
@@ -392,7 +365,7 @@ func accountPaybackStatus(row AccountPaybackRow) string {
 	if row.ProfitCNY != nil && *row.ProfitCNY > 0 {
 		return "profitable"
 	}
-	if row.ActualCNY >= *row.CostCNY {
+	if row.ProfitCNY != nil && *row.ProfitCNY == 0 {
 		return "paid_back"
 	}
 	if row.AccountStatus == "error" || row.AccountStatus == "disabled" || !row.Schedulable {
