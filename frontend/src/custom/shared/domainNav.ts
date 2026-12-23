@@ -7,6 +7,7 @@ import { COST_ANALYTICS_PATH } from './costEngine'
 export const TRANSPARENT_POOL_ROUTE_PATH = '/admin/transparent-pool'
 export const POOL_ANALYTICS_PATH = '/admin/pool-analytics'
 export const EFFICIENCY_ANALYTICS_PATH = '/admin/efficiency-analytics'
+export const ACCOUNT_PAYBACK_PATH = '/admin/account-payback'
 
 export interface DomainSubTab {
   path: string
@@ -95,7 +96,10 @@ export const ADMIN_DOMAIN_GROUPS: DomainNavGroup[] = [
         label: '成本核算',
         iconName: 'cost',
         defaultPath: COST_ANALYTICS_PATH,
-        subTabs: [],
+        subTabs: [
+          { path: COST_ANALYTICS_PATH, label: '成本核算' },
+          { path: ACCOUNT_PAYBACK_PATH, label: '账号回本' },
+        ],
       },
     ],
   },

@@ -29,6 +29,64 @@ func (h *CostLedgerHandler) Get(c *gin.Context) {
 	response.Success(c, ledger)
 }
 
+func (h *CostLedgerHandler) GetAccountPayback(c *gin.Context) {
+	ledger, err := h.service.Get(c.Request.Context())
+	if err != nil {
+		writeCostLedgerError(c, "读取成本设置失败", err)
+		return
+	}
+	snapshot, err := h.service.GetAccountPayback(c.Request.Context(), ledger.Settings.FxCnyPerUsd)
+	if err != nil {
+		log.Printf("读取账号回本数据失败: %v", err)
+		response.InternalError(c, "读取账号回本数据失败")
+		return
+	}
+	response.Success(c, snapshot)
+}
+
+func (h *CostLedgerHandler) CreateAccountCost(c *gin.Context) {
+	var input service.AccountCostEntryInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.BadRequest(c, "请求参数格式错误")
+		return
+	}
+	entry, err := h.service.CreateAccountCostEntry(c.Request.Context(), &input)
+	if err != nil {
+		writeAccountCostError(c, "新增账号成本记录失败", err)
+		return
+	}
+	response.Success(c, entry)
+}
+
+func (h *CostLedgerHandler) UpdateAccountCost(c *gin.Context) {
+	id, ok := parseCostLedgerID(c)
+	if !ok {
+		return
+	}
+	var input service.AccountCostEntryInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.BadRequest(c, "请求参数格式错误")
+		return
+	}
+	entry, err := h.service.UpdateAccountCostEntry(c.Request.Context(), id, &input)
+	if err != nil {
+		writeAccountCostError(c, "修改账号成本记录失败", err)
+		return
+	}
+	response.Success(c, entry)
+}
+
+func (h *CostLedgerHandler) DeleteAccountCost(c *gin.Context) {
+	id, ok := parseCostLedgerID(c)
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteAccountCostEntry(c.Request.Context(), id); err != nil {
+		writeAccountCostError(c, "删除账号成本记录失败", err)
+		return
+	}
+	response.Success(c, gin.H{"id": id, "message": "账号成本记录已删除"})
+}
 func (h *CostLedgerHandler) CreateItem(c *gin.Context) {
 	var input service.CostLedgerItemInput
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -119,6 +177,17 @@ func costLedgerActorUserID(c *gin.Context) *int64 {
 	return &id
 }
 
+func writeAccountCostError(c *gin.Context, fallback string, err error) {
+	switch {
+	case errors.Is(err, service.ErrAccountCostLedgerValidation):
+		response.BadRequest(c, err.Error())
+	case errors.Is(err, service.ErrAccountCostLedgerNotFound):
+		response.NotFound(c, err.Error())
+	default:
+		log.Printf("%s: %v", fallback, err)
+		response.InternalError(c, fallback)
+	}
+}
 func writeCostLedgerError(c *gin.Context, fallback string, err error) {
 	switch {
 	case errors.Is(err, service.ErrCostLedgerValidation):

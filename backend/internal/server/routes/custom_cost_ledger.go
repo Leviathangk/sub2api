@@ -14,5 +14,9 @@ func registerCostLedgerRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		costLedger.DELETE("/items/:id", h.Admin.CostLedger.DeleteItem)
 		costLedger.PUT("/settings", h.Admin.CostLedger.UpdateSettings)
 		costLedger.POST("/import", h.Admin.CostLedger.Import)
+		costLedger.GET("/account-payback", h.Admin.CostLedger.GetAccountPayback)
+		costLedger.POST("/account-payback/costs", h.Admin.CostLedger.CreateAccountCost)
+		costLedger.PUT("/account-payback/costs/:id", h.Admin.CostLedger.UpdateAccountCost)
+		costLedger.DELETE("/account-payback/costs/:id", h.Admin.CostLedger.DeleteAccountCost)
 	}
 }

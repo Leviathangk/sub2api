@@ -17,6 +17,7 @@ import { transparentPoolRoute } from '@/custom/pool/route'
 import { costAnalyticsRoute } from '@/custom/cost/route'
 import { poolAnalyticsRoute } from '@/custom/poolAnalytics/route'
 import { efficiencyAnalyticsRoute } from '@/custom/efficiency/route'
+import { accountPaybackRoute } from '@/custom/accountPayback/route'
 import {
   docsCodexRoute,
   docsCodexFaqRoute,
@@ -566,6 +567,7 @@ const routes: RouteRecordRaw[] = [
   transparentPoolRoute,
   poolAnalyticsRoute,
   costAnalyticsRoute,
+  accountPaybackRoute,
   efficiencyAnalyticsRoute,
   {
     path: '/admin/plugins',
