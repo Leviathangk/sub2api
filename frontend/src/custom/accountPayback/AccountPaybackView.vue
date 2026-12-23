@@ -32,26 +32,9 @@
           <div class="inv-bento-title">逐账号回本明细</div>
           <div class="flex flex-wrap gap-2">
             <input v-model.trim="search" class="input !w-40 py-1.5 text-xs" placeholder="筛选邮箱" />
-            <select v-model="typeFilter" class="input !w-auto py-1.5 text-xs" aria-label="账号类型筛选">
-              <option value="">全部账号类型</option>
-              <optgroup v-for="[platform, types] in typeGroups" :key="platform" :label="platformLabel(platform)">
-                <option v-for="[key, type] in types" :key="key" :value="key">
-                  {{ typeGroups.size > 1 ? `${platformLabel(platform)} · ` : '' }}{{ planLabel(type.plan) }} ({{ type.count }})
-                </option>
-              </optgroup>
-            </select>
-            <select v-model="groupFilter" class="input !w-auto py-1.5 text-xs" aria-label="计费分组筛选">
-              <option value="">全部计费分组</option>
-              <option v-for="name in billedGroups" :key="name" :value="name">{{ name }}</option>
-            </select>
-            <select v-model="statusFilter" class="input !w-auto py-1.5 text-xs" aria-label="回本状态筛选">
-              <option value="all">全部状态</option>
-              <option value="profitable">已盈利</option>
-              <option value="paid_back">已回本</option>
-              <option value="unpaid">未回本</option>
-              <option value="failed_unpaid">失效未回本</option>
-              <option value="missing_cost">待补价</option>
-            </select>
+            <Select v-model="typeFilter" :options="typeOptions" class="payback-filter" aria-label="账号类型筛选" />
+            <Select v-model="groupFilter" :options="billedOptions" class="payback-filter" aria-label="计费分组筛选" />
+            <Select v-model="statusFilter" :options="statusOptions" class="payback-filter" aria-label="回本状态筛选" />
             <button type="button" class="inv-btn-primary !py-1.5 !px-3 !text-xs" @click="openCreate()">+ 录入账号成本</button>
           </div>
         </div>
@@ -137,20 +120,56 @@
         </div>
       </section>
 
-      <Teleport to="body"><div v-if="modalOpen" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-4" @click.self="modalOpen = false"><form class="w-full max-w-lg max-h-[90vh] overflow-auto rounded-2xl p-6 flex flex-col gap-4" style="background: var(--inv-stage-bg); border: 1px solid var(--inv-border-strong)" @submit.prevent="saveEntry"><div class="flex justify-between"><h3 class="text-base font-semibold">{{ editing ? '编辑账号成本' : renewing ? '账号续费' : '录入账号成本' }}</h3><button type="button" @click="modalOpen = false">✕</button></div><div class="grid grid-cols-2 gap-3"><label class="flex flex-col gap-1 text-xs">账号邮箱<input v-model.trim="draft.account_email" class="input py-2 text-sm" type="email" :readonly="renewing" required /></label><label class="flex flex-col gap-1 text-xs">买入价格 (¥)<input v-model.number="draft.purchase_price_cny" class="input py-2 text-sm" type="number" min="0" step="0.0001" placeholder="0 表示待补价" /></label><label class="flex flex-col gap-1 text-xs">账号平台<select v-model="draft.account_type" class="input py-2 text-sm" required @change="resetGroup"><option v-for="type in platforms" :key="type.value" :value="type.value">{{ type.label }}</option></select></label>
-            <label class="flex flex-col gap-1 text-xs">账号类型
-              <select v-model="draft.plan_type" class="input py-2 text-sm">
-                <option value="">请选择类型</option>
-                <option v-for="plan in availablePlans" :key="plan" :value="plan">{{ planLabel(plan) }}</option>
-              </select>
+      <Teleport to="body">
+        <div v-if="modalOpen" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-4" @click.self="modalOpen = false">
+          <form class="w-full max-w-lg max-h-[90vh] overflow-auto rounded-2xl p-6 flex flex-col gap-4"
+            style="background: var(--inv-stage-bg); border: 1px solid var(--inv-border-strong)" @submit.prevent="saveEntry">
+            <div class="flex justify-between">
+              <h3 class="text-base font-semibold">{{ editing ? '编辑账号成本' : renewing ? '账号续费' : '录入账号成本' }}</h3>
+              <button type="button" @click="modalOpen = false">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1 text-xs">账号邮箱
+                <input v-model.trim="draft.account_email" class="input py-2 text-sm" type="email" :readonly="renewing" required />
+              </label>
+              <label class="flex flex-col gap-1 text-xs">买入价格 (¥)
+                <input v-model.number="draft.purchase_price_cny" class="input py-2 text-sm" type="number" min="0" step="0.0001" placeholder="0 表示待补价" />
+              </label>
+              <label class="flex min-w-0 flex-col gap-1 text-xs">账号平台
+                <Select :model-value="draft.account_type" :options="platforms" aria-label="账号平台" @update:model-value="changePlatform" />
+              </label>
+              <label class="flex min-w-0 flex-col gap-1 text-xs">账号类型
+                <Select v-model="draft.plan_type" :options="planOptions" aria-label="账号类型" />
+              </label>
+              <label class="flex flex-col gap-1 text-xs">{{ renewing ? '续费日期' : '购入日期' }}
+                <input v-model="draft.purchased_at" :required="renewing" class="input py-2 text-sm" type="date" />
+              </label>
+              <label class="flex flex-col gap-1 text-xs">套餐到期日期（未知留空）
+                <input v-model="draft.expires_at" class="input py-2 text-sm" type="date" />
+              </label>
+              <label class="col-span-2 flex min-w-0 flex-col gap-1 text-xs">购入时分组
+                <Select v-model="draft.group_name_snapshot" :options="purchaseGroupOptions" aria-label="购入时分组" @change="syncGroupRate" />
+                <span class="text-[11px]" style="color: var(--inv-faint)">分组倍率：{{ selectedGroupRateLabel }}</span>
+              </label>
+            </div>
+            <label class="flex flex-col gap-1 text-xs">备注
+              <input v-model.trim="draft.notes" class="input py-2 text-sm" placeholder="例如：卡密批次、续费说明" />
             </label>
-            <label class="flex flex-col gap-1 text-xs">{{ renewing ? '续费日期' : '购入日期' }}<input v-model="draft.purchased_at" :required="renewing" class="input py-2 text-sm" type="date" /></label><label class="flex flex-col gap-1 text-xs">套餐到期日期（未知留空）<input v-model="draft.expires_at" class="input py-2 text-sm" type="date" /></label><label class="flex flex-col gap-1 text-xs col-span-2">购入时分组<select v-model="draft.group_name_snapshot" class="input py-2 text-sm" :required="!editing" @change="syncGroupRate"><option value="">{{ editing ? '购入时分组待确认' : '请选择分组' }}</option><option v-if="historicalGroup" :value="historicalGroup">{{ historicalGroup }}（历史）</option><optgroup v-for="platform in groupPlatforms" :key="platform.value" :label="platform.label"><option v-for="group in groupsByPlatform(platform.value)" :key="group.name" :value="group.name">{{ group.name }} · {{ Number(group.rate_multiplier).toFixed(3) }}x</option></optgroup></select><span class="text-[11px]" style="color: var(--inv-faint)">分组倍率：{{ selectedGroupRateLabel }}</span></label></div><label class="flex flex-col gap-1 text-xs">备注<input v-model.trim="draft.notes" class="input py-2 text-sm" placeholder="例如：卡密批次、续费说明" /></label><div v-if="formError" class="text-xs" style="color: var(--inv-rose)">{{ formError }}</div><div class="flex justify-end gap-2"><button type="button" class="inv-btn-ghost" @click="modalOpen = false">取消</button><button type="submit" class="inv-btn-primary" :disabled="saving">{{ saving ? '保存中...' : '保存' }}</button></div></form></div></Teleport>
+            <div v-if="formError" role="alert" class="text-xs" style="color: var(--inv-rose)">{{ formError }}</div>
+            <div class="flex justify-end gap-2">
+              <button type="button" class="inv-btn-ghost" @click="modalOpen = false">取消</button>
+              <button type="submit" class="inv-btn-primary" :disabled="saving">{{ saving ? '保存中...' : '保存' }}</button>
+            </div>
+          </form>
+        </div>
+      </Teleport>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import Select, { type SelectOption } from '@/components/common/Select.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { adminAPI } from '@/api/admin'
 import type { AccountCostEntry, AccountCostEntryPayload, AccountPaybackRow, AccountPaybackSnapshot } from '@/api/admin/accountPayback'
@@ -172,7 +191,6 @@ const platforms = computed(() => {
   if (editing.value?.account_type) names.add(editing.value.account_type)
   return [...names].map(value => ({ value, label: platformLabel(value) }))
 })
-const groupPlatforms = computed(() => platforms.value.filter(p => p.value === draft.account_type))
 const draft = reactive<AccountCostEntryPayload>({ account_email: '', purchase_price_cny: 0, purchased_at: '', expires_at: null, plan_type: '', account_type: 'openai', group_name_snapshot: '', rate_multiplier_snapshot: null, notes: '' })
 
 const renewing = ref(false)
@@ -185,24 +203,48 @@ const rows = computed(() => attachHistory(snapshot.value.accounts, snapshot.valu
   // 平台与套餐一起匹配，避免不同平台的同名套餐混在一起。
   return { ...row, platform, plan, typeKey: JSON.stringify([platform, plan]) }
 }))
-const typeGroups = computed(() => {
+const statusOptions = [
+  { value: 'all', label: '全部状态' },
+  { value: 'profitable', label: '已盈利' },
+  { value: 'paid_back', label: '已回本' },
+  { value: 'unpaid', label: '未回本' },
+  { value: 'failed_unpaid', label: '失效未回本' },
+  { value: 'missing_cost', label: '待补价' },
+]
+// 可选项均为字符串，数字只用作不可选的分组标题，避免和真实分组名冲突。
+function groupHeader(label: string, index: number): SelectOption {
+  return { value: index, label, kind: 'group', disabled: true }
+}
+const typeOptions = computed(() => {
   const result = new Map<string, Map<string, { plan: string; count: number }>>()
   for (const { platform, plan, typeKey } of rows.value) {
     const types = result.get(platform) ?? new Map<string, { plan: string; count: number }>()
     types.set(typeKey, { plan, count: (types.get(typeKey)?.count ?? 0) + 1 })
     result.set(platform, types)
   }
-  return result
+  const options: SelectOption[] = [{ value: '', label: '全部账号类型' }]
+  for (const [platform, types] of result) {
+    const name = platformLabel(platform)
+    options.push(groupHeader(name, options.length))
+    for (const [value, type] of types) {
+      const prefix = result.size > 1 ? `${name} · ` : ''
+      options.push({ value, label: `${prefix}${planLabel(type.plan)} (${type.count})`, description: name })
+    }
+  }
+  return options
 })
-const availablePlans = computed(() => {
+const planOptions = computed(() => {
   const options = new Set(draft.account_type === 'openai' ? ['plus', 'prolite', 'pro'] : [])
   for (const row of rows.value) {
     if (row.platform === draft.account_type && row.plan) options.add(row.plan)
   }
   if (draft.plan_type) options.add(draft.plan_type)
-  return [...options]
+  return [{ value: '', label: '请选择类型' }, ...[...options].map(value => ({ value, label: planLabel(value) }))]
 })
-const billedGroups = computed(() => [...new Set(rows.value.flatMap(row => row.group_breakdown.map(g => g.group_name)).filter(Boolean))])
+const billedOptions = computed(() => {
+  const names = new Set(rows.value.flatMap(row => row.group_breakdown.map(g => g.group_name)).filter(Boolean))
+  return [{ value: '', label: '全部计费分组' }, ...[...names].map(value => ({ value, label: value }))]
+})
 const filteredRows = computed(() => rows.value.filter(row =>
   row.account_email.toLowerCase().includes(search.value.toLowerCase()) &&
   (!typeFilter.value || row.typeKey === typeFilter.value) &&
@@ -225,9 +267,22 @@ const historicalGroup = computed(() => {
   const name = editing.value?.group_name_snapshot
   return name && editing.value?.account_type === draft.account_type && !groupsByPlatform(draft.account_type || '').some(g => g.name === name) ? name : ''
 })
+const purchaseGroupOptions = computed(() => {
+  const options: SelectOption[] = [{ value: '', label: editing.value ? '购入时分组待确认' : '请选择分组' }]
+  const platform = draft.account_type || ''
+  const available = groupsByPlatform(platform)
+  if (historicalGroup.value) options.push({ value: historicalGroup.value, label: `${historicalGroup.value}（历史）` })
+  if (available.length) options.push(groupHeader(platformLabel(platform), 0))
+  for (const group of available) {
+    options.push({ value: group.name, label: `${group.name} · ${Number(group.rate_multiplier).toFixed(3)}x` })
+  }
+  return options
+})
 const selectedGroupRateLabel = computed(() => draft.rate_multiplier_snapshot == null
   ? '—' : `${draft.rate_multiplier_snapshot.toFixed(3)}x`)
-function resetGroup() {
+function changePlatform(value: SelectOption['value']) {
+  if (typeof value !== 'string' || !value || value === draft.account_type) return
+  draft.account_type = value
   draft.group_name_snapshot = ''
   draft.rate_multiplier_snapshot = null
   draft.plan_type = ''
@@ -295,6 +350,10 @@ async function load() {
 }
 async function saveEntry() {
   if (saving.value) return
+  if (!draft.account_type || (!editing.value && !draft.group_name_snapshot)) {
+    formError.value = !draft.account_type ? '请选择账号平台' : '请选择购入时分组'
+    return
+  }
   saving.value = true
   formError.value = ''
   try {
@@ -314,6 +373,8 @@ onMounted(load)
 </script>
 
 <style scoped>
+.payback-filter { max-width: 15rem; }
+.payback-filter :deep(.select-trigger) { height: 2rem; padding: 0 0.625rem; font-size: 0.75rem; border-radius: 0.5rem; }
 .inv-table-wrap { container-type: inline-size; }
 .payback-table :is(th, td) { padding: 0.75rem 0.5rem; }
 @container (max-width: 72rem) {
