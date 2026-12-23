@@ -33,6 +33,7 @@
           <div class="flex flex-wrap gap-2">
             <input v-model.trim="search" class="input !w-40 py-1.5 text-xs" placeholder="筛选邮箱" />
             <Select v-model="typeFilter" :options="typeOptions" class="payback-filter" aria-label="账号类型筛选" />
+            <Select v-model="dateFilter" :options="dateOptions" class="payback-filter" aria-label="购入日期筛选" />
             <Select v-model="groupFilter" :options="billedOptions" class="payback-filter" aria-label="计费分组筛选" />
             <Select v-model="statusFilter" :options="statusOptions" class="payback-filter" aria-label="回本状态筛选" />
             <button type="button" class="inv-btn-primary !py-1.5 !px-3 !text-xs" @click="openCreate()">+ 录入账号成本</button>
@@ -196,6 +197,7 @@ const draft = reactive<AccountCostEntryPayload>({ account_email: '', purchase_pr
 const renewing = ref(false)
 const expanded = ref('')
 const groupFilter = ref('')
+const dateFilter = ref('')
 const typeFilter = ref('')
 const rows = computed(() => attachHistory(snapshot.value.accounts, snapshot.value.entries).map(row => {
   const platform = row.latest?.account_type?.trim().toLowerCase() || ''
@@ -245,9 +247,14 @@ const billedOptions = computed(() => {
   const names = new Set(rows.value.flatMap(row => row.group_breakdown.map(g => g.group_name)).filter(Boolean))
   return [{ value: '', label: '全部计费分组' }, ...[...names].map(value => ({ value, label: value }))]
 })
+const dateOptions = computed(() => {
+  const dates = [...new Set(rows.value.map(row => row.firstDay).filter(Boolean))].sort()
+  return [{ value: '', label: '全部购入日期' }, ...dates.map(value => ({ value, label: value }))]
+})
 const filteredRows = computed(() => rows.value.filter(row =>
   row.account_email.toLowerCase().includes(search.value.toLowerCase()) &&
   (!typeFilter.value || row.typeKey === typeFilter.value) &&
+  (!dateFilter.value || row.firstDay === dateFilter.value) &&
   (statusFilter.value === 'all' || row.payback_status === statusFilter.value) &&
   (!groupFilter.value || row.group_breakdown.some(g => g.group_name === groupFilter.value))
 ))
@@ -341,6 +348,7 @@ async function load() {
     const [payback, liveGroups] = await Promise.all([adminAPI.accountPayback.getAccountPayback(), adminAPI.groups.getAll()])
     snapshot.value = payback
     if (!rows.value.some(row => row.typeKey === typeFilter.value)) typeFilter.value = ''
+    if (!rows.value.some(row => row.firstDay === dateFilter.value)) dateFilter.value = ''
     groups.value = liveGroups.filter(group => group.status === 'active' && (!payback.preview || group.platform === 'openai'))
   } catch (err) {
     error.value = err instanceof Error ? err.message : '读取账号回本数据失败'

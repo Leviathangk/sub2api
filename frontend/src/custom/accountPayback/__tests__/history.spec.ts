@@ -62,6 +62,15 @@ describe('账号回本', () => {
     })
     const view = mount(AccountPaybackView, { global: { plugins: [i18n], stubs: { AppLayout: { template: '<slot />' }, teleport: true } } })
     await flushPromises()
+    const dateSelect = view.get('button[aria-label="购入日期筛选"]')
+    expect(view.findAll('.inv-kpi-card-val')[0].text()).toBe('3')
+    await dateSelect.trigger('click')
+    const dateMenu = view.findAll('[role="listbox"]').find(menu => menu.text().includes('全部购入日期'))!
+    expect(dateMenu.text()).toContain('2026-12-21')
+    await dateMenu.findAll('[role="option"]').find(option => option.text() === '2026-12-21')!.trigger('click')
+    expect(view.findAll('.account-row')).toHaveLength(3)
+    expect(view.findAll('.inv-kpi-card-val')[0].text()).toBe('3')
+
     const select = view.get('button[aria-label="账号类型筛选"]')
     await select.trigger('click')
     const headers = view.findAll('.select-option-group')
