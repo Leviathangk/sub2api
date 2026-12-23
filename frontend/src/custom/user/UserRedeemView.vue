@@ -72,9 +72,8 @@
           </p>
           <footer class="inv-cockpit-desc mt-4 flex flex-wrap items-center justify-end gap-2">
             <span class="mr-auto">共 {{ historyTotal }} 条 · 第 {{ historyPage }} 页</span>
-            <select v-model="historyPageSize" class="input w-20" aria-label="每页条数" :disabled="loadingHistory || submitting" @change="fetchHistory(1)">
-              <option v-for="size in [20, 50, 100]" :key="size" :value="size">{{ size }}</option>
-            </select>
+            <Select v-model="historyPageSize" class="w-24" aria-label="每页条数"
+              :options="pageSizeOptions" :disabled="loadingHistory || submitting" @change="fetchHistory(1)" />
             <button class="inv-btn-ghost" :disabled="loadingHistory || submitting || historyPage <= 1" @click="fetchHistory(historyPage - 1)">{{ t('pagination.previous') }}</button>
             <button class="inv-btn-ghost" :disabled="loadingHistory || submitting || historyPage * historyPageSize >= historyTotal" @click="fetchHistory(historyPage + 1)">{{ t('pagination.next') }}</button>
           </footer>
@@ -85,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import Select from '@/components/common/Select.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -119,6 +119,7 @@ const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
 const historyFailed = ref(false)
 const historyPage = ref(1)
+const pageSizeOptions = [20, 50, 100].map(value => ({ value, label: String(value) }))
 const historyPageSize = ref(20)
 const historyTotal = ref(0)
 let historyRequest = 0
