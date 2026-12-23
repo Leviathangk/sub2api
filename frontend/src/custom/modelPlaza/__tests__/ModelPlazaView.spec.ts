@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ModelPlazaView from '../ModelPlazaView.vue'
@@ -36,7 +37,7 @@ const group = {
 
 let view: VueWrapper
 async function render() {
-  view = mount(ModelPlazaView, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+  view = mount(ModelPlazaView, { global: { plugins: [i18n], stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
   await flushPromises()
 }
 function button(label: string) {
@@ -136,7 +137,9 @@ describe('模型广场', () => {
     await render()
     await button('Studio · 0.5x').trigger('click')
     expect(view.findAll('tbody tr')).toHaveLength(3)
-    await view.get('select').setValue('price_desc')
+    await view.get('button[aria-label="模型排序"]').trigger('click')
+    const menu = new DOMWrapper(document.querySelector<HTMLElement>('[role="listbox"]')!)
+    await menu.findAll('[role="option"]').find(o => o.text() === '输入价格 ↓')!.trigger('click')
     const rows = view.findAll('tbody tr')
     expect(rows[0].text()).toContain('unknown-model')
     expect(rows[2].text()).toContain('$0.00 /次')

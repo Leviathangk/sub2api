@@ -63,13 +63,7 @@
             <div class="flex items-center gap-3">
               <button v-if="hasActiveFilters" class="inv-link-action" type="button" @click="reset">重置</button>
               <span class="inv-cockpit-desc" aria-live="polite">{{ filteredModels.length }} 项</span>
-              <select v-model="sortBy" aria-label="模型排序" class="plaza-sort">
-                <option value="default">推荐排序</option>
-                <option value="price_asc">输入价格 ↑</option>
-                <option value="price_desc">输入价格 ↓</option>
-                <option value="context_desc">上下文长度</option>
-                <option value="name">名称 A-Z</option>
-              </select>
+              <Select v-model="sortBy" :options="sortOptions" aria-label="模型排序" class="plaza-sort" />
             </div>
           </div>
         </section>
@@ -99,6 +93,7 @@
 </template>
 
 <script setup lang="ts">
+import Select from '@/components/common/Select.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -219,6 +214,13 @@ const models = computed(() => plaza.value.models)
 const searchInput = ref('')
 const category = ref('all')
 const groupId = ref<number | null>(null)
+const sortOptions = [
+  { value: 'default', label: '推荐排序' },
+  { value: 'price_asc', label: '输入价格 ↑' },
+  { value: 'price_desc', label: '输入价格 ↓' },
+  { value: 'context_desc', label: '上下文长度' },
+  { value: 'name', label: '名称 A-Z' },
+]
 const sortBy = ref('default')
 const tokenUnit = ref<TokenUnit>('M')
 const viewMode = ref<ViewMode>(typeof window === 'undefined' || window.innerWidth >= 768 ? 'table' : 'card')
@@ -317,7 +319,7 @@ onBeforeUnmount(() => {
   background: var(--inv-stage-bg);
   padding: 0 var(--inv-stage-pad-x) 2rem;
 }
-.plaza-facet, .plaza-sort {
+.plaza-facet, .plaza-sort :deep(.select-trigger) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -328,7 +330,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
   padding: 6px 9px;
 }
-.plaza-sort { padding-right: 28px; }
+.plaza-sort { min-width: 7rem; }
 .plaza-facet span { font-size: 11px; font-variant-numeric: tabular-nums; opacity: .8; }
 .plaza-facet:hover { background: var(--inv-surface-subtle); }
 .plaza-facet[aria-pressed="true"] {
