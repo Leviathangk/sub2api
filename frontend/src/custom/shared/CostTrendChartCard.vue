@@ -29,16 +29,8 @@
         <!-- 官方全系 Coding Plan 基准选择器 -->
         <label class="inline-flex items-center gap-1 text-[11px]" style="color: var(--inv-muted)">
           <span class="hidden sm:inline">订阅基准:</span>
-          <select
-            v-model="selectedPlanKey"
-            class="inv-plan-select"
-            aria-label="选择对标的官方 Coding Plan"
-          >
-            <option value="auto_best">官方最优匹配</option>
-            <option v-for="p in OFFICIAL_CODING_PLANS" :key="p.key" :value="p.key">
-              {{ p.shortName }}
-            </option>
-          </select>
+          <Select v-model="selectedPlanKey" class="inv-plan-select" :options="benchmarkOptions"
+            aria-label="选择对标的官方 Coding Plan" />
         </label>
 
         <div class="inv-segmented" role="tablist" aria-label="成本图表模式">
@@ -417,6 +409,7 @@
 </template>
 
 <script setup lang="ts">
+import Select from '@/components/common/Select.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { adminAPI } from '@/api/admin'
 import type { TrendDataPoint } from '@/types'
@@ -477,6 +470,10 @@ const props = withDefaults(
 )
 
 const viewMode = ref<'split' | 'cumulative' | 'unit'>('split')
+const benchmarkOptions = [
+  { value: 'auto_best', label: '官方最优匹配' },
+  ...OFFICIAL_CODING_PLANS.map(plan => ({ value: plan.key, label: plan.shortName })),
+]
 const selectedPlanKey = ref<OfficialCodingPlanKey | 'auto_best'>(props.benchmarkPlan)
 watch(
   () => props.benchmarkPlan,
@@ -838,7 +835,7 @@ const activeRow = computed(() => {
 </script>
 
 <style scoped>
-.inv-plan-select {
+.inv-plan-select :deep(.select-trigger) {
   height: 25px;
   padding: 0 7px;
   border-radius: 7px;
@@ -850,7 +847,7 @@ const activeRow = computed(() => {
   outline: none;
   cursor: pointer;
 }
-.inv-plan-select:focus {
+.inv-plan-select :deep(.select-trigger:focus) {
   border-color: var(--inv-accent);
 }
 </style>

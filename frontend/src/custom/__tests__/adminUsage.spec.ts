@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import UsageStatsCards from '../adminUsage/UsageStatsCards.vue'
@@ -6,6 +7,10 @@ import CostTrendChartCard from '../shared/CostTrendChartCard.vue'
 import ChartFullscreenButton from '../shared/ChartFullscreenButton.vue'
 import ChartFullscreenHost from '../shared/ChartFullscreenHost.vue'
 import { closeChartFullscreen } from '../shared/useChartFullscreen'
+
+vi.mock('../shared/costLedgerApi', () => ({
+  fetchCostLedger: vi.fn().mockResolvedValue({ fxCnyPerUsd: 6.735, runtimeHoursOverride: null, items: [] }),
+}))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
@@ -112,7 +117,7 @@ describe('Inverge 行业标准术语口径、官方 Coding Plan 基准趋势图�
 
   it('管理端用量页自动挂载成本与官方 Coding Plan 基准趋势图、统一标准表头并支持折叠全部图表', async () => {
     const wrapper = mount(AdminUsageView, {
-      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+      global: { plugins: [i18n], stubs: { RouterLink: { template: '<a><slot /></a>' } } },
     })
     await flushPromises()
 
@@ -134,6 +139,7 @@ describe('Inverge 行业标准术语口径、官方 Coding Plan 基准趋势图�
 
   it('成本趋势图支持全系官方 Coding Plan 选择及分时成本对比、累计成本对比、单位成本与缓存命中率切换', async () => {
     const wrapper = mount(CostTrendChartCard, {
+      global: { plugins: [i18n], stubs: { teleport: true } },
       props: {
         trendData: sampleTrend,
         periodTotals: sampleStats,
@@ -145,7 +151,11 @@ describe('Inverge 行业标准术语口径、官方 Coding Plan 基准趋势图�
     expect(textSplit).toContain('官方原价 $120.03')
     expect(textSplit).toContain('计费金额 $36.01')
     expect(textSplit).toContain('摊销成本')
-    expect(wrapper.find('select.inv-plan-select').findAll('option').length).toBe(8)
+    await wrapper.get('.inv-plan-select .select-trigger').trigger('click')
+    const plans = wrapper.findAll('.inv-plan-select [role=option]')
+    expect(plans).toHaveLength(8)
+    await plans[0].trigger('click')
+    expect(wrapper.get('.inv-plan-select .select-trigger').text()).toBe('官方最优匹配')
 
     const btns = wrapper.findAll('.inv-segmented-btn')
     await btns[1].trigger('click')
