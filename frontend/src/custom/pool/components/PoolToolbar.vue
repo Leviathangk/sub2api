@@ -16,38 +16,29 @@
         />
       </label>
 
-      <select
-        :value="plan"
+      <Select
+        :model-value="plan"
+        :options="planOptions"
         class="pool-select"
         aria-label="账号类型"
-        @change="handlePlanChange"
-      >
-        <option v-for="option in planOptions" :key="option.value" :value="option.value">
-          {{ option.label }}
-        </option>
-      </select>
+        @update:model-value="emit('update:plan', String($event))"
+      />
 
-      <select
-        :value="status"
+      <Select
+        :model-value="status"
+        :options="statusOptions"
         class="pool-select"
         aria-label="账号状态"
-        @change="handleStatusChange"
-      >
-        <option v-for="option in statusOptions" :key="option.value" :value="option.value">
-          {{ option.label }}
-        </option>
-      </select>
+        @update:model-value="emit('update:status', String($event))"
+      />
 
-      <select
-        :value="group"
+      <Select
+        :model-value="group"
+        :options="groupOptions"
         class="pool-select"
         aria-label="所属分组"
-        @change="handleGroupChange"
-      >
-        <option v-for="option in groupOptions" :key="option.value" :value="option.value">
-          {{ option.label }}
-        </option>
-      </select>
+        @update:model-value="emit('update:group', String($event))"
+      />
 
       <button
         type="button"
@@ -83,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import Select from '@/components/common/Select.vue'
 import { computed } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
 import {
@@ -120,17 +112,5 @@ const updatedLabel = computed(() => formatDateTime(props.updatedAt))
 
 function handleSearchInput(event: Event) {
   emit('update:search', (event.target as HTMLInputElement).value)
-}
-
-function handlePlanChange(event: Event) {
-  emit('update:plan', (event.target as HTMLSelectElement).value)
-}
-
-function handleStatusChange(event: Event) {
-  emit('update:status', (event.target as HTMLSelectElement).value)
-}
-
-function handleGroupChange(event: Event) {
-  emit('update:group', (event.target as HTMLSelectElement).value)
 }
 </script>

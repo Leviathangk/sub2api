@@ -9,12 +9,12 @@ export type PoolStatusKind =
   | 'paused'
   | 'error'
 
-export interface PoolFilterOption {
+export type PoolFilterOption = {
   value: string
   label: string
 }
 
-export interface PoolStatusOption extends PoolFilterOption {
+export type PoolStatusOption = PoolFilterOption & {
   value: PoolStatusKind | typeof ALL_FILTER_VALUE
 }
 

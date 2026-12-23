@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AccountListItem, AdminGroup } from '@/types'
@@ -111,7 +112,7 @@ function setupAdminMocks() {
 }
 
 async function mountPool() {
-  const wrapper = mount(PoolView)
+  const wrapper = mount(PoolView, { global: { plugins: [i18n], stubs: { teleport: true } } })
   await flushPromises()
   await flushPromises()
   return wrapper
@@ -155,6 +156,16 @@ describe('透明号池页面', () => {
     expect(text).toContain('88%')
     expect(text).toContain('筛选后 2 / 共 2 个账号')
 
+    wrapper.unmount()
+  })
+
+  it('类型、状态和分组菜单使用站内选项，类型选择后更新筛选结果', async () => {
+    const wrapper = await mountPool()
+    expect(wrapper.findAll('.pool-toolbar .select-trigger')).toHaveLength(3)
+    await wrapper.get('button[aria-label="账号类型"]').trigger('click')
+    await wrapper.findAll('[role=option]').find(o => o.text().includes('Pro 100'))!.trigger('click')
+    expect(wrapper.text()).toContain('筛选后 1 / 共 2 个账号')
+    expect(wrapper.text()).not.toContain('plus@example.com')
     wrapper.unmount()
   })
 
