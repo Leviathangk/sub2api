@@ -14,9 +14,12 @@ import (
 
 type lifecycleStub struct {
 	AccountRepository
+	keys []string
+	ids  []int64
+}
+
+type lifecycleCacheStub struct {
 	SchedulerCache
-	keys     []string
-	ids      []int64
 	cached   *Account
 	cacheErr error
 }
@@ -29,7 +32,7 @@ func (s *lifecycleStub) RecordAccount401(_ context.Context, id int64, key string
 func (s *lifecycleStub) GetByID(_ context.Context, id int64) (*Account, error) {
 	return &Account{ID: id, Status: "disabled"}, nil
 }
-func (s *lifecycleStub) SetAccount(_ context.Context, a *Account) error {
+func (s *lifecycleCacheStub) SetAccount(_ context.Context, a *Account) error {
 	s.cached = a
 	return s.cacheErr
 }
@@ -54,9 +57,6 @@ func TestLifecycleSnapshot(t *testing.T) {
 	defer db.Close()
 	now := time.Now()
 	cost := 10.0
-	for i := 0; i < 3; i++ {
-		m.ExpectExec("INSERT INTO account_lifecycle_events").WillReturnResult(sqlmock.NewResult(0, 0))
-	}
 	m.ExpectQuery("WITH identities AS").WillReturnRows(sqlmock.NewRows([]string{"email", "id", "deleted", "ambiguous", "status", "sched", "expired", "version", "invalidated", "reason", "401", "502", "cyber", "recoveries", "last"}).AddRow("a@test.example", 7, false, false, "disabled", false, false, 1, now, "blocked", 3, 2, 1, 1, now))
 	rows := []AccountPaybackRow{{AccountEmail: "a@test.example", ActualCNY: 15, CostCNY: &cost, CostEntryCount: 1, PricedEntryCount: 1}, {AccountEmail: "b@test.example"}}
 	require.NoError(t, loadLifecycles(context.Background(), db, rows))
@@ -78,7 +78,8 @@ func TestLifecycleChange(t *testing.T) {
 			require.NoError(t, err)
 			defer db.Close()
 			stub := new(lifecycleStub)
-			s := NewCostLedgerService(db, stub, stub)
+			cache := new(lifecycleCacheStub)
+			s := NewCostLedgerService(db, stub, cache)
 			version := int64(0)
 			sched := true
 			in := LifecycleChange{Email: "a@test.example", Status: "active", Action: "invalidate", Reason: "retired", Revision: &version, Schedulable: &sched}
@@ -121,21 +122,21 @@ func TestLifecycleChange(t *testing.T) {
 				}
 			}
 			if mode == "cache-pending" {
-				stub.cacheErr = errors.New("cache")
+				cache.cacheErr = errors.New("cache")
 			}
 			pending, err := s.ChangeLifecycle(context.Background(), 7, 4, in)
 			switch mode {
 			case "stale", "ambiguous":
 				require.ErrorIs(t, err, ErrLifecycleConflict)
-				require.Nil(t, stub.cached)
+				require.Nil(t, cache.cached)
 			case "outbox-failed":
 				require.ErrorIs(t, err, fail)
-				require.Nil(t, stub.cached)
+				require.Nil(t, cache.cached)
 			default:
 				require.NoError(t, err)
 				require.Equal(t, mode == "cache-pending", pending)
-				require.Equal(t, "disabled", stub.cached.Status)
-				require.False(t, stub.cached.Schedulable)
+				require.Equal(t, "disabled", cache.cached.Status)
+				require.False(t, cache.cached.Schedulable)
 			}
 			require.NoError(t, m.ExpectationsWereMet())
 		})

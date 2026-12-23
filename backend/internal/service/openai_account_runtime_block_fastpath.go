@@ -97,7 +97,7 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 		return false
 	}
 	if statusCode == http.StatusUnauthorized && s != nil {
-		ctx = s.rateLimitService.record401(ctx, account, headers, responseBody)
+		ctx = s.rateLimitService.record401(ctx, account, headers)
 	}
 	// Any non-2xx upstream HTTP response means the model request was actually sent.
 	if s != nil {

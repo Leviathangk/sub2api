@@ -18,7 +18,7 @@ type account401Recorder interface {
 type recorded401 struct{}
 
 // OpenAI 快路径可能提前返回，也可能继续走共用处理器；同一响应只记一次。
-func (s *RateLimitService) record401(ctx context.Context, a *Account, headers http.Header, body ...[]byte) context.Context {
+func (s *RateLimitService) record401(ctx context.Context, a *Account, headers http.Header) context.Context {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -39,12 +39,7 @@ func (s *RateLimitService) record401(ctx context.Context, a *Account, headers ht
 			key = fmt.Sprintf("upstream:%x", sha256.Sum256([]byte(upstream)))
 		}
 	}
-	if key == "" && len(body) > 0 {
-		key = fmt.Sprintf("body:%x", sha256.Sum256(body[0]))
-	}
-	if key == "" {
-		key = fmt.Sprintf("event:%d", time.Now().UTC().UnixNano())
-	}
+	// 无上游请求 ID 时由数据库为本次事件分配行号；相同正文不代表同一次响应。
 	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	defer cancel()
 	if err := recorder.RecordAccount401(bounded, id, key); err != nil {
@@ -75,9 +70,6 @@ const lifecycleEmailSQL = `lower(coalesce(nullif(trim(credentials->>'email'),'')
 func loadLifecycles(ctx context.Context, db *sql.DB, accounts []AccountPaybackRow) error {
 	if len(accounts) == 0 {
 		return nil
-	}
-	if err := syncLifecycleSourceEvents(ctx, db); err != nil {
-		return err
 	}
 	rows, err := db.QueryContext(ctx, `WITH identities AS (
         SELECT id,`+lifecycleEmailSQL+` AS email,deleted_at,status,schedulable,expires_at
@@ -119,30 +111,6 @@ func loadLifecycles(ctx context.Context, db *sql.DB, accounts []AccountPaybackRo
 		}
 	}
 	return rows.Err()
-}
-
-// syncLifecycleSourceEvents 将可追溯的日志行幂等落入长期事件表，避免日志清理后计数倒退。
-func syncLifecycleSourceEvents(ctx context.Context, db *sql.DB) error {
-	queries := []string{
-		`INSERT INTO account_lifecycle_events(account_id,kind,occurred_at,source_key)
-		 SELECT a.id,'refresh_502',l.created_at,'audit:'||l.id FROM audit_logs l
-		 JOIN accounts a ON a.id::text=split_part(l.path,'/',6) AND a.type='oauth'
-		 WHERE l.method='POST' AND l.status_code=502 AND l.path ~ '^/api/v1/admin/accounts/[0-9]+/refresh$'
-		 ON CONFLICT DO NOTHING`,
-		`INSERT INTO account_lifecycle_events(account_id,kind,occurred_at,source_key)
-		 SELECT account_id,'cyber',created_at,'ops:'||id FROM ops_error_logs
-		 WHERE error_type='cyber_policy' AND account_id>0 ON CONFLICT DO NOTHING`,
-		`INSERT INTO account_lifecycle_events(account_id,kind,occurred_at,source_key)
-		 SELECT account_id,'401',created_at,'system:'||id FROM ops_system_logs
-		 WHERE account_id>0 AND (message LIKE '%account_disabled_auth_error%' OR concat(message,extra::text) ~* '(\\m401\\M|token revoked)')
-		 ON CONFLICT DO NOTHING`,
-	}
-	for _, query := range queries {
-		if _, err := db.ExecContext(ctx, query); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 type LifecycleChange struct {
