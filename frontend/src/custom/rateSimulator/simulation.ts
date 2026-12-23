@@ -48,11 +48,8 @@ export function referencePrice(samples: Sample[]) {
 
 export interface Inputs {
   price: number
-  count: number
   rate: number
-  extra: number
-  target: number
-  asOf: string
+  weeks: number
 }
 
 // 最低可用倍率向上取四位小数，避免四舍五入后仍亏损。
@@ -60,51 +57,40 @@ function required(cost: number, standard: number) {
   return standard > 0 ? Math.ceil(cost / standard * 10000 - 1e-10) / 10000 : null
 }
 
-function percentile(sorted: number[], q: number) {
-  const index = (sorted.length - 1) * q
-  const lo = Math.floor(index)
-  return sorted[lo] + (sorted[Math.ceil(index)] - sorted[lo]) * (index - lo)
+// 先逐个账号折成一周，再求均值，避免老账号仅因观察时间长而获得更大权重。
+export function weeklySample(samples: Sample[], asOf: string) {
+  if (!asOf) return null
+  const observed = samples.map(row => {
+    const end = row.expires && row.expires < asOf ? row.expires : asOf
+    const days = 1 + (Date.parse(end) - Date.parse(row.day)) / 86400000
+    return { days, standard: row.standard }
+  }).filter(row => row.days > 0)
+  if (!observed.length) return null
+  const mature = observed.filter(row => row.days >= 7)
+  const usable = mature.length ? mature : observed
+  const values = usable.map(row => row.standard * 7 / row.days)
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+  return {
+    values, mean, count: values.length, short: !mature.length,
+    shortest: Math.min(...usable.map(row => row.days)), longest: Math.max(...usable.map(row => row.days)),
+  }
 }
 
-function observedDays(sample: Sample, asOf: string) {
-  const end = sample.expires && sample.expires < asOf ? sample.expires : asOf
-  return 1 + (Date.parse(end) - Date.parse(sample.day)) / 86400000
-}
-
-export function simulate(samples: Sample[], input: Inputs) {
-  const { price, count, rate, extra, target, asOf } = input
-  if (!samples.length || ![price, count, rate, extra, target].every(Number.isFinite) ||
-      !Number.isSafeInteger(count) || count < 1 || price <= 0 || rate <= 0 || extra < 0 || target < 0) return null
-  const cost = price + extra / count
-  const values = samples.map(row => row.standard).sort((a, b) => a - b)
-  const n = samples.length
-  const sum = values.reduce((total, value) => total + value, 0)
-  const mean = sum / n
-  const days = asOf ? samples.map(row => observedDays(row, asOf)) : []
-  const exposure = days.length && days.every(day => day > 0) ? days.reduce((total, day) => total + day, 0) : 0
-  const daily = exposure ? sum / exposure : 0
+export function simulate(sample: ReturnType<typeof weeklySample>, { price, rate, weeks }: Inputs) {
+  if (!sample || ![price, rate, weeks].every(Number.isFinite) || price <= 0 || rate <= 0 ||
+      !Number.isSafeInteger(weeks) || weeks < 1) return null
+  const { mean, values, count } = sample
+  const standard = mean * weeks
+  const breakEven = required(price, standard)
   function evaluate(multiplier: number) {
-    const billed = mean * multiplier
-    const paid = values.filter(value => value * multiplier + 1e-10 >= cost).length
+    const billed = standard * multiplier
+    const paid = values.filter(value => value * weeks * multiplier + 1e-10 >= price).length
     return {
-      multiplier, paid, share: paid / n, billed, profit: billed - cost, total: (billed - cost) * count,
-      days: daily > 0 ? cost / (daily * multiplier) : null,
+      multiplier, paid, share: paid / count, billed, profit: billed - price, multiple: billed / price,
+      days: billed > 0 ? price * weeks * 7 / billed : null,
     }
   }
-  const breakEven = required(cost, mean)
-  const targetRate = required(cost + target, mean)
-  const rates = new Set([0.15, 0.2, 0.25, 0.3, 0.35, 0.4, rate])
+  const rates = new Set([0.02, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, rate])
   if (breakEven) rates.add(breakEven)
-  if (targetRate) rates.add(targetRate)
-  return {
-    cost, mean, breakEven, targetRate, current: evaluate(rate), count: n, exposure,
-    zero: values.filter(value => value === 0).length,
-    rows: [...rates].sort((a, b) => a - b).map(evaluate),
-    scenarios: ['保守', '常规', '乐观'].map((label, index) => {
-      const point = (index + 1) * 25
-      const standard = percentile(values, point / 100)
-      const profit = standard * rate - cost
-      return { label, point, standard, profit, total: profit * count, rate: required(cost, standard) }
-    }),
-  }
+  return { standard, breakEven, current: evaluate(rate), rows: [...rates].sort((a, b) => a - b).map(evaluate) }
 }

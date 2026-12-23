@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import i18n, { initI18n } from '@/i18n'
 import { getAccountPayback, type AccountPaybackSnapshot } from '@/api/admin/accountPayback'
-import { collectSamples, referencePrice, simulate, type Sample } from '../simulation'
+import { collectSamples, referencePrice, simulate, weeklySample, type Sample } from '../simulation'
 import RateSimulatorView from '../RateSimulatorView.vue'
 import { rateSimulatorRoute } from '../route'
 
@@ -11,7 +11,7 @@ vi.mock('@/api/admin/accountPayback', () => ({ default: {}, getAccountPayback: v
 function sample(standard: number): Sample {
   return { day: '2026-12-10', key: 'openai:plus', label: 'Plus', standard, price: 10, expires: '2027-01-10' }
 }
-const form = { count: 100, price: 10, extra: 0, target: 5, rate: 0.3, asOf: '' }
+const form = { price: 10, rate: 0.3, weeks: 4 }
 function snapshot() {
   const accounts = [0, 100, 300, 600, 400].map((official_usd, index) => ({
     account_email: `${index}@example.test`, plan_type: 'plus', official_usd, actual_cny: 15,
@@ -21,7 +21,7 @@ function snapshot() {
     account_email, purchased_at: '2026-12-09T16:00:00Z', purchase_price_cny: 10,
     account_type: index === 2 ? 'other' : 'openai', plan_type: index === 3 ? 'pro' : 'plus',
   }))
-  return { preview: true, accounts, entries: [...entries, entries[4]] } as AccountPaybackSnapshot
+  return { preview: true, snapshot_day: '2026-12-16', accounts, entries: [...entries, entries[4]] } as AccountPaybackSnapshot
 }
 
 describe('倍率试算', () => {
@@ -34,36 +34,41 @@ describe('倍率试算', () => {
     expect(referencePrice(samples)).toBe(10)
     expect(referencePrice([{ ...samples[1], price: 0 }])).toBeNull()
   })
-  it('整批其他成本只分摊一次，样本比例与采购数分开，保本与目标向上取整', () => {
-    const result = simulate([sample(0), sample(60)], { ...form, extra: 20, price: 10.001 })!
-    expect(result.cost).toBeCloseTo(10.201)
-    expect(result.breakEven).toBe(0.3401)
-    expect(result.targetRate).toBe(0.5067)
-    expect(result.current).toMatchObject({ paid: 1, share: 0.5, billed: 9, days: null })
-    expect(result.current.total).toBeCloseTo(-120.1)
-    expect(result.rows.find(r => r.multiplier === result.breakEven)!.total).toBeGreaterThanOrEqual(0)
-    expect(result.rows.filter(r => r.multiplier === 0.3)).toHaveLength(1)
+  it('先按每个账号的观察期折算周用量，满七个自然日的优先', () => {
+    const batch = [sample(90), { ...sample(140), day: '2026-12-05' }, { ...sample(100), day: '2026-12-17' }]
+    const weekly = weeklySample(batch, '2026-12-18')!
+    expect(weekly).toMatchObject({ count: 2, mean: 70, shortest: 9, longest: 14, short: false })
+    const result = simulate(weekly, form)!
+    expect(result.standard).toBe(280)
+    expect(result.current).toMatchObject({ billed: 84, profit: 74, multiple: 8.4, paid: 2 })
+    expect(result.breakEven).toBe(0.0358)
   })
-  it('分位数用逐号产出，零用量不伪造保本倍率', () => {
-    const result = simulate([30, 0, 20, 40, 10].map(sample), form)!
-    expect(result.scenarios.map(s => s.standard)).toEqual([10, 20, 30])
-    expect(result.scenarios.map(s => s.profit)).toEqual([-7, -4, -1])
-    const zero = simulate([sample(0)], { ...form, asOf: '2026-12-15' })!
-    expect(zero).toMatchObject({ breakEven: null, targetRate: null, current: { total: -1000, days: null } })
+  it('周数翻倍时，计费翻倍、买价只扣一次、回本所需天数不变', () => {
+    const weekly = weeklySample([sample(0), sample(60)], '2026-12-16')
+    const one = simulate(weekly, { ...form, weeks: 1 })!
+    const two = simulate(weekly, { ...form, weeks: 2 })!
+    expect(one.current).toMatchObject({ profit: -1, paid: 1, share: 0.5 })
+    expect(two.current.profit).toBe(8)
+    expect(two.current.days).toBe(one.current.days)
+    expect(one.rows.filter(r => r.multiplier === form.rate)).toHaveLength(1)
+    expect(one.rows.find(r => r.multiplier === one.breakEven)!.profit).toBeGreaterThanOrEqual(0)
   })
-  it('观察天数含首尾、最晚到套餐结束，未填或过早的截止日不估算', () => {
-    const batch = [{ ...sample(40), expires: '2026-12-11' }, { ...sample(60), day: '2026-12-12' }]
-    expect(simulate(batch, { ...form, asOf: '2026-12-14' })?.current.days).toBeCloseTo(10 / 6)
-    expect(simulate(batch, { ...form, asOf: '2026-12-11' })?.current.days).toBeNull()
-    expect(simulate(batch, form)?.current.days).toBeNull()
+  it('不足七天标注短样本，观察到到期日为止；零产出不伪造保本倍率', () => {
+    const weekly = weeklySample([{ ...sample(20), expires: '2026-12-11' }], '2026-12-20')
+    expect(weekly).toMatchObject({ short: true, mean: 70 })
+    expect(simulate(weeklySample([sample(0)], '2026-12-15'), form)).toMatchObject({
+      breakEven: null, current: { profit: -10, days: null },
+    })
   })
-  it('拒绝空批次和非法输入', () => {
-    expect(simulate([], form)).toBeNull()
-    for (const change of [{ price: 0 }, { count: 1.2 }, { rate: NaN }, { extra: -1 }, { target: -5 }]) {
-      expect(simulate([sample(10)], { ...form, ...change })).toBeNull()
+  it('没有有效日期、无样本或输入非法时不推算', () => {
+    expect(weeklySample([sample(100)], '')).toBeNull()
+    expect(weeklySample([sample(100)], '2026-12-09')).toBeNull()
+    expect(simulate(null, form)).toBeNull()
+    for (const change of [{ price: 0 }, { weeks: 1.2 }, { rate: NaN }, { weeks: 0 }]) {
+      expect(simulate(weeklySample([sample(10)], '2026-12-17'), { ...form, ...change })).toBeNull()
     }
   })
-  it('页面默认首购均价和数量，改价与点击倍率只重算，不重新取数', async () => {
+  it('只有账号类型、买价、倍率和周数，默认四周，修改输入不请求后端', async () => {
     expect(rateSimulatorRoute.meta).toMatchObject({ requiresAuth: true, requiresAdmin: true })
     vi.mocked(getAccountPayback).mockResolvedValue(snapshot())
     const view = mount(RateSimulatorView, { global: {
@@ -71,12 +76,15 @@ describe('倍率试算', () => {
     } })
     await flushPromises()
     const cards = () => view.findAll('.inv-kpi-card-val').map(el => el.text())
-    expect(cards()).toEqual(['0.2x', '+¥5.00', '+¥10.00', '0.3x'])
-    await view.get('[name=count]').setValue(100)
+    expect(view.findAll('.controls input').map(input => input.attributes('name'))).toEqual(['price', 'rate', 'weeks'])
+    expect(view.get('[aria-label="账号类型"]').text()).toContain('Plus')
+    expect(view.get('.inputs').text()).toContain('28 天')
+    expect(cards()).toEqual(['0.05x', '¥60.00', '+¥50.00', '4.7 天'])
+    await view.get('[name=weeks]').setValue(1)
     await view.get('[name=price]').setValue(9)
-    expect(cards()[2]).toBe('+¥600.00')
+    expect(cards()[2]).toBe('+¥6.00')
     await view.findAll('tbody button').find(el => el.text() === '0.2x')!.trigger('click')
-    expect(cards()[2]).toBe('+¥100.00')
+    expect(cards()[2]).toBe('+¥1.00')
     await view.get('[name=rate]').setValue('')
     expect(view.get('[role=alert]').text()).toContain('正数')
     expect(view.find('.inv-kpi-strip').exists()).toBe(false)

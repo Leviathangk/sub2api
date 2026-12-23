@@ -78,6 +78,7 @@ type AccountPaybackRow struct {
 type AccountPaybackSnapshot struct {
 	FirstPurchaseSupported bool                `json:"first_purchase_supported"`
 	Preview                bool                `json:"preview"`
+	SnapshotDay            string              `json:"snapshot_day,omitempty"`
 	BoundProxyCount        *int                `json:"bound_proxy_count,omitempty"`
 	Entries                []AccountCostEntry  `json:"entries"`
 	Accounts               []AccountPaybackRow `json:"accounts"`
@@ -93,8 +94,16 @@ func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB) (*AccountPayback
 		return nil, err
 	}
 	snapshot := &AccountPaybackSnapshot{FirstPurchaseSupported: !paybackPreview, Preview: paybackPreview, Entries: entries, Accounts: accounts}
-	// 只提供费用核对所需的计数，不传代理明细。预览库无绑定信息，未知不等于零。
-	if !paybackPreview {
+	if paybackPreview {
+		// 预览库是静态快照。没有统一截止日时宁可不估算，也不用服务器当前时间。
+		var day sql.NullString
+		if err := db.QueryRowContext(ctx, `SELECT CASE WHEN min(snapshot_at) = max(snapshot_at)
+			AND count(snapshot_at) = count(*) THEN to_char(max(snapshot_at) AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') END
+			FROM payback_preview.activity`).Scan(&day); err == nil && day.Valid {
+			snapshot.SnapshotDay = day.String
+		}
+	} else {
+		// 只提供费用核对所需的计数，不传代理明细。
 		var count int
 		err := db.QueryRowContext(ctx, `SELECT count(DISTINCT a.proxy_id)
 			FROM accounts a JOIN proxies p ON p.id = a.proxy_id

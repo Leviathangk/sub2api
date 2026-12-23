@@ -14,7 +14,10 @@ func TestAccountPaybackBoundProxyCount(t *testing.T) {
 	defer db.Close()
 	mock.ExpectQuery("SELECT id, account_email").WillReturnRows(sqlmock.NewRows([]string{"id"}))
 	mock.ExpectQuery("WITH activity AS").WillReturnRows(sqlmock.NewRows([]string{"email"}))
-	if !paybackPreview {
+	if paybackPreview {
+		mock.ExpectQuery(`SELECT CASE WHEN min\(snapshot_at\)`).
+			WillReturnRows(sqlmock.NewRows([]string{"day"}).AddRow("2026-12-23"))
+	} else {
 		mock.ExpectQuery(`SELECT count\(DISTINCT a.proxy_id\)`).WithArgs(StatusActive).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(20))
 	}
@@ -22,7 +25,9 @@ func TestAccountPaybackBoundProxyCount(t *testing.T) {
 	require.NoError(t, err)
 	if paybackPreview {
 		require.Nil(t, snapshot.BoundProxyCount)
+		require.Equal(t, "2026-12-23", snapshot.SnapshotDay)
 	} else {
+		require.Empty(t, snapshot.SnapshotDay)
 		require.NotNil(t, snapshot.BoundProxyCount)
 		require.Equal(t, 20, *snapshot.BoundProxyCount)
 	}
