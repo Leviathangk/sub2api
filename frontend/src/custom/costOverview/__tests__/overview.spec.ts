@@ -33,7 +33,7 @@ describe('成本总览', () => {
   it('保留旧版和账号回本，第三页仅管理员可访问', () => {
     expect(costOverviewRoute.meta).toMatchObject({ requiresAuth: true, requiresAdmin: true })
     expect(findActiveDomainSubTabs(costOverviewRoute.path, ADMIN_DOMAIN_GROUPS).map(tab => tab.path))
-      .toEqual(['/admin/cost-analytics', '/admin/account-payback', '/admin/cost-overview'])
+      .toEqual(['/admin/cost-analytics', '/admin/account-payback', '/admin/cost-overview', '/admin/rate-simulator'])
   })
   it('仅计首购、续费和非账号支出；人民币计费不再换汇', () => {
     const result = buildOverview(snapshot([957.40, 5, 407.88]), costs, 20)
