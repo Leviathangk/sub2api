@@ -12,6 +12,7 @@ function sample(standard: number): Sample {
   return { day: '2026-12-10', key: 'openai:plus', label: 'Plus', standard, price: 10, expires: '2027-01-10' }
 }
 const form = { price: 10, rate: 0.3, weeks: 4 }
+const estimate = (weekly: ReturnType<typeof weeklySample>, inputs: typeof form) => simulate(weekly, inputs, 'other:plus')
 function snapshot() {
   const accounts = [0, 100, 300, 600, 400].map((official_usd, index) => ({
     account_email: `${index}@example.test`, plan_type: 'plus', official_usd, actual_cny: 15,
@@ -38,35 +39,53 @@ describe('倍率试算', () => {
     const batch = [sample(90), { ...sample(140), day: '2026-12-05' }, { ...sample(100), day: '2026-12-17' }]
     const weekly = weeklySample(batch, '2026-12-18')!
     expect(weekly).toMatchObject({ count: 2, mean: 70, shortest: 9, longest: 14, short: false })
-    const result = simulate(weekly, form)!
-    expect(result.standard).toBe(280)
-    expect(result.current).toMatchObject({ billed: 84, profit: 74, multiple: 8.4, paid: 2 })
-    expect(result.breakEven).toBe(0.0358)
+    const result = estimate(weekly, form)!
+    expect(result.current.historical!.standard).toBe(280)
+    expect(result.current).toMatchObject({ historical: { billed: 84, profit: 74, multiple: 8.4 }, paid: 2 })
+    expect(result.current.historical!.breakEven).toBe(0.0358)
   })
   it('周数翻倍时，计费翻倍、买价只扣一次、回本所需天数不变', () => {
     const weekly = weeklySample([sample(0), sample(60)], '2026-12-16')
-    const one = simulate(weekly, { ...form, weeks: 1 })!
-    const two = simulate(weekly, { ...form, weeks: 2 })!
-    expect(one.current).toMatchObject({ profit: -1, paid: 1, share: 0.5 })
-    expect(two.current.profit).toBe(8)
-    expect(two.current.days).toBe(one.current.days)
+    const one = estimate(weekly, { ...form, weeks: 1 })!
+    const two = estimate(weekly, { ...form, weeks: 2 })!
+    expect(one.current).toMatchObject({ historical: { profit: -1 }, paid: 1 })
+    expect(two.current.historical!.profit).toBe(8)
+    expect(two.current.historical!.days).toBe(one.current.historical!.days)
     expect(one.rows.filter(r => r.multiplier === form.rate)).toHaveLength(1)
-    expect(one.rows.find(r => r.multiplier === one.breakEven)!.profit).toBeGreaterThanOrEqual(0)
+    expect(one.rows.find(r => r.multiplier === one.current.historical!.breakEven)!.historical!.profit).toBeGreaterThanOrEqual(0)
   })
   it('不足七天标注短样本，观察到到期日为止；零产出不伪造保本倍率', () => {
     const weekly = weeklySample([{ ...sample(20), expires: '2026-12-11' }], '2026-12-20')
     expect(weekly).toMatchObject({ short: true, mean: 70 })
-    expect(simulate(weeklySample([sample(0)], '2026-12-15'), form)).toMatchObject({
-      breakEven: null, current: { profit: -10, days: null },
+    expect(estimate(weeklySample([sample(0)], '2026-12-15'), form)).toMatchObject({
+      current: { historical: { breakEven: null, profit: -10, days: null } },
     })
   })
   it('没有有效日期、无样本或输入非法时不推算', () => {
     expect(weeklySample([sample(100)], '')).toBeNull()
     expect(weeklySample([sample(100)], '2026-12-09')).toBeNull()
-    expect(simulate(null, form)).toBeNull()
+    expect(estimate(null, form)).toBeNull()
     for (const change of [{ price: 0 }, { weeks: 1.2 }, { rate: NaN }, { weeks: 0 }]) {
-      expect(simulate(weeklySample([sample(10)], '2026-12-17'), { ...form, ...change })).toBeNull()
+      expect(estimate(weeklySample([sample(10)], '2026-12-17'), { ...form, ...change })).toBeNull()
     }
+  })
+  it('历史和满额共用买价倍率和周数，满额不改变样本达标数', () => {
+    const weekly = weeklySample([sample(0), sample(100)], '2026-12-16')
+    const result = simulate(weekly, form, 'openai:plus')!
+    expect(result.current).toMatchObject({ paid: 1, historical: { profit: 50, breakEven: 0.05 }, full: { weekly: 318, standard: 1272, breakEven: 0.0079 } })
+    expect(result.current.full!.profit).toBeCloseTo(371.6)
+    expect(result.rows.map(row => row.multiplier)).toEqual(expect.arrayContaining([0.0079, 0.05, 0.3]))
+    const same = simulate(weeklySample([sample(318)], '2026-12-16'), form, 'openai:plus')!
+    expect(same.rows.filter(row => row.multiplier === 0.0079)).toHaveLength(1)
+  })
+  it('无历史可独立试算 Pro 100 满额，不把额度借给其他平台或其他 Pro', () => {
+    const result = simulate(null, { ...form, weeks: 1 }, 'openai:prolite')!
+    expect(result.current.historical).toBeNull()
+    expect(result.current.full!.billed).toBeCloseTo(338.1)
+    expect(result.current.paid).toBeUndefined()
+    const weekly = weeklySample([sample(20)], '2026-12-16')
+    expect(simulate(weekly, form, 'other:plus')!.current.full).toBeNull()
+    expect(simulate(weekly, form, 'openai:pro')!.current.full).toBeNull()
   })
   it('只有账号类型、买价、倍率和周数，默认四周，修改输入不请求后端', async () => {
     expect(rateSimulatorRoute.meta).toMatchObject({ requiresAuth: true, requiresAdmin: true })
@@ -75,19 +94,22 @@ describe('倍率试算', () => {
       plugins: [i18n], stubs: { AppLayout: { template: '<slot />' } },
     } })
     await flushPromises()
-    const cards = () => view.findAll('.inv-kpi-card-val').map(el => el.text())
+    const cards = (mode = 'historical') => view.findAll(`.${mode} .metrics strong`).map(el => el.text())
     expect(view.findAll('.controls input').map(input => input.attributes('name'))).toEqual(['price', 'rate', 'weeks'])
     expect(view.get('[aria-label="账号类型"]').text()).toContain('Plus')
     expect(view.get('.inputs').text()).toContain('28 天')
-    expect(cards()).toEqual(['0.05x', '¥60.00', '+¥50.00', '4.7 天'])
+    expect(cards()).toEqual(['+¥50.00', '¥60.00', '0.05x', '4.7 天'])
+    expect(cards('full')).toEqual(['+¥371.60', '¥381.60', '0.0079x', '0.7 天'])
     await view.get('[name=weeks]').setValue(1)
     await view.get('[name=price]').setValue(9)
-    expect(cards()[2]).toBe('+¥6.00')
+    expect(cards()[0]).toBe('+¥6.00')
     await view.findAll('tbody button').find(el => el.text() === '0.2x')!.trigger('click')
-    expect(cards()[2]).toBe('+¥1.00')
+    expect(cards()[0]).toBe('+¥1.00')
+    expect(cards('full')[0]).toBe('+¥54.60')
+    expect(view.get('.chosen').text()).toContain('+¥54.60')
     await view.get('[name=rate]').setValue('')
     expect(view.get('[role=alert]').text()).toContain('正数')
-    expect(view.find('.inv-kpi-strip').exists()).toBe(false)
+    expect(view.find('.comparison').exists()).toBe(false)
     expect(getAccountPayback).toHaveBeenCalledTimes(1)
     view.unmount()
   })

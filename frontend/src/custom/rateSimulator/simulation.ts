@@ -76,21 +76,37 @@ export function weeklySample(samples: Sample[], asOf: string) {
   }
 }
 
-export function simulate(sample: ReturnType<typeof weeklySample>, { price, rate, weeks }: Inputs) {
-  if (!sample || ![price, rate, weeks].every(Number.isFinite) || price <= 0 || rate <= 0 ||
-      !Number.isSafeInteger(weeks) || weeks < 1) return null
-  const { mean, values, count } = sample
-  const standard = mean * weeks
-  const breakEven = required(price, standard)
-  function evaluate(multiplier: number) {
-    const billed = standard * multiplier
-    const paid = values.filter(value => value * weeks * multiplier + 1e-10 >= price).length
-    return {
-      multiplier, paid, share: paid / count, billed, profit: billed - price, multiple: billed / price,
-      days: billed > 0 ? price * weeks * 7 / billed : null,
-    }
+// TokenPool docs/accounts/codex/codex_quota.md：样本请求结构下的官方价等值，不是固定美元上限。
+export const fullWeekEstimates = new Map([
+  ['openai:plus', { label: 'OpenAI · Plus', weekly: 318 }],
+  ['openai:prolite', { label: 'OpenAI · Pro 100', weekly: 1127 }],
+])
+
+function project(weekly: number, { price, weeks }: Inputs, multiplier: number) {
+  const standard = weekly * weeks
+  const billed = standard * multiplier
+  return {
+    weekly, standard, billed, profit: billed - price, multiple: billed / price,
+    days: billed > 0 ? price * 7 / (weekly * multiplier) : null,
+    breakEven: required(price, standard),
   }
+}
+
+export function simulate(sample: ReturnType<typeof weeklySample>, input: Inputs, typeKey: string) {
+  const { price, rate, weeks } = input
+  const quota = fullWeekEstimates.get(typeKey)
+  if ((!sample && !quota) || ![price, rate, weeks].every(Number.isFinite) || price <= 0 || rate <= 0 ||
+      !Number.isSafeInteger(weeks) || weeks < 1) return null
+  function evaluate(multiplier: number) {
+    const historical = sample ? project(sample.mean, input, multiplier) : null
+    const full = quota ? project(quota.weekly, input, multiplier) : null
+    const paid = sample?.values.filter(value => value * weeks * multiplier + 1e-10 >= price).length
+    return { multiplier, historical, full, paid }
+  }
+  const current = evaluate(rate)
   const rates = new Set([0.02, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, rate])
-  if (breakEven) rates.add(breakEven)
-  return { standard, breakEven, current: evaluate(rate), rows: [...rates].sort((a, b) => a - b).map(evaluate) }
+  for (const scenario of [current.historical, current.full]) {
+    if (scenario?.breakEven) rates.add(scenario.breakEven)
+  }
+  return { current, rows: [...rates].sort((a, b) => a - b).map(evaluate) }
 }
