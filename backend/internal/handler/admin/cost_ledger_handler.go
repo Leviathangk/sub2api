@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -210,15 +211,37 @@ func (h *CostLedgerHandler) ChangeLifecycle(c *gin.Context) {
 		response.BadRequest(c, "请检查账号、操作及原因")
 		return
 	}
-	pending, err := h.service.ChangeLifecycle(c.Request.Context(), id, *actor, in)
+	result, err := h.service.ChangeLifecycle(c.Request.Context(), id, *actor, in)
 	switch {
 	case errors.Is(err, service.ErrLifecycleConflict):
 		response.Error(c, http.StatusConflict, err.Error())
-	case errors.Is(err, service.ErrLifecycleInvalid):
+	case errors.Is(err, service.ErrLifecycleInvalid), errors.Is(err, service.ErrRelistUnavailable):
 		response.BadRequest(c, err.Error())
 	case err != nil:
 		response.InternalError(c, "操作未确认，请刷新后核对账号状态")
 	default:
-		response.Success(c, gin.H{"cache_pending": pending})
+		response.Success(c, result)
+	}
+}
+
+func (h *CostLedgerHandler) ReportMissingLogin(c *gin.Context) {
+	if adminaccess.RestrictedFromContext(c.Request.Context()) == nil {
+		response.Forbidden(c, "仅限授权恢复脚本")
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	var in service.MissingLoginReport
+	if err != nil || id <= 0 || c.ShouldBindJSON(&in) != nil {
+		response.BadRequest(c, "请检查账号及轮次")
+		return
+	}
+	err = h.service.ReportMissingLogin(c.Request.Context(), id, in)
+	switch {
+	case errors.Is(err, service.ErrLifecycleConflict), errors.Is(err, service.ErrLifecycleInvalid):
+		response.NotFound(c, "账号不存在或不可操作")
+	case err != nil:
+		response.InternalError(c, "上报失败，请刷新后核对")
+	default:
+		response.Success(c, gin.H{"reported": true})
 	}
 }

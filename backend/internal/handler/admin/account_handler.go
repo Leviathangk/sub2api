@@ -1578,8 +1578,12 @@ func (h *AccountHandler) Refresh(c *gin.Context) {
 		return
 	}
 
+	started := time.Now()
 	updatedAccount, warning, err := h.refreshSingleAccount(c.Request.Context(), account)
 	if err != nil {
+		if account.IsOpenAI() {
+			auditRefreshFailure(c, started, err)
+		}
 		response.ErrorFrom(c, err)
 		return
 	}

@@ -8,6 +8,7 @@ import (
 
 func registerCostLedgerRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAuth middleware.StepUpAuthMiddleware) {
 	admin.GET("/openai/accounts/:id/subscription-expiry", h.Admin.OpenAIOAuth.SubscriptionExpiry)
+	admin.POST("/accounts/:id/recovery-outcome", h.Admin.CostLedger.ReportMissingLogin)
 	costLedger := admin.Group("/cost-ledger")
 	{
 		costLedger.GET("", h.Admin.CostLedger.Get)

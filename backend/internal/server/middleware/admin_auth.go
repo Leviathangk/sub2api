@@ -278,5 +278,13 @@ func recordAdminKeyRequest(c *gin.Context, audit *service.AuditLogService, item 
 		}
 		entry.Extra["denial_reason"] = reason
 	}
+	// 受限 Key 不走通用审计。只沿用刷新分类，不复制请求体或其他上下文字段。
+	if item != nil && c.FullPath() == "/api/v1/admin/accounts/:id/refresh" && entry.StatusCode == 502 {
+		for _, k := range []string{"recovery_outcome", "recovery_started_ms"} {
+			if v, ok := c.GetStringMap(auditCtxKeyExtra)[k]; ok {
+				entry.Extra[k] = v
+			}
+		}
+	}
 	audit.Record(entry)
 }

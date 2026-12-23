@@ -83,6 +83,11 @@ func (h *AccountHandler) ScopedAdminKeyAccounts(c *gin.Context) {
 		return
 	}
 	path := c.FullPath()
+	// 此专用路由在 CostLedgerHandler 中按轮次和恢复 Key 权限处理；交给后续路由，不进入账户通用写分支。
+	if path == "/api/v1/admin/accounts/:id/recovery-outcome" && c.Request.Method == "POST" {
+		c.Next()
+		return
+	}
 	if !strings.HasPrefix(path, "/api/v1/admin/accounts") {
 		return
 	}
@@ -199,8 +204,12 @@ func (h *AccountHandler) ScopedAdminKeyAccounts(c *gin.Context) {
 		}
 
 		run = func(txctx context.Context, a *service.Account) (*service.Account, error) {
+			started := time.Now()
 			updated, _, err := h.refreshSingleAccount(txctx, a)
 			if err != nil {
+				if a.IsOpenAI() {
+					auditRefreshFailure(c, started, err)
+				}
 				code := infraerrors.Code(err)
 				if code != 400 && code != 403 && code != 404 && code != 409 && code != 503 {
 					return nil, infraerrors.New(502, "SCOPED_REFRESH_FAILED", "上游刷新失败")

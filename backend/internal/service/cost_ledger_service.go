@@ -99,10 +99,13 @@ type CostLedgerService struct {
 	db       *sql.DB
 	accounts AccountRepository
 	cache    SchedulerCache
+	latency  ProxyLatencyCache
+	admin    AdminService
+	quota    *OpenAIQuotaService
 }
 
-func NewCostLedgerService(db *sql.DB, accounts AccountRepository, cache SchedulerCache) *CostLedgerService {
-	return &CostLedgerService{db: db, accounts: accounts, cache: cache}
+func NewCostLedgerService(db *sql.DB, accounts AccountRepository, cache SchedulerCache, latency ProxyLatencyCache, admin AdminService, quota *OpenAIQuotaService) *CostLedgerService {
+	return &CostLedgerService{db: db, accounts: accounts, cache: cache, latency: latency, admin: admin, quota: quota}
 }
 
 type costLedgerQuerier interface {

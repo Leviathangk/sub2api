@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -50,6 +51,7 @@ func (s *RateLimitService) record401(ctx context.Context, a *Account, headers ht
 }
 
 type AccountLifecycle struct {
+	*Workflow
 	ID          int64      `json:"account_id"`
 	Revision    int64      `json:"revision"`
 	Deleted     bool       `json:"deleted"`
@@ -84,8 +86,9 @@ func loadLifecycles(ctx context.Context, db *sql.DB, accounts []AccountPaybackRo
         FROM account_lifecycle_events GROUP BY account_id
     ) SELECT t.email,t.id,t.deleted_at IS NOT NULL,t.live>1,t.status,t.schedulable,coalesce(t.expires_at<=now(),false),
         coalesce(l.revision,0),l.invalidated_at,coalesce(l.invalid_reason,''),coalesce(e.auth,0),coalesce(e.refresh,0),
-        coalesce(e.cyber,0),coalesce(e.recovered,0),e.last_error
-        FROM targets t LEFT JOIN account_lifecycle l ON l.account_id=t.id LEFT JOIN totals e ON e.account_id=t.id`)
+        coalesce(e.cyber,0),coalesce(e.recovered,0),e.last_error,to_json(w)
+        FROM targets t LEFT JOIN account_lifecycle l ON l.account_id=t.id LEFT JOIN totals e ON e.account_id=t.id
+        LEFT JOIN tokenpool_account_workflow w ON w.account_id=t.id`)
 	if err != nil {
 		return err
 	}
@@ -98,8 +101,14 @@ func loadLifecycles(ctx context.Context, db *sql.DB, accounts []AccountPaybackRo
 		var email, status string
 		var sched bool
 		var l AccountLifecycle
-		if err := rows.Scan(&email, &l.ID, &l.Deleted, &l.Ambiguous, &status, &sched, &l.Expired, &l.Revision, &l.Invalidated, &l.Reason, &l.Error401, &l.Refresh502, &l.Cyber, &l.Recovery, &l.LastError); err != nil {
+		var raw []byte
+		if err := rows.Scan(&email, &l.ID, &l.Deleted, &l.Ambiguous, &status, &sched, &l.Expired, &l.Revision, &l.Invalidated, &l.Reason, &l.Error401, &l.Refresh502, &l.Cyber, &l.Recovery, &l.LastError, &raw); err != nil {
 			return err
+		}
+		if len(raw) > 0 && !l.Ambiguous && !l.Deleted {
+			if err := json.Unmarshal(raw, &l.Workflow); err != nil {
+				return err
+			}
 		}
 		if a := byEmail[email]; a != nil {
 			a.Lifecycle = &l
@@ -114,80 +123,15 @@ func loadLifecycles(ctx context.Context, db *sql.DB, accounts []AccountPaybackRo
 }
 
 type LifecycleChange struct {
-	Email       string `json:"email" binding:"required,max=320"`
-	Action      string `json:"action" binding:"required,oneof=invalidate undo"`
-	Reason      string `json:"reason" binding:"omitempty,oneof=revoked blocked retired other"`
-	Revision    *int64 `json:"revision" binding:"required,gte=0"`
-	Status      string `json:"status" binding:"required"`
-	Schedulable *bool  `json:"schedulable" binding:"required"`
+	BindingVersion string `json:"binding_version" binding:"required,len=32"`
+	ProxyID        *int64 `json:"proxy_id" binding:"omitempty,gt=0"`
+	Email          string `json:"email" binding:"required,max=320"`
+	Action         string `json:"action" binding:"required,oneof=propose invalidate retry release undo relist recheck"`
+	Reason         string `json:"reason" binding:"omitempty,oneof=revoked blocked retired other"`
+	Revision       *int64 `json:"revision" binding:"required,gte=0"`
+	Status         string `json:"status" binding:"required"`
+	Schedulable    *bool  `json:"schedulable" binding:"required"`
 }
 
 var ErrLifecycleConflict = errors.New("账号已变更或不唯一，请刷新后核对")
 var ErrLifecycleInvalid = errors.New("无效的生命周期操作或原因")
-
-// 锁账号后再读取版本；撤销只移除标记，绝不恢复 active 或 schedulable。
-func (s *CostLedgerService) ChangeLifecycle(ctx context.Context, id, actor int64, in LifecycleChange) (bool, error) {
-	invalid := in.Action == "invalidate"
-	validReason := in.Reason == "revoked" || in.Reason == "blocked" || in.Reason == "retired" || in.Reason == "other"
-	if paybackPreview || id <= 0 || actor <= 0 || in.Email == "" || in.Revision == nil || in.Schedulable == nil ||
-		(invalid && !validReason) || (!invalid && (in.Action != "undo" || in.Reason != "")) {
-		return false, ErrLifecycleInvalid
-	}
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback()
-	var locked int64
-	err = tx.QueryRowContext(ctx, `SELECT id FROM accounts WHERE id=$1 AND deleted_at IS NULL AND parent_account_id IS NULL AND `+lifecycleEmailSQL+`=$2 AND status=$3 AND schedulable=$4 FOR UPDATE`, id, in.Email, in.Status, *in.Schedulable).Scan(&locked)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, ErrLifecycleConflict
-	}
-	if err != nil {
-		return false, err
-	}
-	var matches int
-	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM accounts WHERE deleted_at IS NULL AND parent_account_id IS NULL AND `+lifecycleEmailSQL+`=$1`, in.Email).Scan(&matches); err != nil {
-		return false, err
-	}
-	if matches != 1 {
-		return false, ErrLifecycleConflict
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO account_lifecycle(account_id) VALUES($1) ON CONFLICT DO NOTHING`, id); err != nil {
-		return false, err
-	}
-	result, err := tx.ExecContext(ctx, `UPDATE account_lifecycle SET revision=revision+1,
-        invalidated_at=CASE WHEN $2 THEN clock_timestamp() END,invalid_reason=NULLIF($3,'')
-        WHERE account_id=$1 AND revision=$4 AND (invalidated_at IS NULL)=$2`, id, invalid, in.Reason, *in.Revision)
-	if err != nil {
-		return false, err
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return false, err
-	}
-	if n != 1 {
-		return false, ErrLifecycleConflict
-	}
-	if _, err = tx.ExecContext(ctx, `UPDATE accounts SET status='disabled',schedulable=false,updated_at=clock_timestamp() WHERE id=$1`, id); err != nil {
-		return false, err
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO account_lifecycle_events(account_id,kind,source_key,actor_id,reason) VALUES($1,$2,$3,$4,NULLIF($5,''))`, id, in.Action, fmt.Sprintf("manual:%d", *in.Revision+1), actor, in.Reason); err != nil {
-		return false, err
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO scheduler_outbox(event_type,account_id) VALUES($1,$2)`, SchedulerOutboxEventAccountChanged, id); err != nil {
-		return false, err
-	}
-	if err = tx.Commit(); err != nil {
-		return false, err
-	}
-	// 已提交后缓存写失败不能让客户端重放；outbox 保证后续重建。
-	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-	defer cancel()
-	a, err := s.accounts.GetByID(bounded, id)
-	if err != nil || a == nil || s.cache == nil || s.cache.SetAccount(bounded, a) != nil {
-		slog.Warn("lifecycle_cache_pending", "account_id", id)
-		return true, nil
-	}
-	return false, nil
-}

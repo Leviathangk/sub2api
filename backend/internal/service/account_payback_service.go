@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 )
 
 var ErrAccountCostLedgerValidation = errors.New("account cost ledger validation error")
@@ -77,6 +79,7 @@ type AccountPaybackRow struct {
 }
 
 type AccountPaybackSnapshot struct {
+	RelistProxies          []RelistProxy       `json:"relist_proxies,omitempty"`
 	FirstPurchaseSupported bool                `json:"first_purchase_supported"`
 	Preview                bool                `json:"preview"`
 	SnapshotDay            string              `json:"snapshot_day,omitempty"`
@@ -387,7 +390,39 @@ func finishAccountPayback(row *AccountPaybackRow) {
 }
 
 func (s *CostLedgerService) GetAccountPayback(ctx context.Context) (*AccountPaybackSnapshot, error) {
-	return NewAccountPaybackSnapshot(ctx, s.db)
+	snapshot, err := NewAccountPaybackSnapshot(ctx, s.db)
+	if err != nil || paybackPreview {
+		return snapshot, err
+	}
+	// 财务只读 Key 仍可读取原账目，但不返回代理选择、分组或操作快照。
+	if adminaccess.FromContext(ctx) != nil {
+		for i := range snapshot.Accounts {
+			if l := snapshot.Accounts[i].Lifecycle; l != nil {
+				l.Workflow = nil
+			}
+		}
+		return snapshot, nil
+	}
+	proxies, choices, err := s.lifecycleProxies(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	for i := range snapshot.Accounts {
+		l := snapshot.Accounts[i].Lifecycle
+		if l == nil || l.Workflow == nil {
+			continue
+		}
+		if l.ProxyID != nil {
+			if p, ok := proxies[*l.ProxyID]; ok {
+				l.ProxyLabel = p.Label
+				l.ProxyUsed = p.Used
+			}
+		}
+		if l.Handling == "relisting" || l.Handling == "offboarded" {
+			snapshot.RelistProxies = choices
+		}
+	}
+	return snapshot, nil
 }
 
 func (s *CostLedgerService) CreateAccountCostEntry(ctx context.Context, input *AccountCostEntryInput) (*AccountCostEntry, error) {

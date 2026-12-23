@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,7 +59,7 @@ func TestLifecycleSnapshot(t *testing.T) {
 	defer db.Close()
 	now := time.Now()
 	cost := 10.0
-	m.ExpectQuery("WITH identities AS").WillReturnRows(sqlmock.NewRows([]string{"email", "id", "deleted", "ambiguous", "status", "sched", "expired", "version", "invalidated", "reason", "401", "502", "cyber", "recoveries", "last"}).AddRow("a@test.example", 7, false, false, "disabled", false, false, 1, now, "blocked", 3, 2, 1, 1, now))
+	m.ExpectQuery("WITH identities AS").WillReturnRows(sqlmock.NewRows([]string{"email", "id", "deleted", "ambiguous", "status", "sched", "expired", "version", "invalidated", "reason", "401", "502", "cyber", "recoveries", "last", "workflow"}).AddRow("a@test.example", 7, false, false, "disabled", false, false, 1, now, "blocked", 3, 2, 1, 1, now, `{"incident_id":12,"handling":"offboarded","group_ids":[2]}`))
 	rows := []AccountPaybackRow{{AccountEmail: "a@test.example", ActualCNY: 15, CostCNY: &cost, CostEntryCount: 1, PricedEntryCount: 1}, {AccountEmail: "b@test.example"}}
 	require.NoError(t, loadLifecycles(context.Background(), db, rows))
 	require.Nil(t, rows[1].Lifecycle)
@@ -65,77 +67,116 @@ func TestLifecycleSnapshot(t *testing.T) {
 	require.Equal(t, 5.0, *rows[0].ProfitCNY)
 	l := rows[0].Lifecycle
 	require.NotNil(t, l.Invalidated)
+	require.Equal(t, "offboarded", l.Handling)
+	require.Equal(t, int64(12), l.IncidentID)
 	require.Equal(t, []int64{7, 3, 2, 1, 1}, []int64{l.ID, l.Error401, l.Refresh502, l.Cyber, l.Recovery})
 	require.NoError(t, m.ExpectationsWereMet())
+}
+func (s *lifecycleCacheStub) GetAccount(_ context.Context, _ int64) (*Account, error) {
+	return s.cached, nil
+}
+
+func expectWorkflowLock(m sqlmock.Sqlmock) {
+	ok := sqlmock.NewResult(0, 1)
+	m.ExpectBegin()
+	m.ExpectQuery("SELECT id FROM accounts .* FOR UPDATE").WithArgs(7).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(7))
+	m.ExpectExec("SELECT group_id FROM account_groups").WithArgs(7).WillReturnResult(ok)
+	m.ExpectExec("INSERT INTO account_lifecycle").WithArgs(7).WillReturnResult(ok)
+	m.ExpectExec("SELECT account_id FROM account_lifecycle").WithArgs(7).WillReturnResult(ok)
 }
 func TestLifecycleChange(t *testing.T) {
 	if paybackPreview {
 		t.Skip("preview is read-only")
 	}
-	for _, mode := range []string{"invalidate", "undo", "stale", "ambiguous", "outbox-failed", "cache-pending"} {
+	for _, mode := range []string{"invalidate", "undo", "release", "retry", "propose", "recheck", "stale", "ambiguous", "already-recovered", "outbox-failed", "cache-pending"} {
 		t.Run(mode, func(t *testing.T) {
 			db, m, err := sqlmock.New()
 			require.NoError(t, err)
 			defer db.Close()
-			stub := new(lifecycleStub)
 			cache := new(lifecycleCacheStub)
-			s := NewCostLedgerService(db, stub, cache)
-			version := int64(0)
-			sched := true
-			in := LifecycleChange{Email: "a@test.example", Status: "active", Action: "invalidate", Reason: "retired", Revision: &version, Schedulable: &sched}
-			if mode == "undo" {
-				in.Action = "undo"
+			s := NewCostLedgerService(db, new(lifecycleStub), cache, nil, nil, nil)
+			version := int64(4)
+			sched := false
+			in := LifecycleChange{BindingVersion: strings.Repeat("a", 32), Email: "a@test.example", Status: "error", Action: "invalidate", Reason: "revoked", Revision: &version, Schedulable: &sched}
+			handling := "pending"
+			proxy := "3"
+			var prior any = int64(3)
+			switch mode {
+			case "undo", "release":
+				in.Action = mode
 				in.Status = "disabled"
 				in.Reason = ""
-				version = 1
-				sched = false
-			}
-			m.ExpectBegin()
-			m.ExpectQuery("SELECT id FROM accounts .* FOR UPDATE").WithArgs(7, in.Email, in.Status, sched).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(7))
-			matches := 1
-			if mode == "ambiguous" {
-				matches = 2
-			}
-			m.ExpectQuery("SELECT count").WithArgs(in.Email).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(matches))
-			ok := sqlmock.NewResult(0, 1)
-			if matches == 1 {
-				m.ExpectExec("INSERT INTO account_lifecycle").WithArgs(7).WillReturnResult(ok)
-				n := int64(1)
-				if mode == "stale" {
-					n = 0
+				handling = "offboarded"
+				if mode == "undo" {
+					proxy = "null"
+					prior = nil
 				}
-				m.ExpectExec("UPDATE account_lifecycle SET revision").WithArgs(7, mode != "undo", in.Reason, version).WillReturnResult(sqlmock.NewResult(0, n))
+			case "retry":
+				in.Action = mode
+				in.Reason = ""
+				handling = "manual"
+			case "recheck":
+				in.Action = mode
+				in.Reason = ""
+			case "propose":
+				in.Action = mode
+				handling = "manual"
+			case "already-recovered":
+				handling = "active"
 			}
+			expectWorkflowLock(m)
+			rows := sqlmock.NewRows([]string{"workflow"})
+			if mode != "stale" && mode != "ambiguous" {
+				rows.AddRow(fmt.Sprintf(`{"incident_id":18,"handling":"%s","proxy_id":%s,"group_ids":[2],"cache_pending":%t}`, handling, proxy, mode == "recheck"))
+			}
+			m.ExpectQuery("SELECT to_json.*w.binding_version=.*NOT EXISTS").WithArgs(7, in.Email, in.Status, sched, version, in.BindingVersion).WillReturnRows(rows)
+			conflict := mode == "stale" || mode == "ambiguous" || mode == "already-recovered"
+			ok := sqlmock.NewResult(0, 1)
 			fail := errors.New("outbox")
-			if mode == "stale" || mode == "ambiguous" {
+			rev := version
+			if conflict {
 				m.ExpectRollback()
 			} else {
-				m.ExpectExec("UPDATE accounts SET status='disabled',schedulable=false").WithArgs(7).WillReturnResult(ok)
-				m.ExpectExec("INSERT INTO account_lifecycle_events").WithArgs(7, in.Action, fmt.Sprintf("manual:%d", version+1), 4, in.Reason).WillReturnResult(ok)
-				out := m.ExpectExec("INSERT INTO scheduler_outbox").WithArgs("account_changed", 7)
+				if mode != "recheck" {
+					rev++
+					m.ExpectQuery("UPDATE account_lifecycle SET revision").WithArgs(7, in.Action, in.Reason, version).WillReturnRows(sqlmock.NewRows([]string{"incident"}).AddRow(18))
+					m.ExpectExec("INSERT INTO account_lifecycle_actions").WithArgs(7, 18, rev, in.Action, 4, in.Reason, prior, nil, "{2}").WillReturnResult(ok)
+					if in.Action == "invalidate" || in.Action == "undo" {
+						m.ExpectExec("INSERT INTO account_lifecycle_events").WithArgs(7, in.Action, "manual:5", 4, in.Reason).WillReturnResult(ok)
+					}
+					if in.Action == "invalidate" || in.Action == "release" {
+						m.ExpectExec("UPDATE accounts SET status='disabled',schedulable=false,proxy_id=NULL,proxy_fallback_origin_id=NULL").WithArgs(7).WillReturnResult(ok)
+					}
+					if in.Action == "propose" {
+						m.ExpectExec("UPDATE accounts SET status=CASE").WithArgs(7).WillReturnResult(ok)
+					}
+				}
+				out := m.ExpectExec("INSERT INTO scheduler_outbox").WithArgs("account_changed", 7, rev)
 				if mode == "outbox-failed" {
 					out.WillReturnError(fail)
 					m.ExpectRollback()
 				} else {
 					out.WillReturnResult(ok)
 					m.ExpectCommit()
+					if mode == "cache-pending" {
+						cache.cacheErr = errors.New("cache")
+					} else {
+						m.ExpectExec("UPDATE account_lifecycle SET cache_pending=false").WithArgs(7, rev).WillReturnResult(ok)
+					}
 				}
 			}
-			if mode == "cache-pending" {
-				cache.cacheErr = errors.New("cache")
-			}
-			pending, err := s.ChangeLifecycle(context.Background(), 7, 4, in)
-			switch mode {
-			case "stale", "ambiguous":
+			result, err := s.ChangeLifecycle(context.Background(), 7, 4, in)
+			switch {
+			case conflict:
 				require.ErrorIs(t, err, ErrLifecycleConflict)
 				require.Nil(t, cache.cached)
-			case "outbox-failed":
+			case mode == "outbox-failed":
 				require.ErrorIs(t, err, fail)
 				require.Nil(t, cache.cached)
 			default:
 				require.NoError(t, err)
-				require.Equal(t, mode == "cache-pending", pending)
-				require.Equal(t, "disabled", cache.cached.Status)
+				require.Equal(t, mode == "cache-pending", result.CachePending)
+				require.Equal(t, in.Action == "invalidate" || in.Action == "release", result.Released == 1)
 				require.False(t, cache.cached.Schedulable)
 			}
 			require.NoError(t, m.ExpectationsWereMet())
@@ -146,7 +187,7 @@ func TestLifecycleValidation(t *testing.T) {
 	var s CostLedgerService
 	rev := int64(0)
 	sched := false
-	in := LifecycleChange{Action: "invalidate", Email: "a@test.example", Revision: &rev, Schedulable: &sched}
+	in := LifecycleChange{BindingVersion: strings.Repeat("v", 32), Status: "error", Action: "invalidate", Email: "a@test.example", Revision: &rev, Schedulable: &sched}
 	for _, reason := range []string{"", "unlisted"} {
 		in.Reason = reason
 		_, err := s.ChangeLifecycle(context.Background(), 1, 2, in)
@@ -158,5 +199,43 @@ func TestLifecycleValidation(t *testing.T) {
 	if paybackPreview {
 		_, err = s.ChangeLifecycle(context.Background(), 1, 2, in)
 		require.ErrorIs(t, err, ErrLifecycleInvalid)
+	}
+	require.False(t, Workflow{Handling: "manual"}.allows("invalidate"))
+	require.False(t, Workflow{Handling: "active"}.allows("invalidate"))
+	require.False(t, Workflow{Handling: "offboarded", ProxyID: &rev}.allows("undo"))
+	require.False(t, Workflow{Handling: "pending", CachePending: true}.allows("invalidate"))
+	in.Action = "relist"
+	in.Reason = ""
+	require.False(t, in.valid())
+	in.BindingVersion = ""
+	in.Action = "retry"
+	require.False(t, in.valid())
+}
+func TestLifecycleLimitedReport(t *testing.T) {
+	if paybackPreview {
+		t.Skip("preview is read-only")
+	}
+	for _, scope := range []int64{2, 3} {
+		db, m, err := sqlmock.New()
+		require.NoError(t, err)
+		s := &CostLedgerService{db: db}
+		rev := int64(4)
+		request := MissingLoginReport{IncidentID: 8, Revision: &rev, Outcome: "missing_login"}
+		require.ErrorIs(t, s.ReportMissingLogin(context.Background(), 7, request), ErrLifecycleInvalid)
+		principal := &adminaccess.Principal{CreatorID: 4, Policy: adminaccess.Policy{Rules: []adminaccess.Rule{{AccountTypes: []string{"oauth"}, Platforms: []string{"openai"}, GroupIDs: []int64{scope}, Permissions: []string{"accounts.read", "accounts.refresh", "accounts.recover"}}}}}
+		ctx := adminaccess.WithPrincipal(context.Background(), principal)
+		expectWorkflowLock(m)
+		m.ExpectQuery("SELECT w.group_ids").WithArgs(7, 8, 4).WillReturnRows(sqlmock.NewRows([]string{"groups"}).AddRow("{2}"))
+		if scope == 2 {
+			m.ExpectExec("UPDATE account_lifecycle SET outcome='missing_login'").WithArgs(7).WillReturnResult(sqlmock.NewResult(0, 1))
+			m.ExpectExec("INSERT INTO account_lifecycle_actions").WithArgs(7, 8, 5, 4, "{2}").WillReturnResult(sqlmock.NewResult(0, 1))
+			m.ExpectCommit()
+			require.NoError(t, s.ReportMissingLogin(ctx, 7, request))
+		} else {
+			m.ExpectRollback()
+			require.ErrorIs(t, s.ReportMissingLogin(ctx, 7, request), ErrLifecycleInvalid)
+		}
+		require.NoError(t, m.ExpectationsWereMet())
+		db.Close()
 	}
 }
