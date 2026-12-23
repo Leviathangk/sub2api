@@ -19,7 +19,7 @@ export interface AccountPaybackGroup {
   rate_multiplier: number
   requests: number
   official_usd: number
-  actual_usd: number
+  actual_cny: number
 }
 
 export interface AccountPaybackRow {
@@ -32,7 +32,6 @@ export interface AccountPaybackRow {
   priced_entry_count: number
   cost_complete: boolean
   official_usd: number
-  actual_usd: number
   actual_cny: number
   requests: number
   profit_cny: number | null
@@ -43,7 +42,6 @@ export interface AccountPaybackRow {
 
 export interface AccountPaybackSnapshot {
   preview: boolean
-  fx_cny_per_usd: number
   entries: AccountCostEntry[]
   accounts: AccountPaybackRow[]
 }

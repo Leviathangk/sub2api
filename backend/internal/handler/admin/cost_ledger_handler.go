@@ -30,12 +30,7 @@ func (h *CostLedgerHandler) Get(c *gin.Context) {
 }
 
 func (h *CostLedgerHandler) GetAccountPayback(c *gin.Context) {
-	ledger, err := h.service.Get(c.Request.Context())
-	if err != nil {
-		writeCostLedgerError(c, "读取成本设置失败", err)
-		return
-	}
-	snapshot, err := h.service.GetAccountPayback(c.Request.Context(), ledger.Settings.FxCnyPerUsd)
+	snapshot, err := h.service.GetAccountPayback(c.Request.Context())
 	if err != nil {
 		log.Printf("读取账号回本数据失败: %v", err)
 		response.InternalError(c, "读取账号回本数据失败")

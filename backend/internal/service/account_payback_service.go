@@ -53,7 +53,7 @@ type AccountPaybackGroup struct {
 	RateMultiplier float64 `json:"rate_multiplier"`
 	Requests       int64   `json:"requests"`
 	OfficialUSD    float64 `json:"official_usd"`
-	ActualUSD      float64 `json:"actual_usd"`
+	ActualCNY      float64 `json:"actual_cny"`
 }
 
 type AccountPaybackRow struct {
@@ -66,7 +66,6 @@ type AccountPaybackRow struct {
 	PricedEntryCount int                   `json:"priced_entry_count"`
 	CostComplete     bool                  `json:"cost_complete"`
 	OfficialUSD      float64               `json:"official_usd"`
-	ActualUSD        float64               `json:"actual_usd"`
 	ActualCNY        float64               `json:"actual_cny"`
 	Requests         int64                 `json:"requests"`
 	ProfitCNY        *float64              `json:"profit_cny"`
@@ -76,25 +75,21 @@ type AccountPaybackRow struct {
 }
 
 type AccountPaybackSnapshot struct {
-	Preview     bool                `json:"preview"`
-	FxCNYPerUSD float64             `json:"fx_cny_per_usd"`
-	Entries     []AccountCostEntry  `json:"entries"`
-	Accounts    []AccountPaybackRow `json:"accounts"`
+	Preview  bool                `json:"preview"`
+	Entries  []AccountCostEntry  `json:"entries"`
+	Accounts []AccountPaybackRow `json:"accounts"`
 }
 
-func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB, fxCNYPerUSD float64) (*AccountPaybackSnapshot, error) {
-	if fxCNYPerUSD <= 0 {
-		fxCNYPerUSD = defaultCostLedgerFxCnyPerUsd
-	}
+func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB) (*AccountPaybackSnapshot, error) {
 	entries, err := listAccountCostEntries(ctx, db)
 	if err != nil {
 		return nil, err
 	}
-	accounts, err := listAccountPaybackRows(ctx, db, fxCNYPerUSD)
+	accounts, err := listAccountPaybackRows(ctx, db)
 	if err != nil {
 		return nil, err
 	}
-	return &AccountPaybackSnapshot{Preview: paybackPreview, FxCNYPerUSD: fxCNYPerUSD, Entries: entries, Accounts: accounts}, nil
+	return &AccountPaybackSnapshot{Preview: paybackPreview, Entries: entries, Accounts: accounts}, nil
 }
 
 func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostEntryInput) (*AccountCostEntry, error) {
@@ -276,7 +271,7 @@ func scanAccountCostEntry(scanner interface{ Scan(...any) error }) (AccountCostE
 }
 
 // 成本与用量各自聚合后再关联，避免续费或多分组导致收入重复。
-func listAccountPaybackRows(ctx context.Context, db *sql.DB, fx float64) ([]AccountPaybackRow, error) {
+func listAccountPaybackRows(ctx context.Context, db *sql.DB) ([]AccountPaybackRow, error) {
 	rows, err := db.QueryContext(ctx, `WITH activity AS (`+paybackActivitySQL+`),
  costs AS (
   SELECT account_email, sum(coalesce(purchase_price_cny,0)) AS amount, count(*) AS entries,
@@ -300,7 +295,7 @@ func listAccountPaybackRows(ctx context.Context, db *sql.DB, fx float64) ([]Acco
 		var r AccountPaybackRow
 		var g AccountPaybackGroup
 		if err := rows.Scan(&r.AccountEmail, &r.PlanType, &r.AccountStatus, &r.Schedulable, &r.CostCNY,
-			&r.CostEntryCount, &r.PricedEntryCount, &g.GroupName, &g.RateMultiplier, &g.Requests, &g.OfficialUSD, &g.ActualUSD, &g.GroupID); err != nil {
+			&r.CostEntryCount, &r.PricedEntryCount, &g.GroupName, &g.RateMultiplier, &g.Requests, &g.OfficialUSD, &g.ActualCNY, &g.GroupID); err != nil {
 			return nil, err
 		}
 		if len(result) == 0 || result[len(result)-1].AccountEmail != r.AccountEmail {
@@ -312,21 +307,21 @@ func listAccountPaybackRows(ctx context.Context, db *sql.DB, fx float64) ([]Acco
 			row.GroupBreakdown = append(row.GroupBreakdown, g)
 			row.Requests += g.Requests
 			row.OfficialUSD += g.OfficialUSD
-			row.ActualUSD += g.ActualUSD
+			// 本站 1 余额单位 = ¥1，actual_cost 已包含请求倍率。
+			row.ActualCNY += g.ActualCNY
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	for i := range result {
-		finishAccountPayback(&result[i], fx)
+		finishAccountPayback(&result[i])
 	}
-	sort.SliceStable(result, func(i, j int) bool { return result[i].ActualUSD > result[j].ActualUSD })
+	sort.SliceStable(result, func(i, j int) bool { return result[i].ActualCNY > result[j].ActualCNY })
 	return result, nil
 }
 
-func finishAccountPayback(row *AccountPaybackRow, fx float64) {
-	row.ActualCNY = row.ActualUSD * fx
+func finishAccountPayback(row *AccountPaybackRow) {
 	row.CostComplete = row.CostEntryCount > 0 && row.CostEntryCount == row.PricedEntryCount && row.CostCNY != nil && *row.CostCNY > 0
 	row.ProfitCNY = nil
 	row.PaybackMultiple = nil
@@ -339,8 +334,8 @@ func finishAccountPayback(row *AccountPaybackRow, fx float64) {
 	row.PaybackStatus = accountPaybackStatus(*row)
 }
 
-func (s *CostLedgerService) GetAccountPayback(ctx context.Context, fxCNYPerUSD float64) (*AccountPaybackSnapshot, error) {
-	return NewAccountPaybackSnapshot(ctx, s.db, fxCNYPerUSD)
+func (s *CostLedgerService) GetAccountPayback(ctx context.Context) (*AccountPaybackSnapshot, error) {
+	return NewAccountPaybackSnapshot(ctx, s.db)
 }
 
 func (s *CostLedgerService) CreateAccountCostEntry(ctx context.Context, input *AccountCostEntryInput) (*AccountCostEntry, error) {

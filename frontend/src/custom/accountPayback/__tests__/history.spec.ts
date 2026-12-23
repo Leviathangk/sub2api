@@ -16,8 +16,10 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
 const account: AccountPaybackRow = {
   account_email: 'test@example.test', plan_type: 'plus', account_status: 'active', schedulable: true,
   cost_cny: 0, cost_entry_count: 1, priced_entry_count: 0, cost_complete: false,
-  official_usd: 10, actual_usd: 3, actual_cny: 21, requests: 4, profit_cny: null, payback_multiple: null,
-  payback_status: 'missing_cost', group_breakdown: [],
+  official_usd: 70, actual_cny: 21, requests: 4, profit_cny: null, payback_multiple: null,
+  payback_status: 'missing_cost', group_breakdown: [
+    { group_id: 2, group_name: 'A', rate_multiplier: 0.3, requests: 4, official_usd: 70, actual_cny: 21 },
+  ],
 }
 const entry: AccountCostEntry = {
   id: 1, account_email: account.account_email, account_type: 'openai', plan_type: 'plus',
@@ -54,7 +56,7 @@ describe('账号回本', () => {
     const other = { ...account, account_email: 'second@example.test', actual_cny: 42 }
     const pro = { ...account, account_email: 'pro@example.test', plan_type: 'prolite', actual_cny: 63 }
     api.getAccountPayback.mockResolvedValue({
-      accounts: [account, other, pro], fx_cny_per_usd: 7,
+      accounts: [account, other, pro],
       entries: [entry, { ...entry, id: 2, account_email: other.account_email, account_type: 'other' },
         { ...entry, id: 3, account_email: pro.account_email, plan_type: 'plus' }],
     })
@@ -86,7 +88,7 @@ describe('账号回本', () => {
   })
 
   it('新购必须选分组，选中后读取倍率，重复选同平台不清空表单', async () => {
-    api.getAccountPayback.mockResolvedValue({ accounts: [], entries: [], fx_cny_per_usd: 7 })
+    api.getAccountPayback.mockResolvedValue({ accounts: [], entries: [] })
     const view = mount(AccountPaybackView, { global: { plugins: [i18n], stubs: { AppLayout: { template: '<slot />' }, teleport: true } } })
     await flushPromises()
     await view.findAll('button').find(b => b.text().includes('录入账号成本'))!.trigger('click')
@@ -103,11 +105,15 @@ describe('账号回本', () => {
   })
 
   it('行内展开历史、补价更新原笔，续费使用当前倍率另记一笔', async () => {
-    api.getAccountPayback.mockResolvedValue({ accounts: [account], entries: [entry], fx_cny_per_usd: 7 })
+    api.getAccountPayback.mockResolvedValue({ accounts: [account], entries: [entry] })
     const view = mount(AccountPaybackView, { global: { plugins: [i18n], stubs: { AppLayout: { template: '<slot />' }, teleport: true } } })
     await flushPromises()
     const click = async (label: string) => view.findAll('button').find(b => b.text() === label)!.trigger('click')
     expect(view.findAll('table')).toHaveLength(1)
+    expect(view.get('.account-row').text()).toContain('0.300x · ¥21.00')
+    expect(view.get('.account-row').text()).toContain('$70.00')
+    expect(view.get('.account-row').text()).not.toContain('$21.00')
+    expect(view.text()).not.toContain('汇率')
     await click('流水 1')
     expect(view.get('ul').text()).toContain('首购')
     await click('补价')
@@ -123,7 +129,7 @@ describe('账号回本', () => {
     await click('续费')
     await view.get('input[type=number]').setValue('11')
     api.getAccountPayback.mockResolvedValueOnce({
-      accounts: [{ ...account, cost_cny: 21 }], fx_cny_per_usd: 7,
+      accounts: [{ ...account, cost_cny: 21 }],
       entries: [{ ...entry, purchase_price_cny: 10 }, { ...entry, id: 2, purchase_price_cny: 11 }],
     })
     await view.get('form').trigger('submit')

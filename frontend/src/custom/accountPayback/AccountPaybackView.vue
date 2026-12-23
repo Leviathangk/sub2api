@@ -23,7 +23,7 @@
       <section class="inv-kpi-strip" aria-label="账号回本概览">
         <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>账号数</span></div><div class="inv-kpi-card-val">{{ filteredRows.length }}</div><div class="inv-kpi-card-sub">按邮箱去重</div></div>
         <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>已录入成本</span></div><div class="inv-kpi-card-val">{{ formatCny(totalCost) }}</div><div class="inv-kpi-card-sub">待补价：{{ missingCostCount }} 个账号</div></div>
-        <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>计费金额</span></div><div class="inv-kpi-card-val">{{ formatCny(totalActualCny) }}</div><div class="inv-kpi-card-sub">用户计费额 × 汇率 {{ snapshot.fx_cny_per_usd }}</div></div>
+        <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>计费金额</span></div><div class="inv-kpi-card-val">{{ formatCny(totalActualCny) }}</div><div class="inv-kpi-card-sub">用户实际计费 · 已含倍率</div></div>
         <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>已盈利账号</span></div><div class="inv-kpi-card-val" style="color: var(--inv-emerald)">{{ profitableCount }}</div><div class="inv-kpi-card-sub">已回本且收入超过成本</div></div>
       </section>
 
@@ -44,7 +44,7 @@
             <thead>
               <tr>
                 <th>账号邮箱</th><th>账号类型</th><th>购入日期 / 到期日期</th><th>分组收益</th><th>累计成本</th>
-                <th>计费金额 / 标准费用</th><th>账号毛利 / 回本倍数</th><th>回本状态</th><th>操作</th>
+                <th>计费金额 / 官方原价</th><th>账号毛利 / 回本倍数</th><th>回本状态</th><th>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -67,13 +67,13 @@
                   <td>
                     <div v-for="group in row.group_breakdown" :key="group.group_id ?? group.group_name">
                       {{ group.group_name || '未分组' }}
-                      <div class="secondary">{{ group.rate_multiplier.toFixed(3) }}x · {{ formatCny(group.actual_usd * snapshot.fx_cny_per_usd) }}</div>
+                      <div class="secondary">{{ group.rate_multiplier.toFixed(3) }}x · {{ formatCny(group.actual_cny) }}</div>
                     </div>
                     <span v-if="!row.group_breakdown.length">—</span>
                   </td>
                   <td>{{ row.cost_cny === null ? '—' : formatCny(row.cost_cny) }}</td>
                   <td>
-                    {{ formatCny(row.actual_cny) }} <span class="secondary">${{ row.actual_usd.toFixed(2) }}</span>
+                    {{ formatCny(row.actual_cny) }}
                     <div class="secondary">${{ row.official_usd.toFixed(2) }} · {{ row.requests }} 次请求</div>
                   </td>
                   <td>
@@ -175,7 +175,7 @@ import { adminAPI } from '@/api/admin'
 import type { AccountCostEntry, AccountCostEntryPayload, AccountPaybackRow, AccountPaybackSnapshot } from '@/api/admin/accountPayback'
 import type { AdminGroup } from '@/types'
 import { attachHistory, calendarDay, expiryLabel } from './history'
-const snapshot = ref<AccountPaybackSnapshot>({ preview: false, fx_cny_per_usd: 6.735, entries: [], accounts: [] })
+const snapshot = ref<AccountPaybackSnapshot>({ preview: false, entries: [], accounts: [] })
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')

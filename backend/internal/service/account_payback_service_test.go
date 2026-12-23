@@ -1,8 +1,9 @@
 package service
 
 import (
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestAccountPaybackPendingPrices(t *testing.T) {
@@ -13,7 +14,7 @@ func TestAccountPaybackPendingPrices(t *testing.T) {
 	require.Nil(t, expiry)
 	require.Equal(t, 0.0, *input.PurchasePriceCNY)
 	for _, n := range []int{0, 1, 2} {
-		r := AccountPaybackRow{CostEntryCount: n, ActualUSD: 20}
+		r := AccountPaybackRow{CostEntryCount: n, ActualCNY: 100}
 		if n > 0 {
 			r.CostCNY = input.PurchasePriceCNY
 		}
@@ -22,7 +23,7 @@ func TestAccountPaybackPendingPrices(t *testing.T) {
 			r.CostCNY = &cost
 			r.PricedEntryCount = 1
 		}
-		finishAccountPayback(&r, 5)
+		finishAccountPayback(&r)
 		require.Equal(t, 100.0, r.ActualCNY)
 		require.Equal(t, "missing_cost", r.PaybackStatus)
 		require.False(t, r.CostComplete)
@@ -33,15 +34,28 @@ func TestAccountPaybackPendingPrices(t *testing.T) {
 
 func TestAccountPaybackPriced(t *testing.T) {
 	cost := 10.0
-	r := AccountPaybackRow{CostCNY: &cost, CostEntryCount: 1, PricedEntryCount: 1, Schedulable: true, ActualUSD: 20}
-	finishAccountPayback(&r, 5)
+	r := AccountPaybackRow{CostCNY: &cost, CostEntryCount: 1, PricedEntryCount: 1, Schedulable: true, ActualCNY: 100}
+	finishAccountPayback(&r)
 	require.Equal(t, "profitable", r.PaybackStatus)
 	require.Equal(t, 90.0, *r.ProfitCNY)
 	require.Equal(t, 10.0, *r.PaybackMultiple)
-	r.ActualUSD = 2
-	finishAccountPayback(&r, 5)
+	r.ActualCNY = 10
+	finishAccountPayback(&r)
 	require.Equal(t, "paid_back", r.PaybackStatus)
-	r.ActualUSD = 1
-	finishAccountPayback(&r, 5)
+	r.ActualCNY = 5
+	finishAccountPayback(&r)
 	require.Equal(t, "unpaid", r.PaybackStatus)
+}
+
+func TestAccountPaybackUsesDebitedYuan(t *testing.T) {
+	cost := 10.0
+	r := AccountPaybackRow{OfficialUSD: 100, ActualCNY: 30, CostCNY: &cost, CostEntryCount: 1, PricedEntryCount: 1, Schedulable: true}
+	finishAccountPayback(&r)
+	require.Equal(t, 30.0, r.ActualCNY)
+	require.Equal(t, 20.0, *r.ProfitCNY)
+	require.Equal(t, 3.0, *r.PaybackMultiple)
+	r.ActualCNY = 9.99
+	finishAccountPayback(&r)
+	require.Equal(t, "unpaid", r.PaybackStatus)
+	require.Equal(t, -0.01, *r.ProfitCNY)
 }
