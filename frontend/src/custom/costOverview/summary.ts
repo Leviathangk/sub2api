@@ -1,3 +1,5 @@
+import { calendarDay as purchaseDay } from '@/custom/shared/accountHistory'
+import { groupPurchases } from '@/custom/shared/accountPurchases'
 import type { AccountPaybackSnapshot } from '@/api/admin/accountPayback'
 import type { CostLedgerItem } from '@/custom/shared/costEngine'
 
@@ -6,17 +8,17 @@ export type ExpenseCategory = keyof typeof categories
 export type Expense = CostLedgerItem & { category: ExpenseCategory }
 export const categoryOptions = Object.entries(categories).map(([value, label]) => ({ value, label }))
 
-export function purchaseDay(value?: string | null) {
-  if (!value) return ''
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date(value))
-}
+export { purchaseDay }
 
 export function buildOverview(snapshot: AccountPaybackSnapshot, items: CostLedgerItem[], bound: number | null) {
   const expenses = items.filter((item): item is Expense => Object.prototype.hasOwnProperty.call(categories, item.category))
-    .sort((a, b) => (b.purchasedAt ?? '').localeCompare(a.purchasedAt ?? ''))
+  const purchases = groupPurchases(snapshot)
+  const rows = [
+    ...purchases.map(({ item, day, pending }) => ({ item, day, pending })),
+    ...expenses.map(item => ({ item, day: purchaseDay(item.purchasedAt), pending: false })),
+  ].sort((a, b) => b.day.localeCompare(a.day))
   // 首购/续费保留万分位，合计后再取到分；未补价的续费不抹掉已知成本。
-  const units = snapshot.entries.reduce((sum, entry) => sum + Math.round((entry.purchase_price_cny ?? 0) * 10000), 0)
+  const units = purchases.reduce((sum, group) => sum + group.units, 0)
   const accountCents = Math.round(units / 100)
   const parts = categoryOptions.map(({ value, label }) => {
     const rows = expenses.filter(item => item.category === value)
@@ -39,7 +41,7 @@ export function buildOverview(snapshot: AccountPaybackSnapshot, items: CostLedge
     warnings.push(`已绑定 ${bound} 个活跃代理，累计登记 ${proxyCount} 个，请核对至少 ${bound - proxyCount} 个代理的费用。`)
   }
   return {
-    expenses, warnings, accountCount: snapshot.accounts.length, entryCount: snapshot.entries.length,
+    rows, warnings, accountCount: snapshot.accounts.length, entryCount: snapshot.entries.length,
     paid: snapshot.accounts.filter(row => ['paid_back', 'profitable'].includes(row.payback_status)).length,
     breakdown: [{ key: 'account', label: '账号', cents: accountCents, quantity: snapshot.accounts.length }, ...parts]
       .filter(part => part.key === 'account' || part.quantity > 0)

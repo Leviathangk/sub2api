@@ -17,8 +17,11 @@ vi.mock('@/custom/shared/costLedgerApi', () => api)
 
 function snapshot(prices: Array<number | null>, actual = 2264.316478575): AccountPaybackSnapshot {
   return {
-    preview: true, entries: prices.map(purchase_price_cny => ({ purchase_price_cny })),
-    accounts: [{ actual_cny: actual, official_usd: 9999, cost_complete: prices.length > 0 && prices.every(Boolean) }],
+    preview: true, entries: prices.map((purchase_price_cny, index) => ({
+      id: index + 1, purchase_price_cny, purchased_at: '2026-12-21', account_email: `${index}@example.test`,
+      account_type: 'openai', plan_type: 'plus',
+    })),
+    accounts: [{ account_email: '0@example.test', actual_cny: actual, official_usd: 9999, cost_complete: prices.length > 0 && prices.every(Boolean) }],
   } as AccountPaybackSnapshot
 }
 function item(category: CostLedgerItem['category'], amountCny: number, quantity = 1): CostLedgerItem {
@@ -39,7 +42,7 @@ describe('成本总览', () => {
     const result = buildOverview(snapshot([957.40, 5, 407.88]), costs, 20)
     expect(result).toMatchObject({ accountCost: 1370.28, extra: 315.01, total: 1685.29, billed: 2264.32, balance: 579.03 })
     expect(result.coverage).toBeCloseTo(1.3436, 3)
-    expect(result.expenses).toHaveLength(3)
+    expect(result.rows.filter(row => row.item.category !== 'account')).toHaveLength(3)
     expect(result.warnings[0]).toContain('已绑定 20 个活跃代理，累计登记 10 个')
   })
   it('保留已知成本，零价和空续费提示待补；合计后才取分', () => {
@@ -47,6 +50,21 @@ describe('成本总览', () => {
     expect(result).toMatchObject({ total: 8.69, balance: -5.49 })
     expect(result.warnings.join()).toContain('1 个账号待补价')
     expect(result.warnings.join()).toContain('快照不含绑定信息')
+  })
+  it('按上海日期、平台和套餐合并价格不同的流水，其他支出始终逐笔列出', () => {
+    const data = snapshot([10, 12, 5, 100, 8, null, 7])
+    data.entries[1].purchased_at = '2026-12-20T16:00:00Z'
+    data.entries[2].purchased_at = '2026-12-19'
+    data.entries[3].plan_type = 'prolite'
+    data.entries[4].account_type = 'other'
+    data.entries[5].purchased_at = data.entries[6].purchased_at = ''
+    const result = buildOverview(data, [costs[0], costs[1], { ...costs[1], id: '6' }], 0)
+    expect(result.rows).toHaveLength(8)
+    expect(result.rows.map(row => row.day)).toEqual(['2026-12-21', '2026-12-21', '2026-12-21', '2026-12-19', '2026-12-14', '2026-12-14', '', ''])
+    const batch = result.rows.find(row => row.item.quantity === 2)!
+    expect(batch.item).toMatchObject({ detail: 'OpenAI', name: 'Plus', amountCny: 22 })
+    expect(result.rows.filter(row => row.pending)).toHaveLength(1)
+    expect(result.total).toBe(538.02)
   })
   it('无成本不宣称回本或盈利，上海日期正确', () => {
     expect(buildOverview(snapshot([]), [costs[0]], 0)).toMatchObject({ total: 0, coverage: null, balance: null })
@@ -69,10 +87,42 @@ describe('非账号支出联动', () => {
     api.fetchCostLedger.mockResolvedValue({ items: costs.slice(0, 2) })
   })
   afterEach(() => view.unmount())
+  it('维持七列，账号只读；切回页面后新增、改价、续费及删除联动汇总', async () => {
+    await render()
+    expect(view.findAll('thead th')).toHaveLength(7)
+    const account = () => view.findAll('tbody tr').filter(row => row.findAll('td')[1]?.text() === '账号')
+    expect(account()[0].findAll('button')).toHaveLength(0)
+    expect(view.findAll('tbody button')).toHaveLength(2)
+    const reload = async (data: AccountPaybackSnapshot) => {
+      api.getAccountPayback.mockResolvedValue(data)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+    }
+    await reload(snapshot([10, 12]))
+    expect(account()).toHaveLength(1)
+    expect(account()[0].findAll('td').slice(0, 6).map(td => td.text())).toEqual([
+      '2026-12-21', '账号', 'OpenAI Plus', '2', '¥11.0000', '¥22.00',
+    ])
+    expect(view.get('.formula').text()).toContain('¥220.01')
+    const renewed = snapshot([20, 12, 8])
+    Object.assign(renewed.entries[2], { account_email: '0@example.test', purchased_at: '2027-01-15' })
+    await reload(renewed)
+    expect(account()).toHaveLength(2)
+    expect(view.get('.parts').text()).toContain('¥40.00')
+    expect(view.get('.formula').text()).toContain('¥238.01')
+    await reload(snapshot([20, 0]))
+    expect(account()).toHaveLength(1)
+    expect(account()[0].text()).toContain('待补价')
+    expect(view.get('.formula').text()).toContain('¥218.01')
+    await reload(snapshot([]))
+    expect(account()).toHaveLength(0)
+    expect(view.findAll('tbody tr')).toHaveLength(1)
+    expect(api.createCostLedgerItem).not.toHaveBeenCalled()
+  })
   it('预览不请求代理，新增后两表重读，不提供账号选项', async () => {
     await render()
     expect(api.getAllWithCount).not.toHaveBeenCalled()
-    expect(view.findAll('tbody tr')).toHaveLength(1)
+    expect(view.findAll('tbody tr')).toHaveLength(2)
     await view.get('button.inv-btn-primary').trigger('click')
     await view.get('#expense-category').trigger('click')
     expect(view.findAll('.select-option').map(option => option.text())).toEqual(['代理', '服务器', '域名', '其他'])

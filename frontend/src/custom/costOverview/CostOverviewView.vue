@@ -60,28 +60,32 @@
           </div>
         </section>
 
-        <section class="inv-bento-card" aria-label="其他支出">
+        <section class="inv-bento-card" aria-label="支出明细">
           <div class="inv-bento-head">
-            <h2 class="inv-bento-title">其他支出 <small>{{ report.expenses.length }} 笔 · {{ formatCny(report.extra) }}</small></h2>
+            <h2 class="inv-bento-title">支出明细 <small>{{ report.rows.length }} 项 · {{ formatCny(report.total) }}</small></h2>
             <button class="inv-btn-primary !text-xs" :disabled="loading" @click="open()">＋ 新增支出</button>
           </div>
           <div class="inv-table-wrap">
             <table class="inv-table">
               <thead><tr><th>支出日期</th><th>类别</th><th>项目</th><th>数量</th><th>单价</th><th>总支出</th><th>操作</th></tr></thead>
               <tbody>
-                <tr v-for="item in report.expenses" :key="item.id">
-                  <td>{{ purchaseDay(item.purchasedAt) || '—' }}</td>
-                  <td>{{ categories[item.category] }}</td>
-                  <td class="description">{{ normalizeCostLedgerBaseName(item.name) }}<small v-if="item.detail">{{ item.detail }}</small></td>
+                <tr v-for="{ item, day, pending } in report.rows" :key="item.id">
+                  <td>{{ day || '—' }}</td>
+                  <td>{{ item.category === 'account' ? '账号' : categories[item.category] }}</td>
+                  <td class="description">
+                    <template v-if="item.category === 'account'">{{ item.detail }} {{ item.name }}</template>
+                    <template v-else>{{ normalizeCostLedgerBaseName(item.name) }}<small v-if="item.detail">{{ item.detail }}</small></template>
+                  </td>
                   <td>{{ item.quantity }}</td>
-                  <td>{{ formatCny(item.amountCny / item.quantity, 4) }}</td>
-                  <td><b>{{ formatCny(item.amountCny) }}</b></td>
-                  <td>
+                  <td>{{ pending ? '待补价' : formatCny(item.amountCny / item.quantity, 4) }}</td>
+                  <td><b>{{ formatCny(item.amountCny) }}</b><small v-if="pending">仅含已登记金额</small></td>
+                  <td v-if="item.category === 'account'"><RouterLink class="link" :to="ACCOUNT_PAYBACK_PATH">账号回本 →</RouterLink></td>
+                  <td v-else>
                     <button class="link" :disabled="loading" @click="open(item)">编辑</button>
                     <button class="loss ml-4" :disabled="loading" @click="open(item, true)">删除</button>
                   </td>
                 </tr>
-                <tr v-if="!report.expenses.length"><td colspan="7">暂无支出，账号费用请在「账号回本」登记。</td></tr>
+                <tr v-if="!report.rows.length"><td colspan="7">暂无支出，账号费用请在「账号回本」登记。</td></tr>
               </tbody>
             </table>
           </div>
@@ -93,7 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { adminAPI } from '@/api/admin'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { normalizeCostLedgerBaseName } from '@/custom/shared/costEngine'
@@ -101,7 +105,7 @@ import { costLedgerState, refreshCostLedger } from '@/custom/shared/costLedgerSt
 import { ACCOUNT_PAYBACK_PATH } from '@/custom/shared/domainNav'
 import { formatCny } from '@/custom/shared/formatters'
 import ExpenseDialog from './ExpenseDialog.vue'
-import { buildOverview, categories, purchaseDay, type Expense } from './summary'
+import { buildOverview, categories, type Expense } from './summary'
 
 const preview = ref(false)
 const loading = ref(false)
@@ -128,7 +132,15 @@ async function load(saved = false) {
     loading.value = false
   }
 }
-onMounted(() => load())
+// 同标签切页时重新挂载；在其他标签页维护账号后，切回总览时也重读。
+function refreshOnReturn() {
+  if (!document.hidden && !loading.value && !dialog.value) void load()
+}
+onMounted(() => {
+  document.addEventListener('visibilitychange', refreshOnReturn)
+  void load()
+})
+onUnmounted(() => document.removeEventListener('visibilitychange', refreshOnReturn))
 </script>
 
 <style scoped>
