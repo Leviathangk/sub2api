@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { AccountCostEntry, AccountPaybackRow } from '@/api/admin/accountPayback'
+import { attachHistory, calendarDay, expiryLabel } from '../history'
+import AccountPaybackView from '../AccountPaybackView.vue'
+
+const api = vi.hoisted(() => ({
+  getAccountPayback: vi.fn(), updateAccountCost: vi.fn(), createAccountCost: vi.fn(),
+}))
+vi.mock('@/api/admin', () => ({ adminAPI: {
+  accountPayback: api,
+  groups: { getAll: async () => [{ name: 'A', platform: 'openai', status: 'active', rate_multiplier: 0.3 }] },
+} }))
+
+const account: AccountPaybackRow = {
+  account_email: 'test@example.test', plan_type: 'plus', account_status: 'active', schedulable: true,
+  cost_cny: 0, cost_entry_count: 1, priced_entry_count: 0, cost_complete: false,
+  official_usd: 10, actual_usd: 3, actual_cny: 21, requests: 4, profit_cny: null, payback_multiple: null,
+  payback_status: 'missing_cost', group_breakdown: [],
+}
+const entry: AccountCostEntry = {
+  id: 1, account_email: account.account_email, account_type: 'openai', plan_type: 'plus',
+  purchased_at: '2026-12-21', expires_at: null, purchase_price_cny: 0, notes: '首购',
+  group_name_snapshot: 'A', rate_multiplier_snapshot: 0.2,
+}
+
+describe('账号回本', () => {
+  it('用上海自然日，真实到期优先，预计日期不写回', () => {
+    expect(calendarDay('2026-12-20T16:00:00Z')).toBe('2026-12-21')
+    expect(expiryLabel(entry)).toBe('预计 2027-01-20')
+    expect(entry.expires_at).toBeNull()
+    expect(expiryLabel({ ...entry, purchased_at: '' })).toBe('—')
+    expect(expiryLabel({ ...entry, expires_at: '2027-01-15T20:30:00Z' })).toBe('2027-01-16')
+    expect(expiryLabel({ ...entry, purchased_at: '2028-01-31' })).toBe('预计 2028-03-01')
+  })
+
+  it('首次购入和最近续费分开取，日期相同取新流水，不重复计费', () => {
+    const renewal = { ...entry, purchased_at: '2027-01-20', purchase_price_cny: 12 }
+    const [row] = attachHistory([account], [
+      { ...entry, expires_at: '2027-01-20' }, { ...renewal, id: 3 }, { ...renewal, id: 2 },
+      { ...entry, id: 4, purchased_at: '', purchase_price_cny: 8 },
+      { ...entry, id: 5, account_email: 'another@example.test' },
+    ])
+    expect(row.firstDay).toBe(entry.purchased_at)
+    expect(row.history.map(e => e.id)).toEqual([3, 2, 1, 4])
+    expect(row.pending?.id).toBe(1)
+    expect(row.expiry).toBe('预计 2027-02-19')
+    expect(row.actual_cny).toBe(21)
+    expect(attachHistory([account], [])[0].expiry).toBe('—')
+  })
+
+  it('行内展开历史、补价更新原笔，续费使用当前倍率另记一笔', async () => {
+    api.getAccountPayback.mockResolvedValue({ accounts: [account], entries: [entry], fx_cny_per_usd: 7 })
+    const view = mount(AccountPaybackView, { global: { stubs: { AppLayout: { template: '<slot />' }, teleport: true } } })
+    await flushPromises()
+    const click = async (label: string) => view.findAll('button').find(b => b.text() === label)!.trigger('click')
+    expect(view.findAll('table')).toHaveLength(1)
+    await click('流水 1')
+    expect(view.get('ul').text()).toContain('首购')
+    await click('补价')
+    await view.get('input[type=number]').setValue('10')
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.updateAccountCost).toHaveBeenCalledWith(1, expect.objectContaining({
+      purchase_price_cny: 10, expires_at: null, rate_multiplier_snapshot: 0.2,
+    }))
+    await click('续费')
+    await click('取消')
+    expect(api.createAccountCost).not.toHaveBeenCalled()
+    await click('续费')
+    await view.get('input[type=number]').setValue('11')
+    api.getAccountPayback.mockResolvedValueOnce({
+      accounts: [{ ...account, cost_cny: 21 }], fx_cny_per_usd: 7,
+      entries: [{ ...entry, purchase_price_cny: 10 }, { ...entry, id: 2, purchase_price_cny: 11 }],
+    })
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.createAccountCost).toHaveBeenCalledWith(expect.objectContaining({
+      account_email: account.account_email, purchase_price_cny: 11, expires_at: null, rate_multiplier_snapshot: 0.3, notes: '',
+    }))
+    expect(view.findAll('.account-row')).toHaveLength(1)
+    expect(view.get('.account-row').findAll('td')[3].text()).toBe('¥21.00')
+    expect(view.findAll('ul li')).toHaveLength(2)
+    view.unmount()
+  })
+})
