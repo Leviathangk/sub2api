@@ -800,13 +800,7 @@
           <div class="grid grid-cols-2 gap-3">
             <label class="flex flex-col gap-1 text-xs">
               <span style="color: var(--inv-muted)">成本类别</span>
-              <select v-model="draft.category" class="input py-2 text-sm">
-                <option value="account">账号</option>
-                <option value="proxy">静态住宅代理 IP</option>
-                <option value="server">服务器</option>
-                <option value="domain">域名</option>
-                <option value="other">其他基础设施</option>
-              </select>
+              <Select v-model="draft.category" :options="categoryOptions" aria-label="成本类别" />
             </label>
 
             <label class="flex flex-col gap-1 text-xs">
@@ -893,10 +887,7 @@
             <div class="grid grid-cols-3 gap-3">
               <label class="flex flex-col gap-1 text-xs">
                 <span style="color: var(--inv-muted)">账号规格</span>
-                <select v-model="draft.planType" class="input py-2 text-sm">
-                  <option value="plus">Plus ($20 档)</option>
-                  <option value="prolite">Pro 100 ($100 档)</option>
-                </select>
+                <Select v-model="draft.planType" :options="planOptions" aria-label="账号规格" />
               </label>
               <label class="flex flex-col gap-1 text-xs">
                 <span style="color: var(--inv-muted)">起始账号 ID</span>
@@ -934,6 +925,7 @@
 </template>
 
 <script setup lang="ts">
+import Select from '@/components/common/Select.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -996,6 +988,18 @@ const costTrendDays = ref<14 | 30>(14)
 const costTrendPoints = ref<TrendDataPoint[]>([])
 const costTrendLoading = ref(false)
 const costTrendError = ref('')
+
+const categoryOptions = [
+  { value: 'account', label: '账号' },
+  { value: 'proxy', label: '静态住宅代理 IP' },
+  { value: 'server', label: '服务器' },
+  { value: 'domain', label: '域名' },
+  { value: 'other', label: '其他基础设施' },
+]
+const planOptions = [
+  { value: 'plus', label: 'Plus ($20 档)' },
+  { value: 'prolite', label: 'Pro 100 ($100 档)' },
+]
 
 const draft = reactive<{
   category: LedgerCategory
