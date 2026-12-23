@@ -1,3 +1,4 @@
+import { inExpenseRange, selectPayback, type ExpenseRange } from '@/custom/shared/paybackRange'
 import { calendarDay as purchaseDay } from '@/custom/shared/accountHistory'
 import { groupPurchases } from '@/custom/shared/accountPurchases'
 import type { AccountPaybackSnapshot } from '@/api/admin/accountPayback'
@@ -10,18 +11,16 @@ export const categoryOptions = Object.entries(categories).map(([value, label]) =
 
 export { purchaseDay }
 
-export interface ExpenseRange { startDate: string; endDate: string }
+export type { ExpenseRange }
 
 export function buildOverview(
   snapshot: AccountPaybackSnapshot, items: CostLedgerItem[], bound: number | null, range?: ExpenseRange,
 ) {
-  const within = (day: string) => !range || (day >= range.startDate && day <= range.endDate)
-  const entries = range ? snapshot.entries.filter(entry => within(purchaseDay(entry.purchased_at))) : snapshot.entries
-  const emails = new Set(entries.map(entry => entry.account_email.trim().toLowerCase()))
-  const accounts = range ? snapshot.accounts.filter(a => emails.has(a.account_email.trim().toLowerCase())) : snapshot.accounts
+  const selected = selectPayback(snapshot, range)
+  const { entries, accounts } = selected
   const expenses = items.filter((item): item is Expense => Object.prototype.hasOwnProperty.call(categories, item.category))
-    .filter(item => within(purchaseDay(item.purchasedAt)))
-  const purchases = groupPurchases({ ...snapshot, entries })
+    .filter(item => inExpenseRange(item.purchasedAt, range))
+  const purchases = groupPurchases(selected)
   const rows = [
     ...purchases.map(({ item, day, pending }) => ({ item, day, pending })),
     ...expenses.map(item => ({ item, day: purchaseDay(item.purchasedAt), pending: false })),
@@ -52,7 +51,7 @@ export function buildOverview(
   } else if (!range && bound !== null && bound > proxyCount) {
     warnings.push(`已绑定 ${bound} 个活跃代理，累计登记 ${proxyCount} 个，请核对至少 ${bound - proxyCount} 个代理的费用。`)
   }
-  const accountCount = range ? emails.size : accounts.length
+  const accountCount = accounts.length
   return {
     rows, warnings, accountCount, entryCount: entries.length,
     paid: accounts.filter(row => ['paid_back', 'profitable'].includes(row.payback_status)).length,
@@ -60,6 +59,6 @@ export function buildOverview(
       .filter(part => part.key === 'account' || part.quantity > 0)
       .map(part => ({ ...part, amount: part.cents / 100, pct: total ? part.cents / total * 100 : 0 })),
     total: total / 100, billed: billed / 100, extra: extraCents / 100, accountCost: accountCents / 100,
-    balance: !range && total ? (billed - total) / 100 : null, coverage: !range && total ? billed / total : null,
+    balance: total ? (billed - total) / 100 : null, coverage: total ? billed / total : null,
   }
 }

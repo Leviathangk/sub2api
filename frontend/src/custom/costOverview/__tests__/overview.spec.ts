@@ -66,7 +66,7 @@ describe('成本总览', () => {
     expect(result.rows.filter(row => row.pending)).toHaveLength(1)
     expect(result.total).toBe(538.02)
   })
-  it('按每次实际支出日过滤，续费不带入早期买价，账号去重且不把累计计费当成区间收入', () => {
+  it('期间续费两次仅计一次累计收益，扣除两笔续费及同期其他支出', () => {
     const data = snapshot([100, 10, 5, 1], 300)
     data.entries[0].purchased_at = '2026-11-01'
     Object.assign(data.entries[1], { account_email: '0@example.test', purchased_at: '2026-12-13T16:00:00Z' })
@@ -74,7 +74,7 @@ describe('成本总览', () => {
     data.entries[3].purchased_at = ''
     const result = buildOverview(data, costs, 20, { startDate: '2026-12-14', endDate: '2026-12-15' })
     expect(result).toMatchObject({ total: 330.01, accountCost: 15, extra: 315.01, accountCount: 1, entryCount: 2,
-      billed: 300, balance: null, coverage: null, warnings: [] })
+      billed: 300, balance: -30.01, coverage: 30000 / 33001, paid: 1, warnings: [] })
     expect(result.rows).toHaveLength(5)
   })
   it('无成本不宣称回本或盈利，上海日期正确', () => {
@@ -145,16 +145,20 @@ describe('支出明细联动', () => {
     await apply('2026-12-14', '2026-12-14')
     expect(values()).toEqual(['¥0.00', '¥198.01', '¥198.01'])
     expect(view.findAll('tbody tr')).toHaveLength(1)
-    expect(view.find('.coverage').exists()).toBe(false)
+    expect(view.get('.coverage').text()).toContain('0.00 倍')
+    expect(view.get('.formula').text()).toContain('亏损')
     await apply('2026-12-21', '2026-12-14')
     expect(view.get('[role=alert]').text()).toContain('未变')
     expect(values()[2]).toBe('¥198.01')
     await apply('2026-12-15', '2026-12-20')
-    expect(values()).toEqual(['¥0.00', '¥0.00', '¥0.00'])
+    expect(values()).toEqual(['¥0.00', '¥0.00', '—'])
     expect(view.get('tbody').text()).toContain('暂无支出')
     await view.get('header button.inv-btn-ghost').trigger('click')
     await flushPromises()
-    expect(values()[2]).toBe('¥0.00')
+    expect(values()[2]).toBe('—')
+    await apply('2026-12-21', '2026-12-21')
+    expect(values()).toEqual(['¥2,264.32', '¥1,370.28', '¥894.04'])
+    expect(view.get('.coverage').text()).toContain('1.65 倍')
     await view.get('[aria-label="清除支出日期范围"]').trigger('click')
     expect(values()[2]).toBe('¥696.03')
     expect(view.findAll('tbody tr')).toHaveLength(2)

@@ -18,40 +18,31 @@
       <p v-if="rangeError" role="alert" class="loss text-xs">{{ rangeError }}</p>
       <p v-if="error" role="alert" class="notice loss">{{ error }}</p>
       <template v-if="report">
-        <section class="inv-bento-card" :aria-label="range ? '区间支出' : '回本情况'">
-          <template v-if="range">
-            <div class="formula">
-              <div>账号支出<strong>{{ formatCny(report.accountCost) }}</strong><small>按买入和续费日期统计</small></div>
-              <span>＋</span>
-              <div>其他支出<strong>{{ formatCny(report.extra) }}</strong><small>按每笔支出日期统计</small></div>
-              <span>＝</span>
-              <div>区间总投入<strong>{{ formatCny(report.total) }}</strong><small>{{ range.startDate }} 至 {{ range.endDate }}（含首尾）</small></div>
-            </div>
-            <small v-if="report.accountCount">涉及 {{ report.accountCount }} 个账号，截至目前累计计费 {{ formatCny(report.billed) }}，不是区间内的计费。</small>
-          </template>
-          <div v-else class="formula">
+        <section class="inv-bento-card" aria-label="回本情况">
+          <small v-if="range">{{ range.startDate }} 至 {{ range.endDate }}（含首尾）买入或续费的 {{ report.accountCount }} 个账号，按邮箱去重。</small>
+          <div class="formula">
             <div>
-              累计计费<strong>{{ formatCny(report.billed) }}</strong>
-              <small>用户实际计费，不是充值到账</small>
+              {{ range ? '所选账号累计计费' : '累计计费' }}<strong>{{ formatCny(report.billed) }}</strong>
+              <small>{{ range ? '含续费前的计费，不按消费日期截断' : '用户实际计费，不是充值到账' }}</small>
             </div>
             <span>−</span>
             <div>
-              累计投入<strong>{{ formatCny(report.total) }}</strong>
-              <small>账号买入、续费及其他支出</small>
+              {{ range ? '区间总投入' : '累计投入' }}<strong>{{ formatCny(report.total) }}</strong>
+              <small>账号 {{ formatCny(report.accountCost) }} ＋ 其他 {{ formatCny(report.extra) }}</small>
             </div>
             <span>＝</span>
             <div>
-              {{ report.balance !== null && report.balance < 0 ? '距回本还差' : '结余' }}
+              {{ report.balance === null ? '盈亏' : report.balance < 0 ? '亏损' : report.balance > 0 ? '盈利' : '已回本' }}
               <strong :class="{ gain: (report.balance ?? 0) > 0, loss: (report.balance ?? 0) < 0 }">
                 {{ report.balance === null ? '—' : formatCny(Math.abs(report.balance)) }}
               </strong>
-              <small>仅扣除已登记成本，不代表净利润</small>
+              <small>{{ range ? '只扣所选日期内的已登记支出' : '仅扣除已登记成本，不代表净利润' }}</small>
             </div>
           </div>
-          <div v-if="!range" class="coverage">
-            <span>计费覆盖率</span>
+          <div class="coverage">
+            <span>回本倍数</span>
             <div class="track"><div :style="{ width: Math.min(100, (report.coverage ?? 0) * 100) + '%' }" /></div>
-            <b>{{ report.coverage === null ? '暂无已登记投入' : (report.coverage * 100).toFixed(1) + '%' }}</b>
+            <b>{{ report.coverage === null ? '暂无已登记投入' : report.coverage.toFixed(2) + ' 倍 · ' + (report.coverage * 100).toFixed(1) + '%' }}</b>
           </div>
           <div v-if="report.warnings.length" class="notice" role="status">
             <b class="mr-2">待核对</b>{{ report.warnings.join(' ') }}
