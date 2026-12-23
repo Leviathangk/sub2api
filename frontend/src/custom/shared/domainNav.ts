@@ -100,8 +100,8 @@ export const ADMIN_DOMAIN_GROUPS: DomainNavGroup[] = [
         defaultPath: COST_ANALYTICS_PATH,
         subTabs: [
           { path: COST_ANALYTICS_PATH, label: '成本核算' },
-          { path: ACCOUNT_PAYBACK_PATH, label: '账号回本' },
           { path: COST_OVERVIEW_PATH, label: '成本总览' },
+          { path: ACCOUNT_PAYBACK_PATH, label: '账号回本' },
           { path: RATE_SIMULATOR_PATH, label: '倍率试算' },
         ],
       },

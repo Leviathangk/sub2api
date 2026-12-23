@@ -4,14 +4,32 @@
       <header class="inv-cockpit-head">
         <div class="inv-cockpit-title-row">
           <h1 class="inv-cockpit-title">成本总览</h1>
-          <span class="inv-status">{{ preview ? '本地快照 · 非实时' : '全部时间 · 人民币' }}</span>
+          <span class="inv-status">{{ preview ? '本地快照 · 非实时' : range ? '按支出日期 · 人民币' : '全部时间 · 人民币' }}</span>
         </div>
-        <button class="inv-btn-ghost !text-xs" :disabled="loading" @click="load()">{{ loading ? '读取中…' : '刷新数据' }}</button>
+        <div class="range-tools flex flex-wrap items-center gap-2">
+          <div class="period flex items-center gap-2 text-xs" role="group" aria-label="支出日期范围">
+            支出日期
+            <DateRangePicker :start-date="range?.startDate || ''" :end-date="range?.endDate || ''" @change="applyRange" />
+          </div>
+          <button v-if="range || rangeError" class="link" aria-label="清除支出日期范围" @click="clearRange">清除</button>
+          <button class="inv-btn-ghost !text-xs" :disabled="loading" @click="load()">{{ loading ? '读取中…' : '刷新数据' }}</button>
+        </div>
       </header>
+      <p v-if="rangeError" role="alert" class="loss text-xs">{{ rangeError }}</p>
       <p v-if="error" role="alert" class="notice loss">{{ error }}</p>
       <template v-if="report">
-        <section class="inv-bento-card" aria-label="回本情况">
-          <div class="formula">
+        <section class="inv-bento-card" :aria-label="range ? '区间支出' : '回本情况'">
+          <template v-if="range">
+            <div class="formula">
+              <div>账号支出<strong>{{ formatCny(report.accountCost) }}</strong><small>按买入和续费日期统计</small></div>
+              <span>＋</span>
+              <div>其他支出<strong>{{ formatCny(report.extra) }}</strong><small>按每笔支出日期统计</small></div>
+              <span>＝</span>
+              <div>区间总投入<strong>{{ formatCny(report.total) }}</strong><small>{{ range.startDate }} 至 {{ range.endDate }}（含首尾）</small></div>
+            </div>
+            <small v-if="report.accountCount">涉及 {{ report.accountCount }} 个账号，截至目前累计计费 {{ formatCny(report.billed) }}，不是区间内的计费。</small>
+          </template>
+          <div v-else class="formula">
             <div>
               累计计费<strong>{{ formatCny(report.billed) }}</strong>
               <small>用户实际计费，不是充值到账</small>
@@ -30,7 +48,7 @@
               <small>仅扣除已登记成本，不代表净利润</small>
             </div>
           </div>
-          <div class="coverage">
+          <div v-if="!range" class="coverage">
             <span>计费覆盖率</span>
             <div class="track"><div :style="{ width: Math.min(100, (report.coverage ?? 0) * 100) + '%' }" /></div>
             <b>{{ report.coverage === null ? '暂无已登记投入' : (report.coverage * 100).toFixed(1) + '%' }}</b>
@@ -55,7 +73,7 @@
               </div>
               <b>{{ formatCny(part.amount) }}</b>
               <small v-if="part.key === 'account'">{{ report.accountCount }} 个账号 · {{ report.entryCount }} 笔 · {{ report.paid }} 个已回本</small>
-              <small v-else>累计登记 {{ part.quantity }} 个</small>
+              <small v-else>{{ range ? '区间登记' : '累计登记' }} {{ part.quantity }} 个</small>
             </div>
           </div>
         </section>
@@ -85,7 +103,7 @@
                     <button class="loss ml-4" :disabled="loading" @click="open(item, true)">删除</button>
                   </td>
                 </tr>
-                <tr v-if="!report.rows.length"><td colspan="7">暂无支出，账号费用请在「账号回本」登记。</td></tr>
+                <tr v-if="!report.rows.length"><td colspan="7">{{ range ? '所选日期内暂无支出。' : '暂无支出，账号费用请在「账号回本」登记。' }}</td></tr>
               </tbody>
             </table>
           </div>
@@ -97,20 +115,43 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import { adminAPI } from '@/api/admin'
+import type { AccountPaybackSnapshot } from '@/api/admin/accountPayback'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { normalizeCostLedgerBaseName } from '@/custom/shared/costEngine'
+import { normalizeCostLedgerBaseName, type CostLedgerItem } from '@/custom/shared/costEngine'
 import { costLedgerState, refreshCostLedger } from '@/custom/shared/costLedgerStore'
 import { ACCOUNT_PAYBACK_PATH } from '@/custom/shared/domainNav'
 import { formatCny } from '@/custom/shared/formatters'
 import ExpenseDialog from './ExpenseDialog.vue'
-import { buildOverview, categories, type Expense } from './summary'
+import { buildOverview, categories, type Expense, type ExpenseRange } from './summary'
 
 const preview = ref(false)
 const loading = ref(false)
 const error = ref('')
-const report = shallowRef<ReturnType<typeof buildOverview> | null>(null)
+const range = ref<ExpenseRange>()
+const rangeError = ref('')
+const source = shallowRef<{ snapshot: AccountPaybackSnapshot; items: CostLedgerItem[] } | null>(null)
+const report = computed(() => {
+  if (!source.value) return null
+  const { snapshot, items } = source.value
+  const bound = snapshot.preview ? null : snapshot.bound_proxy_count ?? null
+  return buildOverview(snapshot, items, bound, range.value)
+})
+function clearRange() {
+  range.value = undefined
+  rangeError.value = ''
+}
+function applyRange({ startDate, endDate }: ExpenseRange) {
+  if (!startDate && !endDate) return clearRange()
+  if (!startDate || !endDate || startDate > endDate) {
+    rangeError.value = '请选择完整的起止日期，结束日不能早于开始日。当前筛选未变。'
+    return
+  }
+  rangeError.value = ''
+  range.value = { startDate, endDate }
+}
 const dialog = shallowRef<{ item?: Expense; deleting: boolean } | null>(null)
 function open(item?: Expense, deleting = false) {
   dialog.value = { item, deleting }
@@ -119,14 +160,13 @@ async function load(saved = false) {
   dialog.value = null
   loading.value = true
   error.value = ''
-  if (saved) report.value = null
+  if (saved) source.value = null
   try {
     const [snapshot] = await Promise.all([adminAPI.accountPayback.getAccountPayback(), refreshCostLedger()])
     preview.value = snapshot.preview
-    const bound = snapshot.preview ? null : snapshot.bound_proxy_count ?? null
-    report.value = buildOverview(snapshot, costLedgerState.data.items, bound)
+    source.value = { snapshot, items: costLedgerState.data.items }
   } catch {
-    report.value = null
+    source.value = null
     error.value = (saved ? '支出变更已提交，请勿重复录入。' : '') + '未能完整读取账号回本和支出台账，请刷新重试。'
   } finally {
     loading.value = false
@@ -169,7 +209,15 @@ onUnmounted(() => document.removeEventListener('visibilitychange', refreshOnRetu
 .link:hover, button.loss:hover { text-decoration: underline; }
 .inv-table td.description { min-width: 10rem; max-width: 25rem; white-space: normal; overflow-wrap: anywhere; }
 .inv-table :is(td, th):nth-child(n+4) { text-align: right; }
+@media (min-width: 761px) {
+  .period :deep(.date-picker-dropdown) { left: auto; right: 0; }
+}
 @media (max-width: 760px) {
+  .range-tools { position: relative; width: 100%; }
+  .period :deep(.relative) { position: static; }
+  .period :deep(.date-picker-dropdown) { width: 100%; min-width: 0; left: 0; }
+  .period :deep(.date-picker-custom) { flex-direction: column; align-items: stretch; }
+  .period :deep(.date-picker-separator) { display: none; }
   .formula { grid-template-columns: 1fr; gap: .75rem; }
   .formula > span { display: none; }
   .formula > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 .75rem; }

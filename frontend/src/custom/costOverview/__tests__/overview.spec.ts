@@ -1,9 +1,9 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccountPaybackSnapshot } from '@/api/admin/accountPayback'
 import { ADMIN_DOMAIN_GROUPS, findActiveDomainSubTabs } from '@/custom/shared/domainNav'
 import type { CostLedgerItem } from '@/custom/shared/costEngine'
-import i18n from '@/i18n'
+import i18n, { initI18n } from '@/i18n'
 import { costOverviewRoute } from '../route'
 import { buildOverview, purchaseDay } from '../summary'
 import CostOverviewView from '../CostOverviewView.vue'
@@ -33,10 +33,10 @@ function item(category: CostLedgerItem['category'], amountCny: number, quantity 
 const costs = [item('account', 957.40, 36), item('proxy', 198.01, 10), item('server', 103), item('domain', 14)]
 
 describe('成本总览', () => {
-  it('保留旧版和账号回本，第三页仅管理员可访问', () => {
+  it('总览在第二项，仅管理员可访问', () => {
     expect(costOverviewRoute.meta).toMatchObject({ requiresAuth: true, requiresAdmin: true })
     expect(findActiveDomainSubTabs(costOverviewRoute.path, ADMIN_DOMAIN_GROUPS).map(tab => tab.path))
-      .toEqual(['/admin/cost-analytics', '/admin/account-payback', '/admin/cost-overview', '/admin/rate-simulator'])
+      .toEqual(['/admin/cost-analytics', '/admin/cost-overview', '/admin/account-payback', '/admin/rate-simulator'])
   })
   it('仅计首购、续费和非账号支出；人民币计费不再换汇', () => {
     const result = buildOverview(snapshot([957.40, 5, 407.88]), costs, 20)
@@ -66,13 +66,25 @@ describe('成本总览', () => {
     expect(result.rows.filter(row => row.pending)).toHaveLength(1)
     expect(result.total).toBe(538.02)
   })
+  it('按每次实际支出日过滤，续费不带入早期买价，账号去重且不把累计计费当成区间收入', () => {
+    const data = snapshot([100, 10, 5, 1], 300)
+    data.entries[0].purchased_at = '2026-11-01'
+    Object.assign(data.entries[1], { account_email: '0@example.test', purchased_at: '2026-12-13T16:00:00Z' })
+    Object.assign(data.entries[2], { account_email: '0@example.test', purchased_at: '2026-12-15T15:59:59Z' })
+    data.entries[3].purchased_at = ''
+    const result = buildOverview(data, costs, 20, { startDate: '2026-12-14', endDate: '2026-12-15' })
+    expect(result).toMatchObject({ total: 330.01, accountCost: 15, extra: 315.01, accountCount: 1, entryCount: 2,
+      billed: 300, balance: null, coverage: null, warnings: [] })
+    expect(result.rows).toHaveLength(5)
+  })
   it('无成本不宣称回本或盈利，上海日期正确', () => {
     expect(buildOverview(snapshot([]), [costs[0]], 0)).toMatchObject({ total: 0, coverage: null, balance: null })
     expect(purchaseDay(costs[0].purchasedAt)).toBe('2026-12-14')
   })
 })
 
-describe('非账号支出联动', () => {
+describe('支出明细联动', () => {
+  beforeAll(initI18n)
   let view: VueWrapper
   async function render() {
     view = mount(CostOverviewView, { global: {
@@ -118,6 +130,35 @@ describe('非账号支出联动', () => {
     expect(account()).toHaveLength(0)
     expect(view.findAll('tbody tr')).toHaveLength(1)
     expect(api.createCostLedgerItem).not.toHaveBeenCalled()
+  })
+  it('日期默认不限，单日、空结果、无效范围、刷新保留和清除均联动', async () => {
+    await render()
+    const apply = async (start: string, end: string) => {
+      await view.get('.date-picker-trigger').trigger('click')
+      const fields = view.findAll('.date-picker-input')
+      await fields[0].setValue(start)
+      await fields[1].setValue(end)
+      await view.get('.date-picker-apply').trigger('click')
+    }
+    const values = () => view.findAll('.formula strong').map(el => el.text())
+    expect(values()).toEqual(['¥2,264.32', '¥1,568.29', '¥696.03'])
+    await apply('2026-12-14', '2026-12-14')
+    expect(values()).toEqual(['¥0.00', '¥198.01', '¥198.01'])
+    expect(view.findAll('tbody tr')).toHaveLength(1)
+    expect(view.find('.coverage').exists()).toBe(false)
+    await apply('2026-12-21', '2026-12-14')
+    expect(view.get('[role=alert]').text()).toContain('未变')
+    expect(values()[2]).toBe('¥198.01')
+    await apply('2026-12-15', '2026-12-20')
+    expect(values()).toEqual(['¥0.00', '¥0.00', '¥0.00'])
+    expect(view.get('tbody').text()).toContain('暂无支出')
+    await view.get('header button.inv-btn-ghost').trigger('click')
+    await flushPromises()
+    expect(values()[2]).toBe('¥0.00')
+    await view.get('[aria-label="清除支出日期范围"]').trigger('click')
+    expect(values()[2]).toBe('¥696.03')
+    expect(view.findAll('tbody tr')).toHaveLength(2)
+    expect(api.getAccountPayback).toHaveBeenCalledTimes(2)
   })
   it('预览不请求代理，新增后两表重读，不提供账号选项', async () => {
     await render()
@@ -166,7 +207,7 @@ describe('非账号支出联动', () => {
     expect(view.text()).toContain('已绑定 20 个活跃代理')
     expect(api.getAllWithCount).not.toHaveBeenCalled()
     api.fetchCostLedger.mockRejectedValue(new Error('unavailable'))
-    await view.get('header button').trigger('click')
+    await view.get('header button.inv-btn-ghost').trigger('click')
     await flushPromises()
     expect(view.find('.formula').exists()).toBe(false)
     expect(view.text()).toContain('未能完整读取')
