@@ -7,6 +7,7 @@ export interface AccountCostEntry {
   purchased_at: string
   expires_at: string | null
   plan_type: string
+  account_type: string
   group_name_snapshot: string
   rate_multiplier_snapshot: number | null
   source: string
@@ -53,6 +54,7 @@ export interface AccountCostEntryPayload {
   purchased_at: string
   expires_at?: string | null
   plan_type?: string
+  account_type?: string
   group_name_snapshot?: string
   rate_multiplier_snapshot?: number | null
   source?: string

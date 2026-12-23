@@ -27,9 +27,9 @@ type AccountCostEntry struct {
 	PurchasedAt            string   `json:"purchased_at"`
 	ExpiresAt              *string  `json:"expires_at"`
 	PlanType               string   `json:"plan_type"`
+	AccountType            string   `json:"account_type"`
 	GroupNameSnapshot      string   `json:"group_name_snapshot"`
 	RateMultiplierSnapshot *float64 `json:"rate_multiplier_snapshot"`
-	Source                 string   `json:"source"`
 	Notes                  string   `json:"notes"`
 }
 
@@ -39,9 +39,9 @@ type AccountCostEntryInput struct {
 	PurchasedAt            string   `json:"purchased_at"`
 	ExpiresAt              *string  `json:"expires_at"`
 	PlanType               string   `json:"plan_type"`
+	AccountType            string   `json:"account_type"`
 	GroupNameSnapshot      string   `json:"group_name_snapshot"`
 	RateMultiplierSnapshot *float64 `json:"rate_multiplier_snapshot"`
-	Source                 string   `json:"source"`
 	Notes                  string   `json:"notes"`
 }
 
@@ -102,13 +102,13 @@ func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostE
 	var id int64
 	err = db.QueryRowContext(ctx, `
 		INSERT INTO account_cost_ledger
-			(account_email, purchase_price_cny, purchased_at, expires_at, plan_type,
-			 group_name_snapshot, rate_multiplier_snapshot, source, notes)
-		VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), $7, NULLIF($8, ''), NULLIF($9, ''))
+			(account_email, purchase_price_cny, purchased_at, expires_at, plan_type, account_type,
+			 group_name_snapshot, rate_multiplier_snapshot, notes)
+		VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), NULLIF($7, ''), $8, NULLIF($9, ''))
 		RETURNING id`,
 		normalized.AccountEmail, normalized.PurchasePriceCNY, purchasedAt, expiresAt,
-		normalized.PlanType, normalized.GroupNameSnapshot, normalized.RateMultiplierSnapshot,
-		normalized.Source, normalized.Notes,
+		normalized.PlanType, normalized.AccountType, normalized.GroupNameSnapshot,
+		normalized.RateMultiplierSnapshot, normalized.Notes,
 	).Scan(&id)
 	if err != nil {
 		return nil, err
@@ -127,12 +127,12 @@ func UpdateAccountCostEntry(ctx context.Context, db *sql.DB, id int64, input *Ac
 	result, err := db.ExecContext(ctx, `
 		UPDATE account_cost_ledger
 		SET account_email = $2, purchase_price_cny = $3, purchased_at = $4, expires_at = $5,
-		    plan_type = NULLIF($6, ''), group_name_snapshot = NULLIF($7, ''),
-		    rate_multiplier_snapshot = $8, source = NULLIF($9, ''), notes = NULLIF($10, ''),
-		    updated_at = NOW()
+		    plan_type = NULLIF($6, ''), account_type = NULLIF($7, ''),
+		    group_name_snapshot = NULLIF($8, ''), rate_multiplier_snapshot = $9,
+		    notes = NULLIF($10, ''), updated_at = NOW()
 		WHERE id = $1`, id, normalized.AccountEmail, normalized.PurchasePriceCNY, purchasedAt, expiresAt,
-		normalized.PlanType, normalized.GroupNameSnapshot, normalized.RateMultiplierSnapshot,
-		normalized.Source, normalized.Notes)
+		normalized.PlanType, normalized.AccountType, normalized.GroupNameSnapshot,
+		normalized.RateMultiplierSnapshot, normalized.Notes)
 	if err != nil {
 		return nil, err
 	}
@@ -204,8 +204,8 @@ func parseAccountCostTime(value string) (time.Time, error) {
 func listAccountCostEntries(ctx context.Context, db *sql.DB) ([]AccountCostEntry, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT id, account_email, purchase_price_cny, purchased_at, expires_at, COALESCE(plan_type, ''),
-		       COALESCE(group_name_snapshot, ''), rate_multiplier_snapshot,
-		       COALESCE(source, ''), COALESCE(notes, '')
+		       COALESCE(account_type, ''), COALESCE(group_name_snapshot, ''), rate_multiplier_snapshot,
+		       COALESCE(notes, '')
 		FROM account_cost_ledger
 		ORDER BY purchased_at DESC, id DESC`)
 	if err != nil {
@@ -226,8 +226,8 @@ func listAccountCostEntries(ctx context.Context, db *sql.DB) ([]AccountCostEntry
 func getAccountCostEntry(ctx context.Context, db *sql.DB, id int64) (*AccountCostEntry, error) {
 	row := db.QueryRowContext(ctx, `
 		SELECT id, account_email, purchase_price_cny, purchased_at, expires_at, COALESCE(plan_type, ''),
-		       COALESCE(group_name_snapshot, ''), rate_multiplier_snapshot,
-		       COALESCE(source, ''), COALESCE(notes, '')
+		       COALESCE(account_type, ''), COALESCE(group_name_snapshot, ''), rate_multiplier_snapshot,
+		       COALESCE(notes, '')
 		FROM account_cost_ledger WHERE id = $1`, id)
 	entry, err := scanAccountCostEntry(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -245,7 +245,7 @@ func scanAccountCostEntry(scanner interface{ Scan(...any) error }) (AccountCostE
 	var purchasedAt time.Time
 	var expiresAt sql.NullTime
 	if err := scanner.Scan(&entry.ID, &entry.AccountEmail, &price, &purchasedAt, &expiresAt, &entry.PlanType,
-		&entry.GroupNameSnapshot, &rate, &entry.Source, &entry.Notes); err != nil {
+		&entry.AccountType, &entry.GroupNameSnapshot, &rate, &entry.Notes); err != nil {
 		return entry, err
 	}
 	if price.Valid {
