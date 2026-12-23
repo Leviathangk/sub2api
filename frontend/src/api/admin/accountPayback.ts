@@ -43,6 +43,7 @@ export interface AccountPaybackRow {
 export interface AccountPaybackSnapshot {
   first_purchase_supported: boolean
   preview: boolean
+  bound_proxy_count?: number
   entries: AccountCostEntry[]
   accounts: AccountPaybackRow[]
 }

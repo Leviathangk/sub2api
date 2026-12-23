@@ -1,10 +1,33 @@
 package service
 
 import (
+	"context"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 )
+
+func TestAccountPaybackBoundProxyCount(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+	mock.ExpectQuery("SELECT id, account_email").WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	mock.ExpectQuery("WITH activity AS").WillReturnRows(sqlmock.NewRows([]string{"email"}))
+	if !paybackPreview {
+		mock.ExpectQuery(`SELECT count\(DISTINCT a.proxy_id\)`).WithArgs(StatusActive).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(20))
+	}
+	snapshot, err := NewAccountPaybackSnapshot(context.Background(), db)
+	require.NoError(t, err)
+	if paybackPreview {
+		require.Nil(t, snapshot.BoundProxyCount)
+	} else {
+		require.NotNil(t, snapshot.BoundProxyCount)
+		require.Equal(t, 20, *snapshot.BoundProxyCount)
+	}
+	require.NoError(t, mock.ExpectationsWereMet())
+}
 
 func TestAccountPaybackPendingPrices(t *testing.T) {
 	input, purchase, expiry, err := normalizeAccountCostInput(&AccountCostEntryInput{AccountEmail: " A@Example.test "})

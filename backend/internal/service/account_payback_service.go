@@ -78,6 +78,7 @@ type AccountPaybackRow struct {
 type AccountPaybackSnapshot struct {
 	FirstPurchaseSupported bool                `json:"first_purchase_supported"`
 	Preview                bool                `json:"preview"`
+	BoundProxyCount        *int                `json:"bound_proxy_count,omitempty"`
 	Entries                []AccountCostEntry  `json:"entries"`
 	Accounts               []AccountPaybackRow `json:"accounts"`
 }
@@ -91,7 +92,19 @@ func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB) (*AccountPayback
 	if err != nil {
 		return nil, err
 	}
-	return &AccountPaybackSnapshot{FirstPurchaseSupported: !paybackPreview, Preview: paybackPreview, Entries: entries, Accounts: accounts}, nil
+	snapshot := &AccountPaybackSnapshot{FirstPurchaseSupported: !paybackPreview, Preview: paybackPreview, Entries: entries, Accounts: accounts}
+	// 只提供费用核对所需的计数，不传代理明细。预览库无绑定信息，未知不等于零。
+	if !paybackPreview {
+		var count int
+		err := db.QueryRowContext(ctx, `SELECT count(DISTINCT a.proxy_id)
+			FROM accounts a JOIN proxies p ON p.id = a.proxy_id
+			WHERE a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = $1
+			AND (p.expires_at IS NULL OR p.expires_at > now())`, StatusActive).Scan(&count)
+		if err == nil {
+			snapshot.BoundProxyCount = &count
+		}
+	}
+	return snapshot, nil
 }
 
 func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostEntryInput) (*AccountCostEntry, error) {
