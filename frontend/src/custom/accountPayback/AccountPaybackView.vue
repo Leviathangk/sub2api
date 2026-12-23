@@ -22,8 +22,8 @@
 
       <section class="inv-kpi-strip" aria-label="账号回本概览">
         <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>账号数</span></div><div class="inv-kpi-card-val">{{ filteredRows.length }}</div><div class="inv-kpi-card-sub">按邮箱去重</div></div>
-        <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>已录入成本</span></div><div class="inv-kpi-card-val">{{ formatCny(totalCost) }}</div><div class="inv-kpi-card-sub">待补价：{{ missingCostCount }} 个账号</div></div>
-        <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>计费金额</span></div><div class="inv-kpi-card-val">{{ formatCny(totalActualCny) }}</div><div class="inv-kpi-card-sub">用户实际计费 · 已含倍率</div></div>
+        <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>{{ purchaseRange.startDate ? '区间账号成本' : '已录入成本' }}</span></div><div class="inv-kpi-card-val">{{ formatCny(totalCost) }}</div><div class="inv-kpi-card-sub">待补价：{{ missingCostCount }} 个账号</div></div>
+        <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>累计计费金额</span></div><div class="inv-kpi-card-val">{{ formatCny(totalActualCny) }}</div><div class="inv-kpi-card-sub">用户实际计费 · 已含倍率</div></div>
         <div class="inv-kpi-card"><div class="inv-kpi-card-top"><span>已盈利账号</span></div><div class="inv-kpi-card-val" style="color: var(--inv-emerald)">{{ profitableCount }}</div><div class="inv-kpi-card-sub">已回本且收入超过成本</div></div>
       </section>
 
@@ -31,8 +31,8 @@
         <div class="inv-bento-head">
           <div class="inv-bento-title">逐账号回本明细</div>
           <div class="flex flex-wrap gap-2">
-            <div class="purchase-filter flex items-center gap-2 text-xs" role="group" aria-label="首次购入日期范围">
-              <span>首次购入</span>
+            <div class="purchase-filter flex items-center gap-2 text-xs" role="group" aria-label="买入或续费日期范围">
+              <span>买入 / 续费</span>
               <DateRangePicker :start-date="purchaseRange.startDate" :end-date="purchaseRange.endDate" @change="applyPurchaseRange" />
               <button v-if="purchaseRange.startDate || rangeError" type="button" class="text-primary-600 dark:text-primary-400"
                 aria-label="清除购入日期范围" @click="applyPurchaseRange({ startDate: '', endDate: '' })">清除</button>
@@ -46,14 +46,14 @@
         </div>
         <p v-if="rangeError" role="alert" class="text-xs text-red-500">{{ rangeError }}</p>
         <p v-if="purchaseRange.startDate" class="secondary">
-          首次购入：{{ purchaseRange.startDate }} 至 {{ purchaseRange.endDate }}（含首尾）。成本和计费按这些账号的全部历史累计。
+          {{ purchaseRange.startDate }} 至 {{ purchaseRange.endDate }}（含首尾）买入或续费的账号。只扣所选日期内的成本，计费按账号累计，包含续费前的计费。
         </p>
         <p v-if="groupFilter" class="secondary">筛选在此组计费过的账号，金额仍为账号在全部分组的合计。</p>
         <div class="inv-table-wrap">
           <table class="inv-table inv-table--compact payback-table">
             <thead>
               <tr>
-                <th>账号邮箱</th><th>账号类型</th><th>购入日期 / 到期日期</th><th>分组收益</th><th>累计成本</th>
+                <th>账号邮箱</th><th>账号类型</th><th>买入或续费日 / 到期日</th><th>分组收益</th><th>{{ purchaseRange.startDate ? '区间成本' : '累计成本' }}</th>
                 <th>计费金额 / 官方原价</th><th>账号毛利 / 回本倍数</th><th>回本状态</th><th>操作</th>
               </tr>
             </thead>
@@ -98,7 +98,7 @@
                       <button v-if="row.pending" type="button" @click="openEdit(row.pending)">补价</button>
                       <button v-else-if="row.latest" type="button" @click="openEdit(row.latest)">编辑</button>
                       <button v-else type="button" @click="openCreate(row)">录入</button>
-                      <button v-if="row.latest" type="button" @click="openCreate(row, row.latest)">续费</button>
+                      <button v-if="row.latest" type="button" @click="openCreate(row, row.renewalSource)">续费</button>
                       <button v-if="row.history.length" type="button" :aria-expanded="expanded === row.account_email"
                         @click="expanded = expanded === row.account_email ? '' : row.account_email">
                         {{ expanded === row.account_email ? '收起' : `流水 ${row.history.length}` }}
@@ -186,6 +186,7 @@ import { adminAPI } from '@/api/admin'
 import type { AccountCostEntry, AccountCostEntryPayload, AccountPaybackRow, AccountPaybackSnapshot } from '@/api/admin/accountPayback'
 import type { AdminGroup } from '@/types'
 import { attachHistory, calendarDay, expiryLabel } from './history'
+import { selectPayback } from '@/custom/shared/paybackRange'
 const snapshot = ref<AccountPaybackSnapshot>({ first_purchase_supported: false, preview: false, entries: [], accounts: [] })
 const loading = ref(false)
 const saving = ref(false)
@@ -218,11 +219,15 @@ function applyPurchaseRange({ startDate, endDate }: { startDate: string; endDate
   purchaseRange.value = { startDate, endDate }
 }
 const typeFilter = ref('')
-const rows = computed(() => attachHistory(snapshot.value.accounts, snapshot.value.entries).map(row => {
+const selected = computed(() => selectPayback(snapshot.value, purchaseRange.value))
+// 日期只改变参与核算和展示的流水，新增续费仍沿用最近一次真实记录。
+const latestByEmail = computed(() => new Map(attachHistory(snapshot.value.accounts, snapshot.value.entries)
+  .map(row => [row.account_email, row.latest])))
+const rows = computed(() => attachHistory(selected.value.accounts, selected.value.entries).map(row => {
   const platform = row.latest?.account_type?.trim().toLowerCase() || ''
   const plan = row.plan_type || row.latest?.plan_type || ''
   // 平台与套餐一起匹配，避免不同平台的同名套餐混在一起。
-  return { ...row, platform, plan, typeKey: JSON.stringify([platform, plan]) }
+  return { ...row, renewalSource: purchaseRange.value.startDate ? latestByEmail.value.get(row.account_email) : row.latest, platform, plan, typeKey: JSON.stringify([platform, plan]) }
 }))
 const statusOptions = [
   { value: 'all', label: '全部状态' },
@@ -269,11 +274,10 @@ const billedOptions = computed(() => {
 const filteredRows = computed(() => rows.value.filter(row =>
   row.account_email.toLowerCase().includes(search.value.toLowerCase()) &&
   (!typeFilter.value || row.typeKey === typeFilter.value) &&
-  (!purchaseRange.value.startDate || (row.firstDay >= purchaseRange.value.startDate && row.firstDay <= purchaseRange.value.endDate)) &&
   (statusFilter.value === 'all' || row.payback_status === statusFilter.value) &&
   (!groupFilter.value || row.group_breakdown.some(g => g.group_name === groupFilter.value))
 ))
-const totalCost = computed(() => filteredRows.value.reduce((sum, row) => sum + (row.cost_cny || 0), 0))
+const totalCost = computed(() => filteredRows.value.reduce((sum, row) => sum + Math.round((row.cost_cny ?? 0) * 10000), 0) / 10000)
 const totalActualCny = computed(() => filteredRows.value.reduce((sum, row) => sum + row.actual_cny, 0))
 const missingCostCount = computed(() => filteredRows.value.filter((row) => !row.cost_complete).length)
 const profitableCount = computed(() => filteredRows.value.filter((row) => row.payback_status === 'profitable').length)

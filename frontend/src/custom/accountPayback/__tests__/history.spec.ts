@@ -54,13 +54,13 @@ describe('账号回本', () => {
     expect(attachHistory([account], [])[0].expiry).toBe('—')
   })
 
-  it('首购范围含两端，续费不改变归属；空结果、无日期与清除均联动', async () => {
+  it('买入和续费含首尾，范围外成本不计，清除恢复全历史', async () => {
     const accounts = ['early', 'start', 'end', 'unknown'].map((name, index) => ({
       ...account, account_email: `${name}@example.test`, actual_cny: 10 + index,
       cost_cny: index + 1, payback_status: 'profitable', cost_complete: true,
     }))
     const purchase = (index: number, purchased_at: string, id: number) => ({
-      ...entry, account_email: accounts[index].account_email, purchased_at, id,
+      ...entry, account_email: accounts[index].account_email, purchased_at, id, purchase_price_cny: id,
     })
     api.getAccountPayback.mockResolvedValue({ accounts, entries: [
       purchase(0, '2026-12-14', 1), purchase(0, '2026-12-16', 2),
@@ -79,16 +79,21 @@ describe('账号回本', () => {
     }
     expect(totals()[0]).toBe('4')
     await apply('2026-12-15', '2026-12-17')
-    expect(totals()).toEqual(['2', '¥5.00', '¥23.00', '2'])
-    expect(view.findAll('.account-row').map(row => row.get('td span.font-medium').text())).toEqual(['start@example.test', 'end@example.test'])
+    expect(totals()).toEqual(['3', '¥10.00', '¥33.00', '3'])
+    expect(view.findAll('.account-row').map(row => row.get('td span.font-medium').text())).toEqual(['early@example.test', 'start@example.test', 'end@example.test'])
     await apply('2026-12-17', '2026-12-15')
     expect(view.get('[role=alert]').text()).toContain('当前筛选未变')
-    expect(totals()[0]).toBe('2')
+    expect(totals()[0]).toBe('3')
     await apply('2026-12-15', '')
-    expect(totals()[0]).toBe('2')
+    expect(totals()[0]).toBe('3')
     await apply('2026-12-16', '2026-12-16')
     await view.get('header button').trigger('click')
     await flushPromises()
+    expect(totals()).toEqual(['1', '¥2.00', '¥10.00', '1'])
+    expect(view.get('.account-row').text()).toContain('2026-12-16')
+    expect(view.get('.account-row').text()).toContain('¥8.00')
+    expect(view.get('.account-row').text()).toContain('5.00x')
+    await apply('2026-12-18', '2026-12-20')
     expect(totals()[0]).toBe('0')
     await view.get('[aria-label="清除购入日期范围"]').trigger('click')
     expect(totals()).toEqual(['4', '¥10.00', '¥46.00', '4'])
