@@ -581,6 +581,20 @@ export function evaluateLedgerWithTelemetry(
     }
   })
 
+  return summarizeLedger(rows, { fx, runtimeHours, totalCashCny, accountCashCny, accruedCostCny, totalOfficialUsd, totalBilledCny })
+}
+
+/** 复用汇总公式；已有逐号实际用量的页面不再经过窗口权重分摊。 */
+export function summarizeLedger<T extends EvaluatedBatchRow>(rows: T[], totals: {
+  fx: number
+  runtimeHours: number
+  totalCashCny: number
+  accountCashCny: number
+  accruedCostCny: number
+  totalOfficialUsd: number
+  totalBilledCny: number
+}): Omit<EvaluatedLedgerReport, 'rows'> & { rows: T[] } {
+  const { fx, runtimeHours, totalCashCny, accountCashCny, accruedCostCny, totalOfficialUsd, totalBilledCny } = totals
   const infraCashCny = Number((totalCashCny - accountCashCny).toFixed(2))
   const cashUnitCnyPerUsd =
     totalOfficialUsd > 0 ? Number((totalCashCny / totalOfficialUsd).toFixed(3)) : 0

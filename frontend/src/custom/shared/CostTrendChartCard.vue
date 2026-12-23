@@ -487,6 +487,7 @@ const fetchedAllTime = ref<{ total_cost: number; total_actual_cost: number; upti
 )
 
 onMounted(async () => {
+  if (props.evaluatedReport) return
   void ensureCostLedgerLoaded().catch(() => {
     // 台账加载失败时保持当前图表可用
   })
