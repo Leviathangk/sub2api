@@ -1,16 +1,44 @@
-import type { AccountCostEntry, AccountPaybackRow } from '@/api/admin/accountPayback'
+import type { AccountCostEntry, AccountLifecycle, AccountPaybackRow, LifecycleHandling } from '@/api/admin/accountPayback'
 import { calendarDay } from '@/custom/shared/accountHistory'
 
+export { calendarDay }
+
 export const reasons = [
-  { value: 'revoked', label: '授权无法恢复' },
+  { value: 'revoked', label: '授权撤销' },
   { value: 'blocked', label: '确认封禁' },
   { value: 'retired', label: '主动停用' },
   { value: 'other', label: '其他原因' },
 ]
 export const reasonLabel = (code: string) => reasons.find(r => r.value === code)?.label ?? '未记录'
+
+export const handlingLabels: Record<LifecycleHandling, string> = {
+  manual: '待人工恢复',
+  pending: '待下架',
+  recovering: '恢复中',
+  retry: '等待重试',
+  offboarded: '已下架',
+  active: '正常运营',
+  paused: '已暂停',
+  relisting: '重新上架中',
+}
+
+export const handlingOptions: Array<{ value: string; label: string }> = [
+  { value: '', label: '全部处理状态' },
+  ...Object.entries(handlingLabels).map(([value, label]) => ({ value, label })),
+]
+
 export const lifecycleOptions = ['正常', '异常', '暂停', '已无效', '已到期', '已删除', '未匹配', '同邮箱多号']
   .map(value => ({ value, label: value }))
 lifecycleOptions.unshift({ value: '', label: '全部生命周期' })
+
+export function hasNewLifecycle(life?: AccountLifecycle) {
+  return life?.handling !== undefined
+}
+
+export function handlingState(row: AccountPaybackRow): LifecycleHandling | '' {
+  if (row.lifecycle?.handling) return row.lifecycle.handling
+  return ''
+}
 
 export function lifecycleState(row: AccountPaybackRow, latest?: AccountCostEntry, today = calendarDay(new Date().toISOString())) {
   const life = row.lifecycle
@@ -21,6 +49,28 @@ export function lifecycleState(row: AccountPaybackRow, latest?: AccountCostEntry
   if (life?.expired || row.account_status === 'expired' || (latest?.expires_at && calendarDay(latest.expires_at) < today)) return '已到期'
   if (row.account_status === 'error') return '异常'
   return row.account_status === 'active' && row.schedulable ? '正常' : '暂停'
+}
+
+export function faultLabel(life?: AccountLifecycle) {
+  if (!life) return '暂无故障记录'
+  if (life.fault_code === 'revoked') return '401 · Token revoked'
+  if (life.fault_code === '401') return '401 · 原因待核'
+  return '无本轮授权故障'
+}
+
+export function recoveryLabel(life?: AccountLifecycle) {
+  if (!life) return '暂无刷新记录'
+  const labels: Record<string, string> = {
+    missing_login: '缺少登录资料', needs_auth: '待补授权', unknown: '原因待核', transient: '临时故障',
+    exhausted: '无法自动恢复', retired: '人工提请', retry_requested: '已请求重试', relisting: '重新核验中',
+  }
+  const attempts = (life.round_502_count ?? 0) > 0 ? `刷新 502 ×${life.round_502_count}` : '暂无刷新记录'
+  const result = labels[life.outcome || '']
+  return result ? `${attempts} · ${result}` : attempts
+}
+
+export function handlingLabel(value?: string) {
+  return value ? handlingLabels[value as LifecycleHandling] || value : '旧版状态'
 }
 
 export function survivalDays(firstDay: string, end?: string | null) {

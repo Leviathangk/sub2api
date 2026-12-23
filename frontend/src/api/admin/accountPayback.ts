@@ -22,6 +22,23 @@ export interface AccountPaybackGroup {
   actual_cny: number
 }
 
+export type LifecycleHandling = 'manual' | 'pending' | 'recovering' | 'retry' | 'offboarded' | 'active' | 'paused' | 'relisting'
+export type LifecycleFaultCode = 'revoked' | '401' | ''
+export type LifecycleOutcome = string
+export type LifecycleAction = 'propose' | 'invalidate' | 'retry' | 'release' | 'undo' | 'relist' | 'recheck'
+
+export interface LifecycleChangePayloadBase {
+  reason: string
+  email: string
+  revision: number
+  status: string
+  schedulable: boolean
+  binding_version: string
+}
+export type LifecycleChangePayload =
+  | (LifecycleChangePayloadBase & { action: 'relist'; proxy_id: number })
+  | (LifecycleChangePayloadBase & { action: Exclude<LifecycleAction, 'relist'>; proxy_id?: number | null })
+
 export interface AccountLifecycle {
   account_id: number
   revision: number
@@ -35,6 +52,21 @@ export interface AccountLifecycle {
   last_error_at: string | null
   invalidated_at: string | null
   invalid_reason: string
+  /** 新版生命周期字段；旧接口缺失时页面只按旧停用状态展示。 */
+  incident_id?: number
+  fault_code?: LifecycleFaultCode
+  handling?: LifecycleHandling
+  round_502_count?: number
+  last_refresh_at?: string | null
+  fault_at?: string | null
+  outcome?: LifecycleOutcome
+  proxy_id?: number | null
+  proxy_label?: string
+  proxy_used?: number
+  binding_version?: string
+  group_ids?: number[]
+  cache_pending?: boolean
+  has_shadows?: boolean
 }
 
 export interface AccountPaybackRow {
@@ -61,6 +93,7 @@ export interface AccountPaybackSnapshot {
   preview: boolean
   snapshot_day?: string
   bound_proxy_count?: number
+  relist_proxies?: Array<{ id: number; label: string; used: number }>
   entries: AccountCostEntry[]
   accounts: AccountPaybackRow[]
 }
@@ -96,10 +129,8 @@ export async function deleteAccountCost(id: number): Promise<void> {
   await apiClient.delete(`/admin/cost-ledger/account-payback/costs/${id}`)
 }
 
-export async function changeLifecycle(id: number, payload: {
-  action: 'invalidate' | 'undo'; reason: string; email: string; revision: number; status: string; schedulable: boolean
-}) {
-  const { data } = await apiClient.put<{ cache_pending: boolean }>(`/admin/cost-ledger/account-payback/accounts/${id}/lifecycle`, payload)
+export async function changeLifecycle(id: number, payload: LifecycleChangePayload) {
+  const { data } = await apiClient.put<{ cache_pending: boolean; released?: number }>(`/admin/cost-ledger/account-payback/accounts/${id}/lifecycle`, payload)
   return data
 }
 
