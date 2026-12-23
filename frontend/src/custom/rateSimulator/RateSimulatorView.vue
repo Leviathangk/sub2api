@@ -28,9 +28,21 @@
               <label for="weeks">使用周数<span v-if="result"> · {{ form.weeks * 7 }} 天</span></label>
               <input id="weeks" v-model.number="form.weeks" name="weeks" type="number" class="input" min="1" step="1" />
             </div>
+            <div class="quota-input">
+              <div class="flex items-baseline justify-between gap-1">
+                <label for="weekly-quota">每周额度（$）</label>
+                <button v-if="defaultQuota != null && quota !== defaultQuota" type="button" class="link text-xs" @click="quota = defaultQuota">恢复默认</button>
+              </div>
+              <input id="weekly-quota" v-model.number="quota" name="weeklyQuota" type="number" class="input" min="0.0001" step="any"
+                placeholder="填写官方价等值" aria-describedby="quota-help" :aria-invalid="invalidQuota" />
+            </div>
           </div>
+          <p id="quota-help" class="hint">
+            每周额度只影响满额预估。{{ defaultQuota == null ? '该套餐暂无默认估值，可手填。' : `套餐估值 ${formatUsd(defaultQuota)} / 周。` }}
+            <span v-if="invalidQuota" role="alert" class="negative">请填写大于 0 的每周额度。</span>
+          </p>
         </section>
-        <p v-if="!sample && !fullWeekEstimates.has(typeKey)" class="hint">缺少有效的观察期或满额估值，暂时无法试算。</p>
+        <p v-if="!sample && !validQuota" class="hint">暂无历史样本，填写每周额度后可单独试算满额收益。</p>
         <p v-else-if="!result" role="alert" class="negative">买价和倍率请填正数，使用周数请填正整数。</p>
         <template v-else>
           <section class="comparison" aria-label="单号试算结果" aria-live="polite">
@@ -50,9 +62,9 @@
                   截至 {{ asOf }} · {{ sample.count }} 个同类型账号 · 每号观察 {{ sample.shortest }}{{ sample.shortest === sample.longest ? '' : `–${sample.longest}` }} 天。
                   <span v-if="sample.short || sample.count < 5">{{ sample.short ? '观察不足一周' : '样本少于 5 个' }}，仅供参考。</span>
                 </p>
-                <p v-else class="hint">假设每周用满。额度按历史请求结构折算，不是官方固定上限。</p>
+                <p v-else class="hint">{{ quota === defaultQuota ? '按套餐估值' : '按手填额度' }}假设每周用满，不是官方固定上限。</p>
               </template>
-              <p v-else class="hint">{{ scenario.key === 'full' ? '此套餐暂无可靠的周额度估值。' : '缺少有效观察期，暂无历史估算。' }}</p>
+              <p v-else class="hint">{{ scenario.key === 'full' ? '填写有效的每周额度后即可估算。' : '缺少有效观察期，暂无历史估算。' }}</p>
             </article>
           </section>
           <section class="inv-bento-card">
@@ -126,7 +138,11 @@ const options = computed(() => {
 })
 const typed = computed(() => samples.value.filter(s => s.key === typeKey.value))
 const sample = computed(() => weeklySample(typed.value, asOf.value))
-const result = computed(() => simulate(sample.value, form, typeKey.value))
+const defaultQuota = computed(() => fullWeekEstimates.get(typeKey.value)?.weekly)
+const quota = ref<number | ''>('')
+const validQuota = computed(() => typeof quota.value === 'number' && Number.isFinite(quota.value) && quota.value > 0)
+const invalidQuota = computed(() => !validQuota.value && (quota.value !== '' || defaultQuota.value != null))
+const result = computed(() => simulate(sample.value, form, typeKey.value, quota.value))
 const modes = ['historical', 'full'] as const
 const scenarios = computed(() => modes.map(key => ({
   key, title: key === 'historical' ? '历史用量预估' : '满额收益预估', data: result.value?.current[key],
@@ -135,6 +151,7 @@ const scenarios = computed(() => modes.map(key => ({
 function changeType(value: unknown) {
   if (typeof value !== 'string' || value === typeKey.value) return
   typeKey.value = value
+  quota.value = defaultQuota.value ?? ''
   const latest = typed.value[0]?.day
   form.price = referencePrice(typed.value.filter(row => row.day === latest)) ?? 0
 }
@@ -164,7 +181,7 @@ onMounted(load)
 .simulator { color: var(--inv-ink); font-variant-numeric: tabular-nums; font-size: .84rem; }
 .simulator > * { flex-shrink: 0; min-width: 0; }
 .controls { gap: .85rem; }
-.inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.inputs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
 .inputs label, .hint { font-size: .78rem; color: var(--inv-muted); line-height: 1.65; }
 .inputs label { display: block; margin-bottom: .3rem; }
 .inputs input { width: 100%; min-width: 0; font-size: .875rem; }
@@ -189,5 +206,6 @@ onMounted(load)
 .inv-table .chosen { background: var(--inv-accent-soft); }
 .inv-table small { color: var(--inv-muted); margin-left: .5rem; }
 summary { cursor: pointer; margin-top: .3rem; }
-@media (max-width: 900px) { .comparison { grid-template-columns: 1fr; } .inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1250px) { .inputs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .quota-input { grid-column: 1 / -1; } .comparison { grid-template-columns: 1fr; } .inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

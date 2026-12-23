@@ -92,14 +92,17 @@ function project(weekly: number, { price, weeks }: Inputs, multiplier: number) {
   }
 }
 
-export function simulate(sample: ReturnType<typeof weeklySample>, input: Inputs, typeKey: string) {
+export function simulate(
+  sample: ReturnType<typeof weeklySample>, input: Inputs, typeKey: string,
+  weeklyQuota: number | '' | undefined = fullWeekEstimates.get(typeKey)?.weekly,
+) {
   const { price, rate, weeks } = input
-  const quota = fullWeekEstimates.get(typeKey)
+  const quota = typeof weeklyQuota === 'number' && Number.isFinite(weeklyQuota) && weeklyQuota > 0 ? weeklyQuota : null
   if ((!sample && !quota) || ![price, rate, weeks].every(Number.isFinite) || price <= 0 || rate <= 0 ||
       !Number.isSafeInteger(weeks) || weeks < 1) return null
   function evaluate(multiplier: number) {
     const historical = sample ? project(sample.mean, input, multiplier) : null
-    const full = quota ? project(quota.weekly, input, multiplier) : null
+    const full = quota ? project(quota, input, multiplier) : null
     const paid = sample?.values.filter(value => value * weeks * multiplier + 1e-10 >= price).length
     return { multiplier, historical, full, paid }
   }

@@ -87,7 +87,16 @@ describe('倍率试算', () => {
     expect(simulate(weekly, form, 'other:plus')!.current.full).toBeNull()
     expect(simulate(weekly, form, 'openai:pro')!.current.full).toBeNull()
   })
-  it('只有账号类型、买价、倍率和周数，默认四周，修改输入不请求后端', async () => {
+  it('允许未知套餐手填周额度，无效值不沿用旧估值，不影响历史', () => {
+    const weekly = weeklySample([sample(70)], '2026-12-16')
+    expect(simulate(null, form, 'other:plan', 250)!.current.full!.profit).toBe(290)
+    for (const value of ['', -1, 0, Infinity, NaN] as const) {
+      const result = simulate(weekly, form, 'openai:plus', value)!
+      expect(result.current.full).toBeNull()
+      expect(result.current.historical!.billed).toBe(84)
+    }
+  })
+  it('额度默认跟随套餐，手填后只联动满额卡片和倍率表，支持恢复', async () => {
     expect(rateSimulatorRoute.meta).toMatchObject({ requiresAuth: true, requiresAdmin: true })
     vi.mocked(getAccountPayback).mockResolvedValue(snapshot())
     const view = mount(RateSimulatorView, { global: {
@@ -95,11 +104,23 @@ describe('倍率试算', () => {
     } })
     await flushPromises()
     const cards = (mode = 'historical') => view.findAll(`.${mode} .metrics strong`).map(el => el.text())
-    expect(view.findAll('.controls input').map(input => input.attributes('name'))).toEqual(['price', 'rate', 'weeks'])
+    expect(view.findAll('.controls input').map(input => input.attributes('name'))).toEqual(['price', 'rate', 'weeks', 'weeklyQuota'])
     expect(view.get('[aria-label="账号类型"]').text()).toContain('Plus')
     expect(view.get('.inputs').text()).toContain('28 天')
     expect(cards()).toEqual(['+¥50.00', '¥60.00', '0.05x', '4.7 天'])
     expect(cards('full')).toEqual(['+¥371.60', '¥381.60', '0.0079x', '0.7 天'])
+    const quota = view.get<HTMLInputElement>('[name=weeklyQuota]')
+    expect(quota.element.value).toBe('318')
+    await quota.setValue(250)
+    expect(cards('full')).toEqual(['+¥290.00', '¥300.00', '0.01x', '0.9 天'])
+    expect(cards()[0]).toBe('+¥50.00')
+    expect(view.get('.chosen').text()).toContain('+¥290.00')
+    await quota.setValue('')
+    expect(cards('full')).toHaveLength(0)
+    expect(cards()[0]).toBe('+¥50.00')
+    await view.get('.quota-input button').trigger('click')
+    expect(quota.element.value).toBe('318')
+    expect(cards('full')[0]).toBe('+¥371.60')
     await view.get('[name=weeks]').setValue(1)
     await view.get('[name=price]').setValue(9)
     expect(cards()[0]).toBe('+¥6.00')
