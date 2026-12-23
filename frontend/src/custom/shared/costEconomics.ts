@@ -87,6 +87,7 @@ export function buildBreakEvenTrajectory(params: {
 }): BreakEvenAnalysis {
   const fx = params.ledger.fxCnyPerUsd || DEFAULT_FX_CNY_PER_USD
   const mult = params.sellMultiplier ?? DEFAULT_SELL_MULTIPLIER
+  const currentRevenueCny = params.report.totalBilledCny
   const totalCash = params.report.totalCashCny
   const runtimeHours = Math.max(12, params.report.runtimeHours || 59)
 
@@ -214,7 +215,9 @@ export function buildBreakEvenTrajectory(params: {
   for (let i = 0; i <= histNodes; i += 1) {
     const h = Number(((i / histNodes) * runtimeHours).toFixed(1))
     const cumOfficial = Number(((rawWeights[i] / maxWeight) * totalOfficialActual).toFixed(2))
-    const cumRev = Number((cumOfficial * mult * fx).toFixed(2))
+    const cumRev = i === histNodes
+      ? currentRevenueCny
+      : Number(((rawWeights[i] / maxWeight) * currentRevenueCny).toFixed(2))
     const cashCapEx = i === histNodes ? totalCash : cashCostAtHour(h)
     const accrued = Number(
       Math.min(
@@ -241,7 +244,7 @@ export function buildBreakEvenTrajectory(params: {
 
   // 3) 外推未来 48 小时（+2d，8 个 6h 步长）营收置信带，兼顾前期阶梯回本细节与短期趋势外推清晰度
   const hourlyOfficialRate = totalOfficialActual / runtimeHours
-  const hourlyRevRateCny = hourlyOfficialRate * mult * fx
+  const hourlyRevRateCny = hourlyOfficialRate * mult
   const forecastHorizonHours = 48
   const forecastSteps = 8
 
@@ -249,7 +252,7 @@ export function buildBreakEvenTrajectory(params: {
     const dtH = (k / forecastSteps) * forecastHorizonHours
     const h = Number((runtimeHours + dtH).toFixed(1))
     const projOfficial = totalOfficialActual + hourlyOfficialRate * dtH
-    const projRev = Number((projOfficial * mult * fx).toFixed(2))
+    const projRev = Number((currentRevenueCny + hourlyRevRateCny * dtH).toFixed(2))
     const spread = hourlyRevRateCny * Math.sqrt(dtH) * 1.9
     const projAccrued = Number(
       (params.report.accruedCostCny + hourlyAccruedRateCny * dtH).toFixed(2),
@@ -266,7 +269,7 @@ export function buildBreakEvenTrajectory(params: {
       cumulativeAccruedCostCny: projAccrued,
       cumulativeRevenueCny: projRev,
       revenueUpperCny: Number((projRev + spread).toFixed(2)),
-      revenueLowerCny: Number(Math.max(totalOfficialActual * mult * fx, projRev - spread).toFixed(2)),
+      revenueLowerCny: Number(Math.max(currentRevenueCny, projRev - spread).toFixed(2)),
       netCashProfitCny: Number((projRev - totalCash).toFixed(2)),
       cumulativeOfficialUsd: Number(projOfficial.toFixed(2)),
     })
@@ -293,8 +296,7 @@ export function buildBreakEvenTrajectory(params: {
     breakEvenIsProjected = p1.isForecast && p0.netCashProfitCny < 0 && p0.elapsedHours >= runtimeHours
   } else if (lastNegativeIdx === points.length - 1 && hourlyRevRateCny > 0) {
     // 尚未在 +7d 内回本，解析外推
-    const currentRev = totalOfficialActual * mult * fx
-    const remainingToRecover = Math.max(0, totalCash - currentRev)
+    const remainingToRecover = Math.max(0, totalCash - currentRevenueCny)
     breakEvenHoursCash = Number((runtimeHours + remainingToRecover / hourlyRevRateCny).toFixed(1))
     breakEvenIsProjected = true
   } else if (points[0] && points[0].netCashProfitCny >= 0) {
@@ -302,8 +304,7 @@ export function buildBreakEvenTrajectory(params: {
   }
 
   const breakEvenOfficialUsd =
-    mult * fx > 0 ? Number((totalCash / (mult * fx)).toFixed(2)) : 0
-  const currentRevenueCny = Number((totalOfficialActual * mult * fx).toFixed(2))
+    mult > 0 ? Number((totalCash / mult).toFixed(2)) : 0
   const dailyRevenueRunRateCny = Number((hourlyRevRateCny * 24).toFixed(2))
   const dailyAccruedCostRunRateCny = Number((hourlyAccruedRateCny * 24).toFixed(2))
   const monthlyFixedAndVarCostCny = Math.max(totalCash, dailyAccruedCostRunRateCny * 30)
@@ -388,7 +389,7 @@ export function buildUnitCostWaterfall(params: {
   const s3 = Number((s2 + attritionDelta).toFixed(3))
   const s4 = Number((s3 + infraDelta).toFixed(3))
 
-  const unitRevenue = Number((mult * fx).toFixed(3))
+  const unitRevenue = Number(mult.toFixed(3))
   const netMargin = Number((unitRevenue - s4).toFixed(3))
 
   return [
@@ -454,11 +455,11 @@ export function buildUnitCostWaterfall(params: {
     },
     {
       key: 'billed_rev',
-      label: '计费金额折算',
+      label: '每 $1 官方原价的计费金额',
       sublabel: `${(mult * 1).toFixed(2)}x 倍率`,
       kind: 'revenue',
       startCny: 0,
-      endCny: Math.max(0.01, unitRevenue),
+      endCny: unitRevenue,
       deltaCny: unitRevenue,
       tone: netMargin >= 0 ? 'emerald' : 'rose',
     },
@@ -654,7 +655,7 @@ export function buildProfitabilityPhaseMatrix(
     const bePrice =
       mode === 'seat_monthly'
         ? Number((effectiveCostCny / seats).toFixed(0))
-        : Number((effectiveCostCny / Math.max(1, sim.monthlyOfficialUsd * baseInput.fxCnyPerUsd)).toFixed(4))
+        : Number((effectiveCostCny / Math.max(1, sim.monthlyOfficialUsd)).toFixed(4))
 
     breakEvenFrontier.push({
       cacheHitPct: cachePct,
@@ -666,7 +667,7 @@ export function buildProfitabilityPhaseMatrix(
       const revenueCny =
         mode === 'seat_monthly'
           ? seats * col.value
-          : Number((sim.monthlyOfficialUsd * col.value * baseInput.fxCnyPerUsd).toFixed(2))
+          : Number((sim.monthlyOfficialUsd * col.value).toFixed(2))
 
       const profitCny = Number((revenueCny - effectiveCostCny).toFixed(0))
       const marginPct =

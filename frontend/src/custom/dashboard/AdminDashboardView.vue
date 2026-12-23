@@ -182,7 +182,7 @@
                 what="展示所选周期内每小时（或每日）的总 Token 吞吐结构，以及「官方原价 (1.000x)」「官方订阅等效」「计费金额」与「摊销成本」四线对比。"
                 :how="[
                   '「Token 用量」视图：深蓝柱段为新输入与生成输出，浅蓝柱段为缓存命中读取流量；',
-                  '「成本与基准 ($/¥)」视图：灰虚线为官方原价，蓝实线为计费金额，绿虚线为直购官方 Coding Plan 等效成本，底部琥珀实线为平台摊销成本。',
+                  '「成本与基准 ($/¥)」视图：灰虚线为官方原价，蓝实线为人民币计费金额（按美元轴等值定位），绿虚线为直购官方 Coding Plan 等效成本，底部琥珀实线为平台摊销成本。',
                 ]"
               />
               <span class="hidden xl:inline text-xs font-normal ml-1" style="color: var(--inv-muted)">
@@ -249,7 +249,7 @@
                 </span>
                 <span>
                   计费金额
-                  <strong style="color: var(--inv-accent)">{{ formatUsd(activeTrendPoint.billedUsd) }}</strong>
+                  <strong style="color: var(--inv-accent)">{{ formatCny(activeTrendPoint.billedCny) }}</strong>
                 </span>
                 <span>
                   订阅等效
@@ -295,7 +295,7 @@
               </span>
               <span class="inline-flex items-center gap-1">
                 <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
-                <span>计费金额 ($)</span>
+                <span>计费金额 (¥)</span>
               </span>
               <span class="inline-flex items-center gap-1">
                 <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-emerald)"></span>
@@ -961,7 +961,7 @@ const fluid5h = computed(() =>
 const ledgerReport = computed(() =>
   evaluateLedgerWithTelemetry(ledgerStore.value, {
     totalOfficialUsd: stats.value?.total_cost ?? 0,
-    totalBilledUsd: stats.value?.total_actual_cost ?? 0,
+    totalBilledCny: stats.value?.total_actual_cost ?? 0,
     accounts: accounts.value,
     usageMap: usageByAccountId.value,
   }),
@@ -1061,7 +1061,7 @@ const trafficGeom = computed(() => {
         (d.cache_creation_tokens || 0),
   )
   const maxTokens = Math.max(1, ...totals)
-  const maxCost = Math.max(0.5, ...list.map((d) => Math.max(d.cost || 0, d.actual_cost || 0))) * 1.08
+  const maxCost = Math.max(0.5, ...list.map((d) => Math.max(d.cost || 0, (d.actual_cost || 0) / fx))) * 1.08
   const maxReqs = Math.max(1, ...list.map((d) => d.requests || 0))
 
   const slotW = plotW / list.length
@@ -1078,7 +1078,7 @@ const trafficGeom = computed(() => {
     const hFresh = (freshTokens / maxTokens) * plotH
 
     const stdUsd = Math.max(0, d.cost || 0)
-    const billedUsd = Math.max(0, d.actual_cost || 0)
+    const billedCny = Math.max(0, d.actual_cost || 0)
     const subUsd = stdUsd * subRate
     const cashCny = stdUsd * unitCny
     const cashUsdEquiv = cashCny / fx
@@ -1087,7 +1087,7 @@ const trafficGeom = computed(() => {
     const yCacheTop = bottom - hCache
     const yCost = bottom - (stdUsd / maxCost) * plotH
     const ySub = bottom - (subUsd / maxCost) * plotH
-    const yBilled = bottom - (billedUsd / maxCost) * plotH
+    const yBilled = bottom - (billedCny / (maxCost * fx)) * plotH
     const yCash = bottom - (cashUsdEquiv / maxCost) * plotH
     const yReq = bottom - ((d.requests || 0) / maxReqs) * (plotH * 0.82)
     const cachePct = computeCacheHitPct(d.cache_read_tokens, d.input_tokens)
@@ -1096,7 +1096,7 @@ const trafficGeom = computed(() => {
       idx: i,
       x,
       totalTokens,
-      billedUsd,
+      billedCny,
       subUsd,
       cashCny,
       hCache,

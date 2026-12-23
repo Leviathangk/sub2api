@@ -7,7 +7,7 @@
           title="成本与官方 Coding Plan 订阅基准对比趋势"
           what="在同一比例尺上对比所选时间段内的「官方原价 (1.00x)」「官方 Coding Plan 订阅等效成本」「计费金额」与「平台摊销成本」，直观评估平台底层成本效率。"
           :how="[
-            '分时成本对比：左轴美元 ($) 与右轴人民币 (¥) 按台账汇率严格等值对齐，四条曲线可直接比高低；',
+            '分时成本对比：左轴为官方美元基准，右轴为人民币计费与摊销。汇率仅用于对齐坐标轴，不调整用户计费；',
             '订阅等效基准：右上角可切换对标 OpenAI 官方全系任一 Coding Plan（Go / Plus / Business / Pro 100 / Biz Premium / Pro 200 / Pro 500），按常规研发单人利用率折算同等产出的直购订阅等效成本；',
             '累计成本对比：从区间起点累加各项成本与计费金额；',
             '单位成本与缓存命中率：左轴为每产出 $1 官方原价的平台单位成本 (¥/$1)，右轴为当期缓存命中率 (%)。',
@@ -19,7 +19,7 @@
           style="color: var(--inv-muted)"
         >
           区间合计：官方原价 {{ formatUsd(summaryTotals.officialUsd, 2) }} · 计费金额
-          {{ formatUsd(summaryTotals.billedUsd, 2) }} · 摊销成本 ≈ {{ formatCny(summaryTotals.amortizedCny, 2) }}
+          {{ formatCny(summaryTotals.billedCny, 2) }} · 摊销成本 ≈ {{ formatCny(summaryTotals.amortizedCny, 2) }}
         </span>
       </div>
 
@@ -76,7 +76,7 @@
           </span>
           <span>
             计费金额
-            <strong style="color: var(--inv-accent)">{{ formatUsd(activeRow.billedUsd, 2) }}</strong>
+            <strong style="color: var(--inv-accent)">{{ formatCny(activeRow.billedCny, 2) }}</strong>
           </span>
           <span>
             {{ planBenchmark.label }} 等效
@@ -103,10 +103,7 @@
           </span>
           <span>
             累计计费金额
-            <strong style="color: var(--inv-accent)">{{ formatUsd(activeRow.cumBilledUsd, 2) }}</strong>
-            <span class="text-[10.5px]" style="color: var(--inv-faint)">
-              (≈ {{ formatCny(activeRow.cumBilledUsd * fxRate, 0) }})
-            </span>
+            <strong style="color: var(--inv-accent)">{{ formatCny(activeRow.cumBilledCny, 2) }}</strong>
           </span>
           <span>
             累计订阅等效
@@ -152,7 +149,7 @@
           </span>
           <span class="inline-flex items-center gap-1">
             <span class="inline-block h-0.5 w-3" style="background: var(--inv-accent)"></span>
-            <span>计费金额 ($ 左轴)</span>
+            <span>计费金额 (¥ 右轴)</span>
           </span>
           <span class="inline-flex items-center gap-1">
             <span class="inline-block h-0.5 w-3 border-t border-dashed" style="border-color: var(--inv-emerald)"></span>
@@ -517,7 +514,7 @@ const ledgerReport = computed(() => {
   const src = props.allTimeStats?.total_cost ? props.allTimeStats : fetchedAllTime.value
   return evaluateLedgerWithTelemetry(costLedgerState.data, {
     totalOfficialUsd: src?.total_cost ?? 0,
-    totalBilledUsd: src?.total_actual_cost ?? 0,
+    totalBilledCny: src?.total_actual_cost ?? 0,
     uptimeSeconds: src?.uptime,
   })
 })
@@ -572,19 +569,19 @@ function formatBucketLabel(raw: string, short = false): string {
 
 const summaryTotals = computed(() => {
   let officialUsd = 0
-  let billedUsd = 0
+  let billedCny = 0
   let amortizedCny = 0
   for (const p of props.trendData) {
     const std = Math.max(0, p.cost || 0)
     const bil = Math.max(0, p.actual_cost || 0)
     officialUsd += std
-    billedUsd += bil
+    billedCny += bil
     amortizedCny += std * baseUnitCny.value
   }
   return {
     count: props.trendData.length,
     officialUsd,
-    billedUsd,
+    billedCny,
     amortizedCny,
   }
 })
@@ -638,7 +635,7 @@ const geom = computed(() => {
 
   const rawRows = pts.map((p, idx) => {
     const officialUsd = Math.max(0, p.cost || 0)
-    const billedUsd = Math.max(0, p.actual_cost || 0)
+    const billedCny = Math.max(0, p.actual_cost || 0)
     const subEquivUsd = officialUsd * subRate
     const promptTokens =
       (p.input_tokens || 0) + (p.cache_read_tokens || 0) + (p.cache_creation_tokens || 0)
@@ -650,7 +647,7 @@ const geom = computed(() => {
     const amortizedUsdEquiv = amortizedCny / fx
 
     cumOff += officialUsd
-    cumBil += billedUsd
+    cumBil += billedCny
     cumSub += subEquivUsd
     cumHold += holdingPerBucketCny
 
@@ -668,12 +665,12 @@ const geom = computed(() => {
       labelFull: formatBucketLabel(p.date, false),
       requests: p.requests || 0,
       officialUsd,
-      billedUsd,
+      billedCny,
       subEquivUsd,
       amortizedCny,
       amortizedUsdEquiv,
       cumOfficialUsd: cumOff,
-      cumBilledUsd: cumBil,
+      cumBilledCny: cumBil,
       cumSubEquivUsd: cumSub,
       cumHoldingCny: cumHold,
       cumHoldingUsdEquiv: cumHold / fx,
@@ -686,14 +683,14 @@ const geom = computed(() => {
     Math.max(
       0.5,
       ...rawRows.map((r) =>
-        Math.max(r.officialUsd, r.billedUsd, r.subEquivUsd, r.amortizedUsdEquiv),
+        Math.max(r.officialUsd, r.billedCny / fx, r.subEquivUsd, r.amortizedUsdEquiv),
       ),
     ) * 1.1
   const maxCumUsd =
     Math.max(
       1,
       ...rawRows.map((r) =>
-        Math.max(r.cumOfficialUsd, r.cumBilledUsd, r.cumSubEquivUsd, r.cumHoldingUsdEquiv),
+        Math.max(r.cumOfficialUsd, r.cumBilledCny / fx, r.cumSubEquivUsd, r.cumHoldingUsdEquiv),
       ),
     ) * 1.08
   const maxUnitCny =
@@ -710,11 +707,11 @@ const geom = computed(() => {
   const rows = rawRows.map((r) => ({
     ...r,
     officialY: yVal(r.officialUsd, maxSplitUsd),
-    billedY: yVal(r.billedUsd, maxSplitUsd),
+    billedY: yVal(r.billedCny, maxSplitUsd * fx),
     subEquivY: yVal(r.subEquivUsd, maxSplitUsd),
     amortizedY: yVal(r.amortizedUsdEquiv, maxSplitUsd),
     cumOfficialY: yVal(r.cumOfficialUsd, maxCumUsd),
-    cumBilledY: yVal(r.cumBilledUsd, maxCumUsd),
+    cumBilledY: yVal(r.cumBilledCny, maxCumUsd * fx),
     cumSubEquivY: yVal(r.cumSubEquivUsd, maxCumUsd),
     cumHoldingY: yVal(r.cumHoldingUsdEquiv, maxCumUsd),
     unitCostY: yVal(r.effectiveUnitCny, maxUnitCny),

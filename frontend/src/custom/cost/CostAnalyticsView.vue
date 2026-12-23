@@ -7,7 +7,7 @@
           <div class="inv-cockpit-title-row">
             <h1 class="inv-cockpit-title">成本核算</h1>
             <span class="inv-status">
-              汇率基准 1 USD = {{ report.fxCnyPerUsd }} CNY · 覆盖 OpenAI 官方全系 7 档 Coding Plan 对标
+              官方价格对标汇率 1 USD = {{ report.fxCnyPerUsd }} CNY · 覆盖 OpenAI 官方全系 7 档 Coding Plan 对标
             </span>
           </div>
           <p class="inv-cockpit-desc mt-1">
@@ -169,10 +169,10 @@
             <span>累计官方原价 & 计费金额</span>
             <ChartHelpPopover
               title="累计官方原价产出与计费金额"
-              what="汇总平台上线以来已交付的官方原价总额、按分组计费倍率折算的账面计费金额，以及相对采购总支出的覆盖倍数。"
+              what="汇总平台上线以来已交付的官方原价总额、按实际扣费汇总的人民币计费金额，以及相对采购总支出的覆盖倍数。"
               :how="[
                 '官方原价 ($) 按 OpenAI 公开 API 价格表逐笔累加；',
-                '计费金额 ($) 为按各分组计费倍率（如 0.30x）实际记账的金额。',
+                '计费金额 (¥) 直接汇总实际扣费，已含请求倍率，不再乘汇率。',
               ]"
               align="right"
             />
@@ -180,13 +180,11 @@
           <div class="inv-kpi-card-val">
             {{ formatUsd(report.totalOfficialUsd, 0) }}
             <span class="text-xs font-normal ml-1" style="color: var(--inv-muted)">
-              (计费金额 {{ formatUsd(report.totalBilledUsd, 0) }})
+              (计费金额 {{ formatCny(report.totalBilledCny, 2) }})
             </span>
           </div>
           <div class="inv-kpi-card-sub">
             <span class="inv-dot inv-dot--indigo"></span>
-            <span>计费折合 {{ formatCny(report.totalBilledCny, 0) }}</span>
-            <span>·</span>
             <span>已覆盖采购支出 {{ report.cashPaybackMultiple.toFixed(1) }} 倍</span>
           </div>
         </div>
@@ -238,7 +236,7 @@
                 :how="[
                   '浅色细条代表「24h 满刷理论最低倍率」（假设不眠不休 100% 刷满窗口的极限下限）；',
                   '实心主柱代表在当前所选单人月度研发用量下的「实际订阅等效倍率」（月费 ÷ 单号可交付的有效官方原价）；',
-                  '绿色竖向基准线为本平台实测成本倍率，蓝色竖向基准线为平台 0.300x 计费倍率；',
+                  '绿色竖向基准线为本平台实测成本倍率，蓝线为平台每 $1 官方原价的计费金额占官方人民币等价的比例；',
                   '右上角可切换轻度 ($150/月) / 常规 ($360/月) / 重度 ($900/月) / 极重度 ($2,400/月) / 24h 满刷极限。',
                 ]"
               />
@@ -282,7 +280,7 @@
               </span>
               <span class="inline-flex items-center gap-1">
                 <span class="inline-block h-3 w-0.5" style="background: var(--inv-accent-bright)"></span>
-                <span>平台计费 (0.300x)</span>
+                <span>平台计费等效 ({{ billedBenchmarkRatio.toFixed(3) }}x)</span>
               </span>
             </div>
           </div>
@@ -321,7 +319,7 @@
                       color:
                         row.fitTone === 'rose'
                           ? 'var(--inv-rose)'
-                          : row.effectiveRate <= 0.3
+                          : row.effectiveRate <= billedBenchmarkRatio
                             ? 'var(--inv-ink)'
                             : 'var(--inv-amber)',
                     }"
@@ -351,7 +349,7 @@
                     background:
                       row.fitTone === 'rose'
                         ? 'var(--inv-rose)'
-                        : row.effectiveRate <= 0.3
+                        : row.effectiveRate <= billedBenchmarkRatio
                           ? 'var(--inv-accent)'
                           : 'var(--inv-amber)',
                     opacity: 0.78,
@@ -378,14 +376,14 @@
                   :title="`平台成本倍率 ${activePlatformRatio.toFixed(3)}x`"
                 ></div>
 
-                <!-- 平台 0.300x 计费倍率竖向参考线 -->
+                <!-- 平台计费相对官方直购的等效比例 -->
                 <div
                   class="absolute top-0 bottom-0 w-0.5 z-10"
                   :style="{
-                    left: `${Math.min(99, (0.3 / planBarAxisMax) * 100)}%`,
+                    left: `${Math.min(99, (billedBenchmarkRatio / planBarAxisMax) * 100)}%`,
                     background: 'var(--inv-accent-bright)',
                   }"
-                  title="平台计费倍率 0.300x"
+                  :title="`平台计费等效 ${billedBenchmarkRatio.toFixed(3)}x`"
                 ></div>
               </div>
             </div>
@@ -1076,7 +1074,7 @@ const canShowLegacyImport = computed(
 const report = computed(() =>
   evaluateLedgerWithTelemetry(ledgerStore.value, {
     totalOfficialUsd: stats.value?.total_cost ?? 0,
-    totalBilledUsd: stats.value?.total_actual_cost ?? 0,
+    totalBilledCny: stats.value?.total_actual_cost ?? 0,
     uptimeSeconds: stats.value?.uptime,
     accounts: accounts.value,
     usageMap: usageMap.value,
@@ -1120,6 +1118,12 @@ const bestViablePlan = computed(() => {
   const pool = viable.length > 0 ? viable : evaluatedPlans.value.filter((p) => p.spec.key !== 'go')
   return [...pool].sort((a, b) => a.effectiveRate - b.effectiveRate)[0] || evaluatedPlans.value[1]
 })
+
+// 对比官方直购时统一币种；不改变人民币计费金额。
+const billedUnitCny = computed(() => report.value.totalOfficialUsd > 0
+  ? report.value.totalBilledCny / report.value.totalOfficialUsd
+  : DEFAULT_SELL_MULTIPLIER)
+const billedBenchmarkRatio = computed(() => billedUnitCny.value / report.value.fxCnyPerUsd)
 
 const planBarAxisMax = computed(() => {
   const maxEff = Math.max(
@@ -1218,8 +1222,7 @@ const unitPriceComparisons = computed(() => {
   const plusPlan = evaluatedPlans.value.find((p) => p.spec.key === 'plus') || evaluatedPlans.value[1]
   const pro100Plan =
     evaluatedPlans.value.find((p) => p.spec.key === 'pro_100') || evaluatedPlans.value[3]
-  const billedRate = DEFAULT_SELL_MULTIPLIER
-  const billedCny = billedRate * fx
+  const billedCny = billedUnitCny.value
   const maxRefCny = Math.max(fx, pro100Plan.effectiveUnitCnyPerUsd, billedCny)
 
   const pct = (cny: number) => Math.min(100, Math.max(2.2, (cny / Math.max(0.1, maxRefCny)) * 100))
@@ -1237,7 +1240,7 @@ const unitPriceComparisons = computed(() => {
     },
     {
       key: 'platform_billed',
-      label: `本平台计费 (${billedRate.toFixed(3)}x)`,
+      label: report.value.totalOfficialUsd > 0 ? '本平台平均计费' : '平台计费参考（默认倍率）',
       cnyPerUsd: billedCny,
       barWidthPct: pct(billedCny),
       color: 'var(--inv-accent)',

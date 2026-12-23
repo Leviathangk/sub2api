@@ -8,7 +8,7 @@
             <span class="inv-status">按所选时间范围统计（默认近 24 小时 · 全站历史累计见「全局总览」）</span>
           </div>
           <p class="inv-cockpit-desc mt-1">
-            统一核算「官方原价 ($)」「计费金额 ($)」「摊销成本 (¥)」与「官方订阅等效基准」，并将资源侧「已用窗口配额」独立标识。
+            统一核算「官方原价 ($)」「计费金额 (¥)」「摊销成本 (¥)」与「官方订阅等效基准」，并将资源侧「已用窗口配额」独立标识。
           </p>
         </div>
 
@@ -73,10 +73,10 @@ const TH_RENAMES: Record<string, string> = {
   实际: '计费金额',
   成本: '已用窗口配额',
   标准: '官方原价',
-  消费: '计费金额 ($)',
-  总消费: '计费金额 ($)',
+  消费: '计费金额 (¥)',
+  总消费: '计费金额 (¥)',
   费用: '计费金额 / 窗口配额',
-  Actual: 'Billed ($)',
+  Actual: 'Billed (¥)',
   'Account Cost': 'Window Quota ($)',
   Cost: 'Window Quota ($)',
   Standard: 'Official List ($)',

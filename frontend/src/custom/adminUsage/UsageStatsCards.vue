@@ -65,7 +65,7 @@
           what="严格按行业标准区分财务侧金额与资源侧配额，避免概念混淆："
           :how="[
             `官方原价 ($${standardCost.toFixed(4)} · 1.000x)：按 OpenAI 官方按量 API 价格表计算的产出基准；`,
-            `计费金额 ($${actualCost.toFixed(4)})：按分组计费倍率（如 0.300x）对调用方账户记账扣减的金额；`,
+            `计费金额 (¥${actualCost.toFixed(4)})：按分组计费倍率（如 0.300x）对调用方账户记账扣减的金额；`,
             `摊销成本 (≈ ${formatCny(estimatedAmortizedCny, 2)})：按台账实测单位成本 (¥${unitCnyPerUsd.toFixed(3)}/$1) 分摊的账号与静态代理人民币成本；`,
             `订阅等效基准 (≈ $${subEquivUsd.toFixed(2)})：同等工作量直购官方 Plus ($20) 订阅的实效折算参考；`,
             totalAccountCost != null
@@ -78,13 +78,13 @@
           title="计费金额与官方原价对比"
           what="展示所选时间范围内按分组计费倍率实际扣减的账户金额，以及对应的 OpenAI 官方原价基准。"
           :how="[
-            '计费金额 = 官方原价 × 当前密钥所属分组的计费倍率（例如 0.30x 即官方原价 3 折）。',
+            '计费金额按请求实际记账数汇总。以 0.30x 为例，官方原价 $1 对应 ¥0.30。',
           ]"
         />
       </div>
 
       <div class="inv-kpi-card-val flex items-baseline gap-1.5 flex-wrap">
-        <span>${{ formatMoney4(actualCost) }}</span>
+        <span>¥{{ formatMoney4(actualCost) }}</span>
         <span
           class="text-xs font-mono font-normal"
           :class="{ 'line-through': strikeStandardCost && hasDiscount }"
@@ -116,7 +116,7 @@
       <div v-else class="inv-kpi-card-sub">
         <span class="inv-dot inv-dot--emerald"></span>
         <span v-if="hasDiscount" style="color: var(--inv-emerald)">
-          计费倍率已为您节省 ${{ formatMoney4(Math.max(0, standardCost - actualCost)) }}
+          相比站内 1x 计费节省 ¥{{ formatMoney4(Math.max(0, standardCost - actualCost)) }}
         </span>
         <span v-else>按当前分组计费倍率结算</span>
       </div>
@@ -214,7 +214,7 @@ onMounted(async () => {
     if (dashStats && Number(dashStats.total_cost) > 0) {
       const report = evaluateLedgerWithTelemetry(ledger, {
         totalOfficialUsd: Number(dashStats.total_cost || 0),
-        totalBilledUsd: Number(dashStats.total_actual_cost || 0),
+        totalBilledCny: Number(dashStats.total_actual_cost || 0),
         uptimeSeconds: Number(dashStats.uptime || 0),
       })
       if (report.accruedUnitCnyPerUsd > 0) {

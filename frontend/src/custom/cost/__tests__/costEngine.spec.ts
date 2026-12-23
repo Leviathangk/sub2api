@@ -36,11 +36,17 @@ describe('成本核算与扩容沙盘引擎', () => {
     const ledger = createDefaultCostLedger()
     const report = evaluateLedgerWithTelemetry(ledger, {
       totalOfficialUsd: 2816.15,
-      totalBilledUsd: 844.84,
+      totalBilledCny: 844.84,
     })
     expect(report.totalCashCny).toBeCloseTo(1272.41, 2)
     expect(report.cashUnitCnyPerUsd).toBeCloseTo(0.452, 2)
-    expect(report.cashPaybackMultiple).toBeGreaterThan(4.4)
+    expect(report.totalBilledCny).toBe(844.84)
+    expect(report.cashPaybackMultiple).toBe(0.66)
+    const otherFx = evaluateLedgerWithTelemetry({ ...ledger, fxCnyPerUsd: 9 }, {
+      totalOfficialUsd: 2816.15, totalBilledCny: 844.84,
+    })
+    expect(otherFx.cashPaybackMultiple).toBe(report.cashPaybackMultiple)
+    expect(otherFx.accruedGrossMarginPct).toBe(report.accruedGrossMarginPct)
     expect(report.accruedUnitCnyPerUsd).toBeLessThan(report.cashUnitCnyPerUsd)
   })
 
@@ -56,7 +62,7 @@ describe('成本核算与扩容沙盘引擎', () => {
   it('未绑定账号的批次不伪造存活率、单号产出和单位成本', () => {
     const report = evaluateLedgerWithTelemetry(createDefaultCostLedger(), {
       totalOfficialUsd: 100,
-      totalBilledUsd: 30,
+      totalBilledCny: 30,
     })
     const cohorts = buildCohortEfficiencyFrontier(report)
     expect(cohorts).toHaveLength(4)
@@ -113,7 +119,7 @@ describe('成本核算与扩容沙盘引擎', () => {
       },
       {
         totalOfficialUsd: 100,
-        totalBilledUsd: 30,
+        totalBilledCny: 40,
         accounts: [account],
       },
     )
@@ -122,6 +128,7 @@ describe('成本核算与扩容沙盘引擎', () => {
     const renewalRow = report.rows.find((r) => r.item.id === '2')!
     expect(oldRow.estimatedProducedUsd).toBe(0)
     expect(renewalRow.estimatedProducedUsd).toBeCloseTo(100, 2)
+    expect(renewalRow.roiMultiple).toBe(2)
     expect(oldRow.matchedTotal).toBe(1)
     expect(renewalRow.matchedTotal).toBe(1)
     expect(getLedgerItemUnitPriceCny(renewalRow.item)).toBe(20)
@@ -162,7 +169,9 @@ describe('成本核算与扩容沙盘引擎', () => {
     expect(
       sim.recommendedPlusAccounts / sim.recommendedResidentialIps,
     ).toBeLessThanOrEqual(MAX_ACCOUNTS_PER_PROXY)
-    expect(sim.grossMarginPct).toBeGreaterThan(85)
+    expect(sim.monthlyRevenueCny).toBeCloseTo(sim.monthlyOfficialUsd * 0.3, 1)
+    expect(sim.grossMarginPct).toBeCloseTo(100 * (1 - sim.totalMonthlyCostCny / sim.monthlyRevenueCny), 1)
+    expect(sim.breakevenMultiplier).toBeCloseTo(sim.totalMonthlyCostCny / sim.monthlyOfficialUsd, 4)
   })
 
   it('完整覆盖 OpenAI 官方全系 7 档 Coding Plan 并计算订阅等效倍率与单位成本', () => {

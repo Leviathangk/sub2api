@@ -157,7 +157,7 @@ describe('单元经济学、盈亏拐点与缓存负相关耦合 (costEconomics 
     const ledger = createDefaultCostLedger()
     const report = evaluateLedgerWithTelemetry(ledger, {
       totalOfficialUsd: 2816.15,
-      totalBilledUsd: 844.84,
+      totalBilledCny: 844.84,
     })
     const be = buildBreakEvenTrajectory({
       ledger,
@@ -165,12 +165,16 @@ describe('单元经济学、盈亏拐点与缓存负相关耦合 (costEconomics 
       sellMultiplier: 0.3,
     })
 
-    expect(be.currentNetCashProfitCny).toBeGreaterThan(4000)
+    expect(be.currentRevenueCny).toBe(844.84)
+    expect(be.currentNetCashProfitCny).toBe(-427.57)
+    expect(be.breakEvenOfficialUsd).toBeCloseTo(1272.41 / 0.3, 2)
     expect(be.breakEvenHoursCash).not.toBeNull()
-    expect(be.breakEvenHoursCash!).toBeLessThan(59)
+    expect(be.breakEvenHoursCash!).toBeGreaterThan(report.runtimeHours)
+    expect(be.breakEvenIsProjected).toBe(true)
 
     const wf = buildUnitCostWaterfall({ report, mode: 'accrued', sellMultiplier: 0.3 })
     expect(wf).toHaveLength(7)
+    expect(wf[6].endCny).toBe(0.3)
     expect(wf[5].endCny).toBeCloseTo(report.accruedUnitCnyPerUsd, 2)
 
     const simInput = {

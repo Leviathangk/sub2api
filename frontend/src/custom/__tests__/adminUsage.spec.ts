@@ -92,7 +92,7 @@ describe('Inverge 行业标准术语口径、官方 Coding Plan 基准趋势图�
     expect(text).toContain('新输入 17.04M + 输出 2.39M + 缓存 568.71M')
     expect(text).toContain('(缓存命中率 97.1%)')
     expect(text).toContain('计费金额 & 摊销成本')
-    expect(text).toContain('$68.8598')
+    expect(text).toContain('¥68.8598')
     expect(text).toContain('官方原价 $229.5327')
     expect(text).toContain('已用窗口配额 $176.24')
     expect(text).toContain('摊销成本 ≈ ¥')
@@ -108,8 +108,8 @@ describe('Inverge 行业标准术语口径、官方 Coding Plan 基准趋势图�
 
     const text = wrapper.text()
     expect(text).toContain('计费金额')
-    expect(text).toContain('$68.8598')
-    expect(text).toContain('计费倍率已为您节省 $160.6729')
+    expect(text).toContain('¥68.8598')
+    expect(text).toContain('相比站内 1x 计费节省 ¥160.6729')
     expect(text).not.toContain('已用窗口配额')
     expect(text).not.toContain('摊销成本')
     wrapper.unmount()
@@ -149,7 +149,7 @@ describe('Inverge 行业标准术语口径、官方 Coding Plan 基准趋势图�
 
     const textSplit = wrapper.text().replace(/\s+/g, ' ')
     expect(textSplit).toContain('官方原价 $120.03')
-    expect(textSplit).toContain('计费金额 $36.01')
+    expect(textSplit).toContain('计费金额 ¥36.01')
     expect(textSplit).toContain('摊销成本')
     await wrapper.get('.inv-plan-select .select-trigger').trigger('click')
     const plans = wrapper.findAll('.inv-plan-select [role=option]')
@@ -159,7 +159,7 @@ describe('Inverge 行业标准术语口径、官方 Coding Plan 基准趋势图�
 
     const btns = wrapper.findAll('.inv-segmented-btn')
     await btns[1].trigger('click')
-    expect(wrapper.text().replace(/\s+/g, ' ')).toContain('累计计费金额 $68.86')
+    expect(wrapper.text().replace(/\s+/g, ' ')).toContain('累计计费金额 ¥68.86')
 
     await btns[2].trigger('click')
     expect(wrapper.text().replace(/\s+/g, ' ')).toContain('当期单位成本')

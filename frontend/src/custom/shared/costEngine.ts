@@ -421,7 +421,6 @@ export interface EvaluatedLedgerReport {
   infraCashCny: number
   accruedCostCny: number
   totalOfficialUsd: number
-  totalBilledUsd: number
   totalBilledCny: number
   cashUnitCnyPerUsd: number
   accruedUnitCnyPerUsd: number
@@ -436,15 +435,14 @@ export function evaluateLedgerWithTelemetry(
   ledger: CostLedgerStoreData,
   params: {
     totalOfficialUsd: number
-    totalBilledUsd: number
+    /** 汇总实际扣费，人民币，已包含请求生效倍率。 */
+    totalBilledCny: number
     uptimeSeconds?: number
     accounts?: AccountListItem[]
     usageMap?: Record<string, AccountUsageInfo>
-    sellMultiplier?: number
   },
 ): EvaluatedLedgerReport {
   const fx = ledger.fxCnyPerUsd || DEFAULT_FX_CNY_PER_USD
-  const sellMult = params.sellMultiplier || DEFAULT_SELL_MULTIPLIER
   const firstAccountCreatedMs = (params.accounts || [])
     .map((a) => Date.parse(a.created_at))
     .filter((t) => Number.isFinite(t))
@@ -510,7 +508,7 @@ export function evaluateLedgerWithTelemetry(
   }
 
   const totalOfficialUsd = Math.max(0, params.totalOfficialUsd)
-  const totalBilledUsd = Math.max(0, params.totalBilledUsd)
+  const totalBilledCny = Math.max(0, params.totalBilledCny)
   const scaleToActual =
     sumBatchRawUsd > 0 && totalOfficialUsd > 0 ? totalOfficialUsd / sumBatchRawUsd : 1
 
@@ -563,7 +561,8 @@ export function evaluateLedgerWithTelemetry(
       estimatedProducedUsd > 0
         ? Number((item.amountCny / estimatedProducedUsd).toFixed(3))
         : null
-    const batchBilledCny = estimatedProducedUsd * sellMult * fx
+    // 批次只按产出权重分摊全站已记账金额，不用当前分组倍率重算历史收入。
+    const batchBilledCny = sumBatchRawUsd > 0 ? totalBilledCny * rawUsd / sumBatchRawUsd : 0
     const roiMultiple =
       item.category === 'account' && item.amountCny > 0 && batchBilledCny > 0
         ? Number((batchBilledCny / item.amountCny).toFixed(1))
@@ -583,7 +582,6 @@ export function evaluateLedgerWithTelemetry(
   })
 
   const infraCashCny = Number((totalCashCny - accountCashCny).toFixed(2))
-  const totalBilledCny = Number((totalBilledUsd * fx).toFixed(2))
   const cashUnitCnyPerUsd =
     totalOfficialUsd > 0 ? Number((totalCashCny / totalOfficialUsd).toFixed(3)) : 0
   const accruedUnitCnyPerUsd =
@@ -597,7 +595,6 @@ export function evaluateLedgerWithTelemetry(
     infraCashCny,
     accruedCostCny: Number(accruedCostCny.toFixed(2)),
     totalOfficialUsd: Number(totalOfficialUsd.toFixed(2)),
-    totalBilledUsd: Number(totalBilledUsd.toFixed(2)),
     totalBilledCny,
     cashUnitCnyPerUsd,
     accruedUnitCnyPerUsd,
@@ -684,7 +681,7 @@ export function simulatePodSizing(input: PodSimulationInput): PodSimulationResul
   )
 
   const monthlyRevenueCny = Number(
-    (monthlyOfficialUsd * input.sellMultiplier * input.fxCnyPerUsd).toFixed(2),
+    (monthlyOfficialUsd * input.sellMultiplier).toFixed(2),
   )
   const monthlyProfitCny = Number((monthlyRevenueCny - totalMonthlyCostCny).toFixed(2))
   const grossMarginPct =
@@ -692,8 +689,8 @@ export function simulatePodSizing(input: PodSimulationInput): PodSimulationResul
       ? Number(((monthlyProfitCny / monthlyRevenueCny) * 100).toFixed(1))
       : 0
   const breakevenMultiplier =
-    monthlyOfficialUsd * input.fxCnyPerUsd > 0
-      ? Number((totalMonthlyCostCny / (monthlyOfficialUsd * input.fxCnyPerUsd)).toFixed(4))
+    monthlyOfficialUsd > 0
+      ? Number((totalMonthlyCostCny / monthlyOfficialUsd).toFixed(4))
       : 0
 
   return {
