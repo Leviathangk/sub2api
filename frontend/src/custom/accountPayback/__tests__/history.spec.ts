@@ -1,5 +1,5 @@
-import i18n from '@/i18n'
-import { describe, expect, it, vi } from 'vitest'
+import i18n, { initI18n } from '@/i18n'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AccountCostEntry, AccountPaybackRow } from '@/api/admin/accountPayback'
 import { attachHistory, calendarDay, expiryLabel } from '../history'
@@ -28,6 +28,8 @@ const entry: AccountCostEntry = {
 }
 
 describe('账号回本', () => {
+  beforeAll(initI18n)
+
   it('用上海自然日，真实到期优先，预计日期不写回', () => {
     expect(calendarDay('2026-12-20T16:00:00Z')).toBe('2026-12-21')
     expect(expiryLabel(entry)).toBe('预计 2027-01-20')
@@ -52,6 +54,47 @@ describe('账号回本', () => {
     expect(attachHistory([account], [])[0].expiry).toBe('—')
   })
 
+  it('首购范围含两端，续费不改变归属；空结果、无日期与清除均联动', async () => {
+    const accounts = ['early', 'start', 'end', 'unknown'].map((name, index) => ({
+      ...account, account_email: `${name}@example.test`, actual_cny: 10 + index,
+      cost_cny: index + 1, payback_status: 'profitable', cost_complete: true,
+    }))
+    const purchase = (index: number, purchased_at: string, id: number) => ({
+      ...entry, account_email: accounts[index].account_email, purchased_at, id,
+    })
+    api.getAccountPayback.mockResolvedValue({ accounts, entries: [
+      purchase(0, '2026-12-14', 1), purchase(0, '2026-12-16', 2),
+      purchase(1, '2026-12-14T16:00:00Z', 3), purchase(1, '2027-01-15', 4),
+      purchase(2, '2026-12-17T15:59:59Z', 5),
+    ] })
+    const view = mount(AccountPaybackView, { global: { plugins: [i18n], stubs: { AppLayout: { template: '<slot />' } } } })
+    await flushPromises()
+    const totals = () => view.findAll('.inv-kpi-card-val').map(card => card.text())
+    const apply = async (start: string, end: string) => {
+      await view.get('.date-picker-trigger').trigger('click')
+      const fields = view.findAll('.date-picker-input')
+      await fields[0].setValue(start)
+      await fields[1].setValue(end)
+      await view.get('.date-picker-apply').trigger('click')
+    }
+    expect(totals()[0]).toBe('4')
+    await apply('2026-12-15', '2026-12-17')
+    expect(totals()).toEqual(['2', '¥5.00', '¥23.00', '2'])
+    expect(view.findAll('.account-row').map(row => row.get('td span.font-medium').text())).toEqual(['start@example.test', 'end@example.test'])
+    await apply('2026-12-17', '2026-12-15')
+    expect(view.get('[role=alert]').text()).toContain('当前筛选未变')
+    expect(totals()[0]).toBe('2')
+    await apply('2026-12-15', '')
+    expect(totals()[0]).toBe('2')
+    await apply('2026-12-16', '2026-12-16')
+    await view.get('header button').trigger('click')
+    await flushPromises()
+    expect(totals()[0]).toBe('0')
+    await view.get('[aria-label="清除购入日期范围"]').trigger('click')
+    expect(totals()).toEqual(['4', '¥10.00', '¥46.00', '4'])
+    view.unmount()
+  })
+
   it('类型按平台分组，跨平台同名套餐不混算，筛选与统计联动', async () => {
     const other = { ...account, account_email: 'second@example.test', actual_cny: 42 }
     const pro = { ...account, account_email: 'pro@example.test', plan_type: 'prolite', actual_cny: 63 }
@@ -62,14 +105,15 @@ describe('账号回本', () => {
     })
     const view = mount(AccountPaybackView, { global: { plugins: [i18n], stubs: { AppLayout: { template: '<slot />' }, teleport: true } } })
     await flushPromises()
-    const dateSelect = view.get('button[aria-label="购入日期筛选"]')
-    expect(view.findAll('.inv-kpi-card-val')[0].text()).toBe('3')
-    await dateSelect.trigger('click')
-    const dateMenu = view.findAll('[role="listbox"]').find(menu => menu.text().includes('全部购入日期'))!
-    expect(dateMenu.text()).toContain('2026-12-21')
-    await dateMenu.findAll('[role="option"]').find(option => option.text() === '2026-12-21')!.trigger('click')
+    const totals = () => view.findAll('.inv-kpi-card-val').map(card => card.text())
+    expect(totals()[0]).toBe('3')
+    await view.get('.date-picker-trigger').trigger('click')
+    const fields = view.findAll('.date-picker-input')
+    await fields[0].setValue('2026-12-21')
+    await fields[1].setValue('2026-12-21')
+    await view.get('.date-picker-apply').trigger('click')
     expect(view.findAll('.account-row')).toHaveLength(3)
-    expect(view.findAll('.inv-kpi-card-val')[0].text()).toBe('3')
+    expect(totals()[0]).toBe('3')
 
     const select = view.get('button[aria-label="账号类型筛选"]')
     await select.trigger('click')

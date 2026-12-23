@@ -31,14 +31,23 @@
         <div class="inv-bento-head">
           <div class="inv-bento-title">逐账号回本明细</div>
           <div class="flex flex-wrap gap-2">
+            <div class="purchase-filter flex items-center gap-2 text-xs" role="group" aria-label="首次购入日期范围">
+              <span>首次购入</span>
+              <DateRangePicker :start-date="purchaseRange.startDate" :end-date="purchaseRange.endDate" @change="applyPurchaseRange" />
+              <button v-if="purchaseRange.startDate || rangeError" type="button" class="text-primary-600 dark:text-primary-400"
+                aria-label="清除购入日期范围" @click="applyPurchaseRange({ startDate: '', endDate: '' })">清除</button>
+            </div>
             <input v-model.trim="search" class="input !w-40 py-1.5 text-xs" placeholder="筛选邮箱" />
             <Select v-model="typeFilter" :options="typeOptions" class="payback-filter" aria-label="账号类型筛选" />
-            <Select v-model="dateFilter" :options="dateOptions" class="payback-filter" aria-label="购入日期筛选" />
             <Select v-model="groupFilter" :options="billedOptions" class="payback-filter" aria-label="计费分组筛选" />
             <Select v-model="statusFilter" :options="statusOptions" class="payback-filter" aria-label="回本状态筛选" />
             <button type="button" class="inv-btn-primary !py-1.5 !px-3 !text-xs" @click="openCreate()">+ 录入账号成本</button>
           </div>
         </div>
+        <p v-if="rangeError" role="alert" class="text-xs text-red-500">{{ rangeError }}</p>
+        <p v-if="purchaseRange.startDate" class="secondary">
+          首次购入：{{ purchaseRange.startDate }} 至 {{ purchaseRange.endDate }}（含首尾）。成本和计费按这些账号的全部历史累计。
+        </p>
         <p v-if="groupFilter" class="secondary">筛选在此组计费过的账号，金额仍为账号在全部分组的合计。</p>
         <div class="inv-table-wrap">
           <table class="inv-table inv-table--compact payback-table">
@@ -170,6 +179,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { adminAPI } from '@/api/admin'
@@ -197,7 +207,16 @@ const draft = reactive<AccountCostEntryPayload>({ account_email: '', purchase_pr
 const renewing = ref(false)
 const expanded = ref('')
 const groupFilter = ref('')
-const dateFilter = ref('')
+const purchaseRange = ref({ startDate: '', endDate: '' })
+const rangeError = ref('')
+function applyPurchaseRange({ startDate, endDate }: { startDate: string; endDate: string }) {
+  if (Boolean(startDate) !== Boolean(endDate) || startDate > endDate) {
+    rangeError.value = '请选择完整的起止日期，结束日不能早于开始日。当前筛选未变。'
+    return
+  }
+  rangeError.value = ''
+  purchaseRange.value = { startDate, endDate }
+}
 const typeFilter = ref('')
 const rows = computed(() => attachHistory(snapshot.value.accounts, snapshot.value.entries).map(row => {
   const platform = row.latest?.account_type?.trim().toLowerCase() || ''
@@ -247,14 +266,10 @@ const billedOptions = computed(() => {
   const names = new Set(rows.value.flatMap(row => row.group_breakdown.map(g => g.group_name)).filter(Boolean))
   return [{ value: '', label: '全部计费分组' }, ...[...names].map(value => ({ value, label: value }))]
 })
-const dateOptions = computed(() => {
-  const dates = [...new Set(rows.value.map(row => row.firstDay).filter(Boolean))].sort()
-  return [{ value: '', label: '全部购入日期' }, ...dates.map(value => ({ value, label: value }))]
-})
 const filteredRows = computed(() => rows.value.filter(row =>
   row.account_email.toLowerCase().includes(search.value.toLowerCase()) &&
   (!typeFilter.value || row.typeKey === typeFilter.value) &&
-  (!dateFilter.value || row.firstDay === dateFilter.value) &&
+  (!purchaseRange.value.startDate || (row.firstDay >= purchaseRange.value.startDate && row.firstDay <= purchaseRange.value.endDate)) &&
   (statusFilter.value === 'all' || row.payback_status === statusFilter.value) &&
   (!groupFilter.value || row.group_breakdown.some(g => g.group_name === groupFilter.value))
 ))
@@ -348,7 +363,6 @@ async function load() {
     const [payback, liveGroups] = await Promise.all([adminAPI.accountPayback.getAccountPayback(), adminAPI.groups.getAll()])
     snapshot.value = payback
     if (!rows.value.some(row => row.typeKey === typeFilter.value)) typeFilter.value = ''
-    if (!rows.value.some(row => row.firstDay === dateFilter.value)) dateFilter.value = ''
     groups.value = liveGroups.filter(group => group.status === 'active' && (!payback.preview || group.platform === 'openai'))
   } catch (err) {
     error.value = err instanceof Error ? err.message : '读取账号回本数据失败'
@@ -381,6 +395,14 @@ onMounted(load)
 </script>
 
 <style scoped>
+.purchase-filter :deep(.date-picker-trigger) { height: 2rem; padding: 0 .625rem; font-size: .75rem; }
+@media (max-width: 520px) {
+  .purchase-filter { position: relative; width: 100%; flex-wrap: wrap; }
+  .purchase-filter :deep(.relative) { position: static; }
+  .purchase-filter :deep(.date-picker-dropdown) { width: 100%; min-width: 0; }
+  .purchase-filter :deep(.date-picker-custom) { flex-direction: column; align-items: stretch; }
+  .purchase-filter :deep(.date-picker-separator) { display: none; }
+}
 .payback-filter { max-width: 15rem; }
 .payback-filter :deep(.select-trigger) { height: 2rem; padding: 0 0.625rem; font-size: 0.75rem; border-radius: 0.5rem; }
 .inv-table-wrap { container-type: inline-size; }
