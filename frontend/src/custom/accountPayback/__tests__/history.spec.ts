@@ -49,6 +49,35 @@ describe('账号回本', () => {
     expect(attachHistory([account], [])[0].expiry).toBe('—')
   })
 
+  it('类型按平台分组，跨平台同名套餐不混算，筛选与统计联动', async () => {
+    const other = { ...account, account_email: 'second@example.test', actual_cny: 42 }
+    const pro = { ...account, account_email: 'pro@example.test', plan_type: 'prolite', actual_cny: 63 }
+    api.getAccountPayback.mockResolvedValue({
+      accounts: [account, other, pro], fx_cny_per_usd: 7,
+      entries: [entry, { ...entry, id: 2, account_email: other.account_email, account_type: 'other' },
+        { ...entry, id: 3, account_email: pro.account_email, plan_type: 'plus' }],
+    })
+    const view = mount(AccountPaybackView, { global: { stubs: { AppLayout: { template: '<slot />' }, teleport: true } } })
+    await flushPromises()
+    const select = view.get('select[aria-label="账号类型筛选"]')
+    expect(select.findAll('optgroup').map(g => g.attributes('label'))).toEqual(['OpenAI', 'OTHER'])
+    const options = select.get('optgroup[label="OpenAI"]').findAll('option')
+    expect(options.map(o => o.text())).toEqual(['OpenAI · Plus (1)', 'OpenAI · Pro 100 (1)'])
+    await select.setValue(options[0].element.value)
+    expect(view.findAll('.account-row')).toHaveLength(1)
+    expect(view.get('.account-row').text()).toContain(account.account_email)
+    expect(view.findAll('.inv-kpi-card-val')[2].text()).toBe('¥21.00')
+    await select.setValue(options[1].element.value)
+    expect(view.get('.account-row').findAll('td')[1].text()).toContain('Pro 100')
+    expect(view.findAll('.inv-kpi-card-val')[2].text()).toBe('¥63.00')
+    await view.get('input[placeholder="筛选邮箱"]').setValue('second')
+    expect(view.findAll('.account-row')).toHaveLength(0)
+    expect(view.get('tbody td').attributes('colspan')).toBe('9')
+    await select.setValue('')
+    expect(view.get('.account-row').text()).toContain(other.account_email)
+    view.unmount()
+  })
+
   it('行内展开历史、补价更新原笔，续费使用当前倍率另记一笔', async () => {
     api.getAccountPayback.mockResolvedValue({ accounts: [account], entries: [entry], fx_cny_per_usd: 7 })
     const view = mount(AccountPaybackView, { global: { stubs: { AppLayout: { template: '<slot />' }, teleport: true } } })
@@ -79,7 +108,7 @@ describe('账号回本', () => {
       account_email: account.account_email, purchase_price_cny: 11, expires_at: null, rate_multiplier_snapshot: 0.3, notes: '',
     }))
     expect(view.findAll('.account-row')).toHaveLength(1)
-    expect(view.get('.account-row').findAll('td')[3].text()).toBe('¥21.00')
+    expect(view.get('.account-row').findAll('td')[4].text()).toBe('¥21.00')
     expect(view.findAll('ul li')).toHaveLength(2)
     view.unmount()
   })
