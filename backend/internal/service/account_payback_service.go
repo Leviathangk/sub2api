@@ -36,6 +36,7 @@ type AccountCostEntry struct {
 }
 
 type AccountCostEntryInput struct {
+	FirstPurchaseOnly      bool     `json:"first_purchase_only,omitempty"`
 	AccountEmail           string   `json:"account_email"`
 	PurchasePriceCNY       *float64 `json:"purchase_price_cny"`
 	PurchasedAt            string   `json:"purchased_at"`
@@ -75,9 +76,10 @@ type AccountPaybackRow struct {
 }
 
 type AccountPaybackSnapshot struct {
-	Preview  bool                `json:"preview"`
-	Entries  []AccountCostEntry  `json:"entries"`
-	Accounts []AccountPaybackRow `json:"accounts"`
+	FirstPurchaseSupported bool                `json:"first_purchase_supported"`
+	Preview                bool                `json:"preview"`
+	Entries                []AccountCostEntry  `json:"entries"`
+	Accounts               []AccountPaybackRow `json:"accounts"`
 }
 
 func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB) (*AccountPaybackSnapshot, error) {
@@ -89,7 +91,7 @@ func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB) (*AccountPayback
 	if err != nil {
 		return nil, err
 	}
-	return &AccountPaybackSnapshot{Preview: paybackPreview, Entries: entries, Accounts: accounts}, nil
+	return &AccountPaybackSnapshot{FirstPurchaseSupported: !paybackPreview, Preview: paybackPreview, Entries: entries, Accounts: accounts}, nil
 }
 
 func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostEntryInput) (*AccountCostEntry, error) {
@@ -97,8 +99,26 @@ func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostE
 	if err != nil {
 		return nil, err
 	}
+	// 对同一邮箱串行化新增流水。锁与查重分两条语句，等待后可见已提交的首购。
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "account-cost:"+normalized.AccountEmail); err != nil {
+		return nil, err
+	}
+	if normalized.FirstPurchaseOnly {
+		var exists bool
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM account_cost_ledger WHERE account_email=$1)`, normalized.AccountEmail).Scan(&exists); err != nil {
+			return nil, err
+		}
+		if exists {
+			return nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "已有成本流水，不得重复首购"}
+		}
+	}
 	var id int64
-	err = db.QueryRowContext(ctx, `
+	err = tx.QueryRowContext(ctx, `
 		INSERT INTO account_cost_ledger
 			(account_email, purchase_price_cny, purchased_at, expires_at, plan_type, account_type,
 			 group_name_snapshot, rate_multiplier_snapshot, notes)
@@ -109,6 +129,9 @@ func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostE
 		normalized.RateMultiplierSnapshot, normalized.Notes,
 	).Scan(&id)
 	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
 	return getAccountCostEntry(ctx, db, id)
@@ -193,6 +216,9 @@ func normalizeAccountCostInput(input *AccountCostEntryInput) (*AccountCostEntryI
 			return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "到期日期格式无效，应为 YYYY-MM-DD 或 RFC3339"}
 		}
 		expiresAt = &t
+	}
+	if out.FirstPurchaseOnly && (purchasedAt == nil || expiresAt == nil || expiresAt.Before(*purchasedAt) || out.GroupNameSnapshot == "" || out.RateMultiplierSnapshot == nil) {
+		return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "首购需要购入日、真实到期日及分组倍率快照"}
 	}
 	return &out, purchasedAt, expiresAt, nil
 }

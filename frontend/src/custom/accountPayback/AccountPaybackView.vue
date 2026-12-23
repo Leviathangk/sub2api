@@ -175,7 +175,7 @@ import { adminAPI } from '@/api/admin'
 import type { AccountCostEntry, AccountCostEntryPayload, AccountPaybackRow, AccountPaybackSnapshot } from '@/api/admin/accountPayback'
 import type { AdminGroup } from '@/types'
 import { attachHistory, calendarDay, expiryLabel } from './history'
-const snapshot = ref<AccountPaybackSnapshot>({ preview: false, entries: [], accounts: [] })
+const snapshot = ref<AccountPaybackSnapshot>({ first_purchase_supported: false, preview: false, entries: [], accounts: [] })
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')

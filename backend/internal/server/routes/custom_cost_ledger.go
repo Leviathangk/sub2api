@@ -6,6 +6,7 @@ import (
 )
 
 func registerCostLedgerRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	admin.GET("/openai/accounts/:id/subscription-expiry", h.Admin.OpenAIOAuth.SubscriptionExpiry)
 	costLedger := admin.Group("/cost-ledger")
 	{
 		costLedger.GET("", h.Admin.CostLedger.Get)

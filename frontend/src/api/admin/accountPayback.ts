@@ -41,6 +41,7 @@ export interface AccountPaybackRow {
 }
 
 export interface AccountPaybackSnapshot {
+  first_purchase_supported: boolean
   preview: boolean
   entries: AccountCostEntry[]
   accounts: AccountPaybackRow[]
