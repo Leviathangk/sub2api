@@ -519,8 +519,8 @@ const ledgerReport = computed(() => {
   if (props.evaluatedReport) return props.evaluatedReport
   const src = props.allTimeStats?.total_cost ? props.allTimeStats : fetchedAllTime.value
   return evaluateLedgerWithTelemetry(costLedgerState.data, {
-    totalOfficialUsd: src?.total_cost && src.total_cost > 0 ? src.total_cost : 2984,
-    totalBilledUsd: src?.total_actual_cost ?? 895,
+    totalOfficialUsd: src?.total_cost ?? 0,
+    totalBilledUsd: src?.total_actual_cost ?? 0,
     uptimeSeconds: src?.uptime,
   })
 })
@@ -531,14 +531,14 @@ const baseUnitCny = computed(() => {
     props.accountingMode === 'cash'
       ? ledgerReport.value.cashUnitCnyPerUsd
       : ledgerReport.value.accruedUnitCnyPerUsd
-  return unit > 0 ? unit : 0.09
+  return unit > 0 ? unit : 0
 })
 const platformCostRatio = computed(() => {
   const ratio =
     props.accountingMode === 'cash'
       ? ledgerReport.value.cashEffectiveMultiplier
       : ledgerReport.value.accruedEffectiveMultiplier
-  return ratio > 0 ? ratio : baseUnitCny.value / fxRate.value
+  return ratio > 0 ? ratio : 0
 })
 
 const planBenchmark = computed(() =>

@@ -53,6 +53,17 @@
         </div>
       </header>
 
+      <div
+        v-if="telemetryLoading || telemetryError || costTrendError || costLedgerState.error"
+        class="rounded-lg px-3 py-2 text-xs"
+        style="background: var(--inv-amber-soft); border: 1px solid var(--inv-amber-border); color: var(--inv-amber)"
+      >
+        <span v-if="telemetryLoading">正在从管理 API 读取线上统计、账号状态和额度...</span>
+        <span v-else-if="telemetryError">线上数据读取不完整：{{ telemetryError }}</span>
+        <span v-else-if="costTrendError">线上趋势数据读取失败：{{ costTrendError }}</span>
+        <span v-else>成本台账读取失败：{{ costLedgerState.error }}</span>
+      </div>
+
       <!-- 第一排：4 张平级核心成本与基准指标卡 -->
       <section class="inv-kpi-strip" aria-label="核心成本与双基准指标">
         <!-- 1. 摊销成本 & 采购总支出 -->
@@ -708,16 +719,23 @@
                   {{ cohort.name }}
                 </span>
                 <span class="font-mono text-xs font-semibold" style="color: var(--inv-emerald)">
-                  ¥{{ cohort.realizedUnitCostCnyPerUsd.toFixed(3) }}/$1 ({{
-                    (cohort.realizedUnitCostCnyPerUsd / report.fxCnyPerUsd).toFixed(3)
-                  }}x)
+                  <template v-if="cohort.realizedUnitCostCnyPerUsd !== null">
+                    ¥{{ cohort.realizedUnitCostCnyPerUsd.toFixed(3) }}/$1 ({{
+                      (cohort.realizedUnitCostCnyPerUsd / report.fxCnyPerUsd).toFixed(3)
+                    }}x)
+                  </template>
+                  <template v-else>—</template>
                 </span>
               </div>
 
-              <div class="grid grid-cols-3 gap-2 text-xs tabular-nums">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
                 <div>
                   <span class="text-[10.5px] mr-1" style="color: var(--inv-faint)">采购单价</span>
                   <span class="font-mono font-medium">¥{{ cohort.unitAcquisitionCny }}</span>
+                </div>
+                <div>
+                  <span class="text-[10.5px] mr-1" style="color: var(--inv-faint)">绑定账号</span>
+                  <span class="font-mono font-medium">{{ cohort.boundCount }}/{{ cohort.quantity }}</span>
                 </div>
                 <div>
                   <span class="text-[10.5px] mr-1" style="color: var(--inv-faint)">存活率</span>
@@ -725,15 +743,21 @@
                     class="font-mono font-medium"
                     :style="{
                       color:
-                        cohort.survivalRatePct >= 95 ? 'var(--inv-emerald)' : 'var(--inv-amber)',
+                        cohort.survivalRatePct === null
+                          ? 'var(--inv-faint)'
+                          : cohort.survivalRatePct >= 95
+                            ? 'var(--inv-emerald)'
+                            : 'var(--inv-amber)',
                     }"
                   >
-                    {{ cohort.survivalRatePct }}%
+                    {{ cohort.survivalRatePct === null ? '—' : `${cohort.survivalRatePct}%` }}
                   </span>
                 </div>
                 <div>
                   <span class="text-[10.5px] mr-1" style="color: var(--inv-faint)">单号产出</span>
-                  <span class="font-mono font-medium">${{ cohort.producedUsdPerAccount }}</span>
+                  <span class="font-mono font-medium">
+                    {{ cohort.producedUsdPerAccount === null ? '—' : `$${cohort.producedUsdPerAccount}` }}
+                  </span>
                 </div>
               </div>
 
@@ -852,22 +876,37 @@
             </label>
           </div>
 
-          <div v-if="draft.category === 'account'" class="grid grid-cols-3 gap-3">
+          <div v-if="draft.category === 'account'" class="flex flex-col gap-3">
             <label class="flex flex-col gap-1 text-xs">
-              <span style="color: var(--inv-muted)">账号规格</span>
-              <select v-model="draft.planType" class="input py-2 text-sm">
-                <option value="plus">Plus ($20 档)</option>
-                <option value="prolite">Pro 100 ($100 档)</option>
-              </select>
+              <span style="color: var(--inv-muted)">绑定账号 ID（可选，逗号分隔）</span>
+              <input
+                v-model.trim="draft.accountIdsText"
+                type="text"
+                placeholder="例如：101, 103, 108；留空时使用下面的连续区间"
+                class="input py-2 text-sm"
+              />
+              <span class="text-[11px]" style="color: var(--inv-faint)">
+                支持非连续账号；绑定数量必须与采购数量一致
+              </span>
             </label>
-            <label class="flex flex-col gap-1 text-xs">
-              <span style="color: var(--inv-muted)">起始账号 ID</span>
-              <input v-model.number="draft.accountIdStart" type="number" min="1" class="input py-2 text-sm" />
-            </label>
-            <label class="flex flex-col gap-1 text-xs">
-              <span style="color: var(--inv-muted)">结束账号 ID</span>
-              <input v-model.number="draft.accountIdEnd" type="number" min="1" class="input py-2 text-sm" />
-            </label>
+
+            <div class="grid grid-cols-3 gap-3">
+              <label class="flex flex-col gap-1 text-xs">
+                <span style="color: var(--inv-muted)">账号规格</span>
+                <select v-model="draft.planType" class="input py-2 text-sm">
+                  <option value="plus">Plus ($20 档)</option>
+                  <option value="prolite">Pro 100 ($100 档)</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1 text-xs">
+                <span style="color: var(--inv-muted)">起始账号 ID</span>
+                <input v-model.number="draft.accountIdStart" type="number" min="1" class="input py-2 text-sm" />
+              </label>
+              <label class="flex flex-col gap-1 text-xs">
+                <span style="color: var(--inv-muted)">结束账号 ID</span>
+                <input v-model.number="draft.accountIdEnd" type="number" min="1" class="input py-2 text-sm" />
+              </label>
+            </div>
           </div>
 
           <div v-if="formError" class="text-xs" style="color: var(--inv-rose)">
@@ -951,9 +990,12 @@ const ledgerStore = computed(() => costLedgerState.data)
 const stats = ref<(DashboardStats & { uptime?: number }) | null>(null)
 const accounts = ref<AccountListItem[]>([])
 const usageMap = ref<Record<string, AccountUsageInfo>>({})
+const telemetryLoading = ref(true)
+const telemetryError = ref('')
 const costTrendDays = ref<14 | 30>(14)
 const costTrendPoints = ref<TrendDataPoint[]>([])
 const costTrendLoading = ref(false)
+const costTrendError = ref('')
 
 const draft = reactive<{
   category: LedgerCategory
@@ -963,6 +1005,7 @@ const draft = reactive<{
   cycleDays: number
   purchasedAt: string
   planType: 'plus' | 'prolite'
+  accountIdsText: string
   accountIdStart: number | null
   accountIdEnd: number | null
 }>({
@@ -973,6 +1016,7 @@ const draft = reactive<{
   cycleDays: 30,
   purchasedAt: formatDateInput(new Date()),
   planType: 'plus',
+  accountIdsText: '',
   accountIdStart: null,
   accountIdEnd: null,
 })
@@ -1027,8 +1071,8 @@ const canShowLegacyImport = computed(
 
 const report = computed(() =>
   evaluateLedgerWithTelemetry(ledgerStore.value, {
-    totalOfficialUsd: stats.value?.total_cost ?? 2984,
-    totalBilledUsd: stats.value?.total_actual_cost ?? 895.2,
+    totalOfficialUsd: stats.value?.total_cost ?? 0,
+    totalBilledUsd: stats.value?.total_actual_cost ?? 0,
     uptimeSeconds: stats.value?.uptime,
     accounts: accounts.value,
     usageMap: usageMap.value,
@@ -1263,6 +1307,7 @@ function openAddModal() {
   draft.cycleDays = 30
   draft.purchasedAt = formatDateInput(new Date())
   draft.planType = 'plus'
+  draft.accountIdsText = ''
   draft.accountIdStart = null
   draft.accountIdEnd = null
   formError.value = ''
@@ -1279,12 +1324,22 @@ function openEditModal(item: CostLedgerItem) {
   draft.purchasedAt = formatLedgerDate(item.purchasedAt) || formatDateInput(new Date())
   draft.planType = item.planType === 'prolite' ? 'prolite' : 'plus'
   const accountIds = Array.isArray(item.accountIds)
-    ? [...item.accountIds].sort((a, b) => a - b)
+    ? [...item.accountIds].filter((id) => Number.isFinite(id) && id > 0).sort((a, b) => a - b)
     : []
+  draft.accountIdsText = accountIds.join(', ')
   draft.accountIdStart = accountIds.length > 0 ? accountIds[0] : null
   draft.accountIdEnd = accountIds.length > 0 ? accountIds[accountIds.length - 1] : null
   formError.value = ''
   showAddModal.value = true
+}
+
+function parseAccountIds(value: string): number[] | null {
+  const raw = value.trim()
+  if (!raw) return []
+  const parts = raw.replace(/[，、]/g, ',').split(/[\s,]+/).filter(Boolean)
+  const ids = parts.map((part) => Number(part))
+  if (ids.some((id) => !Number.isInteger(id) || id <= 0)) return null
+  return [...new Set(ids)].sort((a, b) => a - b)
 }
 
 async function submitNewItem() {
@@ -1305,7 +1360,26 @@ async function submitNewItem() {
   }
   const accountIdStart = draft.category === 'account' ? draft.accountIdStart : null
   const accountIdEnd = draft.category === 'account' ? draft.accountIdEnd : null
+  const explicitAccountIds = draft.category === 'account' ? parseAccountIds(draft.accountIdsText) : []
+  if (explicitAccountIds === null) {
+    formError.value = '账号 ID 只能填写正整数，并用逗号或空格分隔'
+    return
+  }
+  if (explicitAccountIds.length > 0 && explicitAccountIds.length !== quantity) {
+    formError.value = `绑定账号数量（${explicitAccountIds.length}）与采购数量（${quantity}）不一致`
+    return
+  }
   if (
+    explicitAccountIds.length === 0 &&
+    draft.category === 'account' &&
+    ((typeof accountIdStart === 'number' && typeof accountIdEnd !== 'number') ||
+      (typeof accountIdStart !== 'number' && typeof accountIdEnd === 'number'))
+  ) {
+    formError.value = '起始账号 ID 和结束账号 ID 必须同时填写'
+    return
+  }
+  if (
+    explicitAccountIds.length === 0 &&
     draft.category === 'account' &&
     typeof accountIdStart === 'number' &&
     typeof accountIdEnd === 'number' &&
@@ -1317,6 +1391,10 @@ async function submitNewItem() {
   }
   formError.value = ''
   submitting.value = true
+  const accountBinding =
+    explicitAccountIds.length > 0
+      ? { account_ids: explicitAccountIds }
+      : { account_id_start: accountIdStart, account_id_end: accountIdEnd }
   const payload = {
     category: draft.category,
     name: draftBaseName.value,
@@ -1326,8 +1404,7 @@ async function submitNewItem() {
     cycle_days: cycleDays,
     purchased_at: draft.purchasedAt || null,
     plan_type: draft.category === 'account' ? draft.planType : null,
-    account_id_start: accountIdStart,
-    account_id_end: accountIdEnd,
+    ...accountBinding,
   }
   try {
     if (editingItem.value?.dbId) {
@@ -1427,6 +1504,7 @@ function exportLedgerCsv() {
 async function loadCostTrend(days: 14 | 30 = costTrendDays.value) {
   if (!authStore.isAdmin) return
   costTrendLoading.value = true
+  costTrendError.value = ''
   try {
     const end = new Date()
     const start = new Date(end.getTime() - (days - 1) * 24 * 3600 * 1000)
@@ -1438,8 +1516,9 @@ async function loadCostTrend(days: 14 | 30 = costTrendDays.value) {
       granularity: 'day',
     })
     costTrendPoints.value = res?.trend ?? []
-  } catch {
+  } catch (err) {
     costTrendPoints.value = []
+    costTrendError.value = getCostLedgerErrorMessage(err, '趋势接口不可用')
   } finally {
     costTrendLoading.value = false
   }
@@ -1451,29 +1530,60 @@ function selectCostTrendDays(days: 14 | 30) {
   void loadCostTrend(days)
 }
 
+async function loadAllAccounts(): Promise<AccountListItem[]> {
+  const pageSize = 200
+  const first = await adminAPI.accounts.list(1, pageSize)
+  const items = [...(first.items ?? [])]
+  const pages = Math.max(1, Number(first.pages) || 1)
+  for (let page = 2; page <= pages; page += 1) {
+    const next = await adminAPI.accounts.list(page, pageSize)
+    items.push(...(next.items ?? []))
+  }
+  return items
+}
+
 async function loadLiveTelemetry() {
   if (!authStore.isAdmin) return
+  telemetryLoading.value = true
+  telemetryError.value = ''
   void loadCostTrend(costTrendDays.value)
+
+  const errors: string[] = []
   try {
     const [statsRes, accRes] = await Promise.allSettled([
       adminAPI.dashboard.getStats(),
-      adminAPI.accounts.list(1, 200),
+      loadAllAccounts(),
     ])
 
     if (statsRes.status === 'fulfilled') {
       stats.value = statsRes.value
+    } else {
+      stats.value = null
+      errors.push(`统计接口：${getCostLedgerErrorMessage(statsRes.reason, '读取失败')}`)
     }
 
     if (accRes.status === 'fulfilled') {
-      accounts.value = accRes.value.items ?? []
+      accounts.value = accRes.value
       const ids = accounts.value.map((a) => a.id)
+      usageMap.value = {}
       if (ids.length > 0) {
-        const uRes = await adminAPI.accounts.getBatchUsage(ids, false)
-        usageMap.value = uRes.usage ?? {}
+        try {
+          const uRes = await adminAPI.accounts.getBatchUsage(ids, false)
+          usageMap.value = uRes.usage ?? {}
+          const usageErrors = Object.keys(uRes.errors ?? {}).length
+          if (usageErrors > 0) errors.push(`额度接口：${usageErrors} 个账号读取失败`)
+        } catch (err) {
+          errors.push(`额度接口：${getCostLedgerErrorMessage(err, '读取失败')}`)
+        }
       }
+    } else {
+      accounts.value = []
+      usageMap.value = {}
+      errors.push(`账号接口：${getCostLedgerErrorMessage(accRes.reason, '读取失败')}`)
     }
-  } catch (err) {
-    console.warn('Failed to load telemetry for cost accounting:', err)
+  } finally {
+    telemetryError.value = errors.join('；')
+    telemetryLoading.value = false
   }
 }
 

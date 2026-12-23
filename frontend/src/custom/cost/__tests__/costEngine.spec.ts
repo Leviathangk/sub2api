@@ -16,6 +16,7 @@ import {
   evaluateOfficialCodingPlans,
   getCodingPlanBenchmarkRate,
 } from '@/custom/shared/codingPlanBenchmarks'
+import { buildCohortEfficiencyFrontier } from '@/custom/shared/costEconomics'
 import { costAnalyticsRoute } from '../route'
 
 describe('成本核算与扩容沙盘引擎', () => {
@@ -50,6 +51,20 @@ describe('成本核算与扩容沙盘引擎', () => {
     expect(composeCostLedgerItemName({ name: 'Plus 试用订阅号 × 11', quantity: 11 })).toBe(
       'Plus 试用订阅号 × 11',
     )
+  })
+
+  it('未绑定账号的批次不伪造存活率、单号产出和单位成本', () => {
+    const report = evaluateLedgerWithTelemetry(createDefaultCostLedger(), {
+      totalOfficialUsd: 100,
+      totalBilledUsd: 30,
+    })
+    const cohorts = buildCohortEfficiencyFrontier(report)
+    expect(cohorts).toHaveLength(4)
+    expect(cohorts[0].boundCount).toBe(0)
+    expect(cohorts[0].survivalRatePct).toBeNull()
+    expect(cohorts[0].producedUsdPerAccount).toBeNull()
+    expect(cohorts[0].realizedUnitCostCnyPerUsd).toBeNull()
+    expect(cohorts[0].roleTag).toContain('未绑定')
   })
 
   it('同一账号多笔采购/续费时产出只归属最新采购项', () => {

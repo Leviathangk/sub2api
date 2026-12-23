@@ -717,13 +717,14 @@ export interface CohortEfficiencyItem {
   name: string
   planType: 'plus' | 'prolite'
   quantity: number
+  boundCount: number
   aliveCount: number
   errorCount: number
-  survivalRatePct: number
+  survivalRatePct: number | null
   unitAcquisitionCny: number
-  producedUsdPerAccount: number
-  realizedUnitCostCnyPerUsd: number
-  roiMultiple: number
+  producedUsdPerAccount: number | null
+  realizedUnitCostCnyPerUsd: number | null
+  roiMultiple: number | null
   roleTag: string
 }
 
@@ -731,36 +732,36 @@ export function buildCohortEfficiencyFrontier(
   report: EvaluatedLedgerReport,
 ): CohortEfficiencyItem[] {
   return report.rows
-    .filter(
-      (r) =>
-        r.item.category === 'account' &&
-        r.item.quantity > 0 &&
-        !(r.matchedTotal > 0 && r.estimatedProducedUsd <= 0),
-    )
+    .filter((r) => r.item.category === 'account' && r.item.quantity > 0)
     .map((r) => {
       const qty = Math.max(1, r.item.quantity)
-      const totalMatched = r.matchedTotal > 0 ? r.matchedTotal : qty
-      const alive = r.matchedTotal > 0 ? r.aliveCount : qty
+      const boundCount = r.matchedTotal
+      const alive = r.matchedTotal > 0 ? r.aliveCount : 0
       const err = r.matchedTotal > 0 ? r.errorCount : 0
-      const survival = Number(((alive / totalMatched) * 100).toFixed(1))
+      const survival =
+        r.matchedTotal > 0 ? Number(((alive / r.matchedTotal) * 100).toFixed(1)) : null
       const unitAcq = Number((r.item.amountCny / qty).toFixed(2))
-      const yieldPerAcc = Number((r.estimatedProducedUsd / qty).toFixed(2))
-      const unitCost = r.unitCashCnyPerUsd ?? 0
-      const roi = r.roiMultiple ?? 0
+      const yieldPerAcc =
+        r.estimatedProducedUsd > 0 ? Number((r.estimatedProducedUsd / qty).toFixed(2)) : null
+      const unitCost = r.unitCashCnyPerUsd
+      const roi = r.roiMultiple
       const planType: 'plus' | 'prolite' = r.item.planType === 'prolite' ? 'prolite' : 'plus'
 
       const roleTag =
-        planType === 'prolite'
-          ? 'Pro 100 储备号（无 5 小时窗口上限，适合承载突发高并发）'
-          : unitAcq < 6
-            ? '低成本批次（单位成本低，约 18% 凭证失效率）'
-            : '主力标准批次（在线稳定性高，适合常规补充）'
+        boundCount === 0
+          ? '未绑定线上账号，绑定后显示真实存活率与产出'
+          : planType === 'prolite'
+            ? 'Pro 100 储备号（无 5 小时窗口上限，适合承载突发高并发）'
+            : unitAcq < 6
+              ? '低成本批次（单位成本低，约 18% 凭证失效率）'
+              : '主力标准批次（在线稳定性高，适合常规补充）'
 
       return {
         id: r.item.id,
         name: composeCostLedgerItemName(r.item),
         planType,
         quantity: qty,
+        boundCount,
         aliveCount: alive,
         errorCount: err,
         survivalRatePct: survival,
