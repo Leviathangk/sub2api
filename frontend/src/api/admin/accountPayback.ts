@@ -22,7 +22,23 @@ export interface AccountPaybackGroup {
   actual_cny: number
 }
 
+export interface AccountLifecycle {
+  account_id: number
+  revision: number
+  ambiguous: boolean
+  deleted: boolean
+  expired: boolean
+  error_401_count: number
+  refresh_502_count: number
+  cyber_count: number
+  recovery_count: number
+  last_error_at: string | null
+  invalidated_at: string | null
+  invalid_reason: string
+}
+
 export interface AccountPaybackRow {
+  lifecycle?: AccountLifecycle
   account_email: string
   plan_type: string
   account_status: string
@@ -80,7 +96,15 @@ export async function deleteAccountCost(id: number): Promise<void> {
   await apiClient.delete(`/admin/cost-ledger/account-payback/costs/${id}`)
 }
 
+export async function changeLifecycle(id: number, payload: {
+  action: 'invalidate' | 'undo'; reason: string; email: string; revision: number; status: string; schedulable: boolean
+}) {
+  const { data } = await apiClient.put<{ cache_pending: boolean }>(`/admin/cost-ledger/account-payback/accounts/${id}/lifecycle`, payload)
+  return data
+}
+
 export default {
+  changeLifecycle,
   getAccountPayback,
   createAccountCost,
   updateAccountCost,

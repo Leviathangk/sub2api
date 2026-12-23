@@ -196,3 +196,29 @@ func writeCostLedgerError(c *gin.Context, fallback string, err error) {
 		response.InternalError(c, fallback)
 	}
 }
+
+func (h *CostLedgerHandler) ChangeLifecycle(c *gin.Context) {
+	actor := costLedgerActorUserID(c)
+	role, _ := middleware.GetUserRoleFromContext(c)
+	if actor == nil || role != service.RoleAdmin || c.GetString("auth_method") != "jwt" {
+		response.Forbidden(c, "仅限管理员登录后操作")
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	var in service.LifecycleChange
+	if err != nil || id <= 0 || c.ShouldBindJSON(&in) != nil {
+		response.BadRequest(c, "请检查账号、操作及原因")
+		return
+	}
+	pending, err := h.service.ChangeLifecycle(c.Request.Context(), id, *actor, in)
+	switch {
+	case errors.Is(err, service.ErrLifecycleConflict):
+		response.Error(c, http.StatusConflict, err.Error())
+	case errors.Is(err, service.ErrLifecycleInvalid):
+		response.BadRequest(c, err.Error())
+	case err != nil:
+		response.InternalError(c, "操作未确认，请刷新后核对账号状态")
+	default:
+		response.Success(c, gin.H{"cache_pending": pending})
+	}
+}

@@ -58,6 +58,7 @@ type AccountPaybackGroup struct {
 }
 
 type AccountPaybackRow struct {
+	Lifecycle        *AccountLifecycle     `json:"lifecycle,omitempty"`
 	AccountEmail     string                `json:"account_email"`
 	PlanType         string                `json:"plan_type"`
 	AccountStatus    string                `json:"account_status"`
@@ -103,6 +104,9 @@ func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB) (*AccountPayback
 			snapshot.SnapshotDay = day.String
 		}
 	} else {
+		if err := loadLifecycles(ctx, db, accounts); err != nil {
+			return nil, err
+		}
 		// 只提供费用核对所需的计数，不传代理明细。
 		var count int
 		err := db.QueryRowContext(ctx, `SELECT count(DISTINCT a.proxy_id)

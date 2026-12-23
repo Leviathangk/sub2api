@@ -88,7 +88,7 @@ func RegisterAdminRoutes(
 		registerOpsRoutes(admin, h)
 
 		// 成本核算采购台账
-		registerCostLedgerRoutes(admin, h)
+		registerCostLedgerRoutes(admin, h, stepUpAuth)
 
 		// 系统管理
 		registerSystemRoutes(admin, h)

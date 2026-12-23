@@ -66,7 +66,7 @@
               title="摊销成本 vs 采购总支出"
               what="汇总台账中全部账号批次、静态住宅代理 IP、服务器与域名的人民币成本。"
               :how="[
-                '摊销成本 (Amortized Cost)：将包月/包年采购支出按各笔购入日与周期分摊，账号取时间进度与用量进度较高者计入当期，是核算日常单位成本的标准口径；',
+                '摊销成本 (Amortized Cost)：将包月/包年采购支出按各笔购入日与周期分摊，账号取时间进度与用量进度较高者；确认无效后一次计入剩余成本，停止日均摊销；',
                 '采购总支出 (Cash Outlay)：台账已实际付出的现金总额，用于财务现金对账。',
               ]"
             />
@@ -579,7 +579,7 @@ const activePlatformRatio = computed(() =>
 
 const dailyAmortizedRunRateCny = computed(() =>
   report.value.rows.reduce(
-    (sum, { item }) => sum + item.amountCny / Math.max(1, item.cycleDays || 30),
+    (sum, { item, dailyHoldingCny }) => sum + (dailyHoldingCny ?? item.amountCny / Math.max(1, item.cycleDays || 30)),
     0,
   ),
 )

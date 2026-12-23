@@ -96,11 +96,13 @@ type CostLedgerImportResult struct {
 }
 
 type CostLedgerService struct {
-	db *sql.DB
+	db       *sql.DB
+	accounts AccountRepository
+	cache    SchedulerCache
 }
 
-func NewCostLedgerService(db *sql.DB) *CostLedgerService {
-	return &CostLedgerService{db: db}
+func NewCostLedgerService(db *sql.DB, accounts AccountRepository, cache SchedulerCache) *CostLedgerService {
+	return &CostLedgerService{db: db, accounts: accounts, cache: cache}
 }
 
 type costLedgerQuerier interface {

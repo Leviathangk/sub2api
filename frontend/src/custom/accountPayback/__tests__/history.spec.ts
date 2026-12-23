@@ -6,7 +6,7 @@ import { attachHistory, calendarDay, expiryLabel } from '../history'
 import AccountPaybackView from '../AccountPaybackView.vue'
 
 const api = vi.hoisted(() => ({
-  getAccountPayback: vi.fn(), updateAccountCost: vi.fn(), createAccountCost: vi.fn(),
+  changeLifecycle: vi.fn(), getAccountPayback: vi.fn(), updateAccountCost: vi.fn(), createAccountCost: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: {
   accountPayback: api,
@@ -29,6 +29,48 @@ const entry: AccountCostEntry = {
 
 describe('账号回本', () => {
   beforeAll(initI18n)
+  const life = { account_id: 7, revision: 0, error_401_count: 3, refresh_502_count: 2, cyber_count: 0, recovery_count: 1 }
+  const mountPage = () => mount(AccountPaybackView, { global: { plugins: [i18n], stubs: {
+    AppLayout: { template: '<slot />' }, teleport: true, TotpStepUpDialog: true,
+  } } })
+  it('指定原因并确认后按 ID 写入，撤销时不请求恢复调度', async () => {
+    const invalid = { ...account, account_status: 'disabled', schedulable: false, profit_cny: 10, payback_status: 'profitable',
+      lifecycle: { ...life, revision: 1, invalidated_at: '2026-12-23T01:00:00Z', invalid_reason: 'retired' } }
+    api.getAccountPayback.mockResolvedValueOnce({ accounts: [{ ...account, lifecycle: life }], entries: [entry] })
+      .mockResolvedValue({ accounts: [invalid], entries: [entry] })
+    api.changeLifecycle.mockResolvedValue({ cache_pending: false })
+    const view = mountPage()
+    await flushPromises()
+    const btn = (label: string) => view.findAll('button').find(b => b.text() === label)!
+    expect(view.text()).toContain('刷新 502 ×2')
+    await btn('无效化').trigger('click')
+    expect(btn('确认无效并停止调度').attributes('disabled')).toBeDefined()
+    expect(api.changeLifecycle).not.toHaveBeenCalled()
+    await view.get('button[aria-label="无效原因"]').trigger('click')
+    await view.findAll('[role="option"]').find(o => o.text() === '主动停用')!.trigger('click')
+    await btn('确认无效并停止调度').trigger('click')
+    await flushPromises()
+    expect(api.changeLifecycle).toHaveBeenCalledWith(7, { action: 'invalidate', reason: 'retired', revision: 0,
+      email: account.account_email, status: 'active', schedulable: true })
+    expect(view.text()).toContain('存活 3 天')
+    expect(view.text()).toContain('已盈利')
+    await btn('撤销无效').trigger('click')
+    await btn('确认撤销，保持暂停').trigger('click')
+    await flushPromises()
+    expect(api.changeLifecycle).toHaveBeenLastCalledWith(7, { action: 'undo', reason: '', revision: 1,
+      email: account.account_email, status: 'disabled', schedulable: false })
+    view.unmount()
+  })
+  it('预览、已删除和同邮箱多号不允许操作', async () => {
+    for (const mode of ['preview', 'deleted', 'ambiguous']) {
+      api.getAccountPayback.mockResolvedValue({ accounts: [{ ...account, lifecycle: { ...life, [mode]: true } }],
+        entries: [entry], preview: mode === 'preview' })
+      const view = mountPage()
+      await flushPromises()
+      expect(view.findAll('button').some(b => b.text() === '无效化')).toBe(false)
+      view.unmount()
+    }
+  })
 
   it('用上海自然日，真实到期优先，预计日期不写回', () => {
     expect(calendarDay('2026-12-20T16:00:00Z')).toBe('2026-12-21')

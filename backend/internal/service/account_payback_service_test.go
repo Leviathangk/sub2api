@@ -14,6 +14,9 @@ func TestAccountPaybackBoundProxyCount(t *testing.T) {
 	defer db.Close()
 	mock.ExpectQuery("SELECT id, account_email").WillReturnRows(sqlmock.NewRows([]string{"id"}))
 	mock.ExpectQuery("WITH activity AS").WillReturnRows(sqlmock.NewRows([]string{"email"}))
+	mock.ExpectExec("INSERT INTO account_lifecycle_events").WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("INSERT INTO account_lifecycle_events").WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("INSERT INTO account_lifecycle_events").WillReturnResult(sqlmock.NewResult(0, 0))
 	if paybackPreview {
 		mock.ExpectQuery(`SELECT CASE WHEN min\(snapshot_at\)`).
 			WillReturnRows(sqlmock.NewRows([]string{"day"}).AddRow("2026-12-23"))

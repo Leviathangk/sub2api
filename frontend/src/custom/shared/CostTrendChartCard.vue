@@ -622,7 +622,7 @@ const geom = computed(() => {
   }
 
   const hourlyHoldingCny = ledgerReport.value.rows.reduce(
-    (sum, r) => sum + r.item.amountCny / Math.max(24, (r.item.cycleDays || 30) * 24),
+    (sum, r) => sum + (r.dailyHoldingCny ?? r.item.amountCny / Math.max(1, r.item.cycleDays || 30)) / 24,
     0,
   )
   const holdingPerBucketCny = hourlyHoldingCny * bucketHours.value

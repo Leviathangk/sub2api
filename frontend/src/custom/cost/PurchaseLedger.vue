@@ -50,7 +50,7 @@
                   <div class="detail-list">
                     <div class="detail-line"><b>账号邮箱</b><b>购入价</b><b>到期日</b><b>累计计费</b><b>官方原价</b></div>
                     <div v-for="d in row.details" :key="d.entry.id" class="detail-line member">
-                      <span>{{ d.entry.account_email }}</span>
+                      <span>{{ d.entry.account_email }}<small v-if="d.account?.lifecycle?.invalidated_at && !d.account.lifecycle.ambiguous">已无效 · 成本已全额计入</small></span>
                       <span>{{ d.entry.purchase_price_cny ? formatCny(d.entry.purchase_price_cny, 4) : '待补价' }}</span>
                       <span>{{ calendarDay(d.entry.expires_at) || '—' }}</span>
                       <template v-if="d.ownsUsage && d.account">

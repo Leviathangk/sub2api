@@ -402,6 +402,8 @@ export function summarizePoolHeadroom(
 }
 
 export interface EvaluatedBatchRow {
+  /** 联动台账按逐号剩余摊销计算；0 表示已全部结清。 */
+  dailyHoldingCny?: number
   item: CostLedgerItem
   accruedCny: number
   estimatedProducedUsd: number

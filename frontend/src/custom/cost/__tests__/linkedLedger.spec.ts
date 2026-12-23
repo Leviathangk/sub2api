@@ -34,6 +34,17 @@ const ledger: CostLedgerStoreData = {
 }
 
 describe('成本核算只读台账', () => {
+  it('同批次无效号结清剩余成本，临时异常继续正常摊销，历史收益不清零', () => {
+    const data = snapshot([purchase(1, 30), purchase(2, 30)])
+    data.accounts[0].lifecycle = { invalidated_at: '2026-12-17' } as AccountPaybackRow['lifecycle']
+    data.accounts[1].account_status = 'error'
+    const report = linkedReport(data, ledger)
+    const row = report.rows.find(r => r.details.length)!
+    expect(row).toMatchObject({ accruedCny: 39, dailyHoldingCny: 1, billed: 14, errorCount: 2, aliveCount: 0 })
+    expect(report.totalBilledCny).toBe(14)
+    data.accounts[1].lifecycle = data.accounts[0].lifecycle
+    expect(linkedReport(data, ledger).rows.find(r => r.details.length)).toMatchObject({ accruedCny: 60, dailyHoldingCny: 0 })
+  })
   it('按上海自然日、平台、套餐合并；相同日期同名支出逐行保留，旧账号项不计', () => {
     const entries = [purchase(1, 4.3473), purchase(2, 4.3472, { purchased_at: '2026-12-14T16:00:00Z' }),
       purchase(3, 10, { account_type: 'other' }), purchase(4, 100, { plan_type: 'prolite' }),

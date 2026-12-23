@@ -8,6 +8,7 @@ export interface Sample {
   price: number | null
   standard: number
   expires: string
+  invalidated?: string
 }
 
 const plans: Record<string, string> = { plus: 'Plus', prolite: 'Pro 100', pro: 'Pro' }
@@ -33,6 +34,7 @@ export function collectSamples(snapshot: AccountPaybackSnapshot) {
     if (row.plan_type && row.plan_type.trim().toLowerCase() !== plan) continue
     samples.push({
       day, key: `${platform}:${plan}`, label: `${platforms[platform] ?? platform} · ${plans[plan] ?? plan}`,
+      invalidated: row.lifecycle?.ambiguous ? '' : calendarDay(row.lifecycle?.invalidated_at),
       price: entry.purchase_price_cny, standard: row.official_usd, expires: calendarDay(entry.expires_at),
     })
   }
@@ -61,17 +63,20 @@ function required(cost: number, standard: number) {
 export function weeklySample(samples: Sample[], asOf: string) {
   if (!asOf) return null
   const observed = samples.map(row => {
-    const end = row.expires && row.expires < asOf ? row.expires : asOf
+    const expiry = row.expires && row.expires < asOf ? row.expires : asOf
+    const closed = row.invalidated && row.invalidated <= asOf ? row.invalidated : ''
+    const end = closed && closed < expiry ? closed : expiry
     const days = 1 + (Date.parse(end) - Date.parse(row.day)) / 86400000
-    return { days, standard: row.standard }
+    return { days, standard: row.standard, closed }
   }).filter(row => row.days > 0)
   if (!observed.length) return null
   const mature = observed.filter(row => row.days >= 7)
-  const usable = mature.length ? mature : observed
+  const usable = mature.length ? observed.filter(row => row.days >= 7 || row.closed) : observed
   const values = usable.map(row => row.standard * 7 / row.days)
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length
   return {
     values, mean, count: values.length, short: !mature.length,
+    ceilings: usable.map(row => row.closed ? row.standard : Infinity),
     shortest: Math.min(...usable.map(row => row.days)), longest: Math.max(...usable.map(row => row.days)),
   }
 }
@@ -92,6 +97,20 @@ function project(weekly: number, { price, weeks }: Inputs, multiplier: number) {
   }
 }
 
+// 逐个失效日扣除停产样本的速度，累计产出无法覆盖买价时不显示回本日。
+function cappedPaybackDays(values: number[], ceilings: number[], target: number) {
+  const rates = values.map((weekly, i) => ({ daily: weekly / 7, cap: ceilings[i] }))
+    .filter(row => row.daily > 0).sort((a, b) => a.cap / a.daily - b.cap / b.daily)
+  let remaining = target * values.length
+  let speed = rates.reduce((sum, r) => sum + r.daily, 0)
+  for (const { daily, cap } of rates) {
+    if (remaining / speed <= cap / daily + 1e-10) return remaining / speed
+    remaining -= cap
+    speed -= daily
+  }
+  return null
+}
+
 export function simulate(
   sample: ReturnType<typeof weeklySample>, input: Inputs, typeKey: string,
   weeklyQuota: number | '' | undefined = fullWeekEstimates.get(typeKey)?.weekly,
@@ -100,10 +119,16 @@ export function simulate(
   const quota = typeof weeklyQuota === 'number' && Number.isFinite(weeklyQuota) && weeklyQuota > 0 ? weeklyQuota : null
   if ((!sample && !quota) || ![price, rate, weeks].every(Number.isFinite) || price <= 0 || rate <= 0 ||
       !Number.isSafeInteger(weeks) || weeks < 1) return null
+  // 无效样本只贡献截至无效日的实绩，不能用早期速度外推整个周期。
+  const projected = sample?.values.map((value, i) => Math.min(value * weeks, sample.ceilings[i]))
+  const historicalWeekly = projected && projected.reduce((sum, v) => sum + v, 0) / projected.length / weeks
   function evaluate(multiplier: number) {
-    const historical = sample ? project(sample.mean, input, multiplier) : null
+    const historical = historicalWeekly == null ? null : project(historicalWeekly, input, multiplier)
+    if (historical && sample && sample.ceilings.some(Number.isFinite)) {
+      historical.days = cappedPaybackDays(sample.values, sample.ceilings, price / multiplier)
+    }
     const full = quota ? project(quota, input, multiplier) : null
-    const paid = sample?.values.filter(value => value * weeks * multiplier + 1e-10 >= price).length
+    const paid = projected?.filter(value => value * multiplier + 1e-10 >= price).length
     return { multiplier, historical, full, paid }
   }
   const current = evaluate(rate)

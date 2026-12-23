@@ -39,6 +39,7 @@ function evaluatePurchase(group: ReturnType<typeof groupPurchases>[number], asOf
   row.pending = group.pending
   const weekly = item.planType === 'prolite' ? PRO5X_7D_ANCHOR_USD : item.planType === 'plus' ? PLUS_7D_ANCHOR_USD : 0
   let dailyCost = 0
+  row.dailyHoldingCny = 0
   let accrued = 0
   for (const { entry, account, ownsUsage } of group.details) {
     const expiry = calendarDay(entry.expires_at)
@@ -48,10 +49,13 @@ function evaluatePurchase(group: ReturnType<typeof groupPurchases>[number], asOf
     dailyCost += price / cycleDays
     const quota = ownsUsage && account && weekly ? account.official_usd / (weekly * cycleDays / 7) : 0
     const time = elapsed(row.day, asOf) / cycleDays
-    accrued += price * Math.min(1, Math.max(time, quota))
+    const invalid = !!account?.lifecycle?.invalidated_at && !account.lifecycle.ambiguous
+    const fraction = invalid ? 1 : Math.min(1, Math.max(time, quota))
+    accrued += price * fraction
+    if (fraction < 1) row.dailyHoldingCny += price / cycleDays
     if (!account) continue
     row.matchedTotal++
-    if (account.account_status === 'active') {
+    if (!invalid && account.account_status === 'active') {
       row.aliveCount++
       if (!account.schedulable) row.cooldownCount++
     } else row.errorCount++

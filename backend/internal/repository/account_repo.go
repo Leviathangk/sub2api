@@ -1927,13 +1927,24 @@ func (r *accountRepository) ClearError(ctx context.Context, id int64) error {
 	if scoped := r.accountTransactionScope(ctx); scoped != r {
 		return scoped.ClearError(ctx, id)
 	}
-	_, err := r.client.Account.Update().
+	blocked, err := r.isLifecycleInvalidated(ctx, id)
+	if err != nil {
+		return err
+	}
+	if blocked {
+		return errors.New("account is invalidated; revoke the lifecycle mark before recovery")
+	}
+	_, err = r.client.Account.Update().
 		Where(dbaccount.IDEQ(id)).
 		SetStatus(service.StatusActive).
 		SetErrorMessage("").
 		Save(ctx)
 	if err != nil {
 		return err
+	}
+	if _, recordErr := r.sql.ExecContext(ctx, `INSERT INTO account_lifecycle_events(account_id,kind,source_key)
+		VALUES($1,'recovery','clear-error:'||clock_timestamp()::text) ON CONFLICT DO NOTHING`, id); recordErr != nil {
+		logger.LegacyPrintf("repository.account", "[Lifecycle] record recovery failed: account=%d err=%v", id, recordErr)
 	}
 	if err := enqueueSchedulerOutbox(ctx, r.sql, service.SchedulerOutboxEventAccountChanged, &id, nil, nil); err != nil {
 		logger.LegacyPrintf("repository.account", "[SchedulerOutbox] enqueue clear error failed: account=%d err=%v", id, err)
@@ -2817,9 +2828,27 @@ func (r *accountRepository) UpdateSessionWindowEnd(ctx context.Context, id int64
 	return nil
 }
 
+func (r *accountRepository) isLifecycleInvalidated(ctx context.Context, id int64) (bool, error) {
+	var invalidated bool
+	err := r.sql.QueryRowContext(ctx, `SELECT invalidated_at IS NOT NULL FROM account_lifecycle WHERE account_id=$1`, id).Scan(&invalidated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return invalidated, err
+}
+
 func (r *accountRepository) SetSchedulable(ctx context.Context, id int64, schedulable bool) error {
 	if scoped := r.accountTransactionScope(ctx); scoped != r {
 		return scoped.SetSchedulable(ctx, id, schedulable)
+	}
+	if schedulable {
+		blocked, err := r.isLifecycleInvalidated(ctx, id)
+		if err != nil {
+			return err
+		}
+		if blocked {
+			return errors.New("account is invalidated; revoke the lifecycle mark before scheduling")
+		}
 	}
 	_, err := r.client.Account.Update().
 		Where(dbaccount.IDEQ(id)).

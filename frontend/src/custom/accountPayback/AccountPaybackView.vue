@@ -16,6 +16,8 @@
         </button>
       </header>
 
+      <LifecycleDialog v-if="target && !snapshot.preview" :row="target" @close="target = null" @saved="lifecycleSaved" />
+      <p v-if="notice" role="status" class="text-xs">{{ notice }}</p>
       <div v-if="error" class="rounded-lg px-3 py-2 text-xs" style="background: var(--inv-rose-soft); color: var(--inv-rose)">
         {{ error }}
       </div>
@@ -40,10 +42,14 @@
             <input v-model.trim="search" class="input !w-40 py-1.5 text-xs" placeholder="筛选邮箱" />
             <Select v-model="typeFilter" :options="typeOptions" class="payback-filter" aria-label="账号类型筛选" />
             <Select v-model="groupFilter" :options="billedOptions" class="payback-filter" aria-label="计费分组筛选" />
+            <Select v-model="lifeFilter" :options="lifecycleOptions" class="payback-filter" aria-label="生命周期筛选" />
             <Select v-model="statusFilter" :options="statusOptions" class="payback-filter" aria-label="回本状态筛选" />
             <button type="button" class="inv-btn-primary !py-1.5 !px-3 !text-xs" @click="openCreate()">+ 录入账号成本</button>
           </div>
         </div>
+        <p v-if="!snapshot.preview" class="secondary">
+          已无效 {{ invalidRows.length }} / {{ filteredRows.length }}，其中未回本 {{ invalidUnpaid }} 个。异常次数按账号 ID 累计，502 只计授权刷新；历史数据以留存记录为准。
+        </p>
         <p v-if="rangeError" role="alert" class="text-xs text-red-500">{{ rangeError }}</p>
         <p v-if="purchaseRange.startDate" class="secondary">
           {{ purchaseRange.startDate }} 至 {{ purchaseRange.endDate }}（含首尾）买入或续费的账号。只扣所选日期内的成本，计费按账号累计，包含续费前的计费。
@@ -63,8 +69,19 @@
                   <td>
                     <span class="font-medium">{{ row.account_email }}</span>
                     <div class="secondary">
-                      {{ row.account_status || '状态未知' }}{{ row.schedulable ? '' : ' · 不可调度' }}
+                      <b :class="{ 'text-red-500': row.state === '已无效' || row.state === '异常' }">{{ row.state }}</b>
+                      <span v-if="row.lifecycle"> · #{{ row.lifecycle.account_id }}</span>
+                      {{ row.schedulable ? '' : ' · 不可调度' }}
                     </div>
+                    <template v-if="row.lifecycle && !row.lifecycle.ambiguous">
+                      <div class="secondary">401 ×{{ row.lifecycle.error_401_count }} · 刷新 502 ×{{ row.lifecycle.refresh_502_count }} · Cyber ×{{ row.lifecycle.cyber_count }} · 恢复 ×{{ row.lifecycle.recovery_count }}</div>
+                      <div v-if="row.lifecycle.last_error_at" class="secondary">最近异常 {{ localTime(row.lifecycle.last_error_at) }}</div>
+                      <div v-if="row.lifecycle.invalidated_at" class="secondary">
+                        {{ localTime(row.lifecycle.invalidated_at) }} · {{ reasonLabel(row.lifecycle.invalid_reason) }}
+                        <span v-if="row.lived"> · 存活 {{ row.lived }} 天</span>
+                        <div>最终毛利（全部采购）{{ row.finalProfit == null ? '待补价' : formatCny(row.finalProfit) }}</div>
+                      </div>
+                    </template>
                   </td>
                   <td>
                     <span class="font-medium">{{ planLabel(row.plan) }}</span>
@@ -99,6 +116,8 @@
                       <button v-else-if="row.latest" type="button" @click="openEdit(row.latest)">编辑</button>
                       <button v-else type="button" @click="openCreate(row)">录入</button>
                       <button v-if="row.latest" type="button" @click="openCreate(row, row.renewalSource)">续费</button>
+                      <button v-if="!snapshot.preview && row.lifecycle && !row.lifecycle.deleted && !row.lifecycle.ambiguous"
+                        type="button" :disabled="loading" @click="target = row">{{ row.lifecycle.invalidated_at ? '撤销无效' : '无效化' }}</button>
                       <button v-if="row.history.length" type="button" :aria-expanded="expanded === row.account_email"
                         @click="expanded = expanded === row.account_email ? '' : row.account_email">
                         {{ expanded === row.account_email ? '收起' : `流水 ${row.history.length}` }}
@@ -186,6 +205,8 @@ import { adminAPI } from '@/api/admin'
 import type { AccountCostEntry, AccountCostEntryPayload, AccountPaybackRow, AccountPaybackSnapshot } from '@/api/admin/accountPayback'
 import type { AdminGroup } from '@/types'
 import { attachHistory, calendarDay, expiryLabel } from './history'
+import LifecycleDialog from './LifecycleDialog.vue'
+import { lifecycleOptions, lifecycleState, localTime, reasonLabel, survivalDays } from './lifecycle'
 import { selectPayback } from '@/custom/shared/paybackRange'
 const snapshot = ref<AccountPaybackSnapshot>({ first_purchase_supported: false, preview: false, entries: [], accounts: [] })
 const loading = ref(false)
@@ -194,6 +215,14 @@ const error = ref('')
 const formError = ref('')
 const search = ref('')
 const statusFilter = ref('all')
+const lifeFilter = ref('')
+const target = ref<AccountPaybackRow | null>(null)
+const notice = ref('')
+async function lifecycleSaved(pending: boolean) {
+  target.value = null
+  await load()
+  notice.value = pending ? '状态已保存，调度缓存尚未确认同步，请核对后再操作。' : '状态已保存，账号保持暂停调度。'
+}
 const modalOpen = ref(false)
 const editing = ref<AccountCostEntry | null>(null)
 const groups = ref<AdminGroup[]>([])
@@ -221,20 +250,24 @@ function applyPurchaseRange({ startDate, endDate }: { startDate: string; endDate
 const typeFilter = ref('')
 const selected = computed(() => selectPayback(snapshot.value, purchaseRange.value))
 // 日期只改变参与核算和展示的流水，新增续费仍沿用最近一次真实记录。
-const latestByEmail = computed(() => new Map(attachHistory(snapshot.value.accounts, snapshot.value.entries)
-  .map(row => [row.account_email, row.latest])))
+const historyByEmail = computed(() => new Map(attachHistory(snapshot.value.accounts, snapshot.value.entries)
+  .map(row => [row.account_email, row])))
 const rows = computed(() => attachHistory(selected.value.accounts, selected.value.entries).map(row => {
   const platform = row.latest?.account_type?.trim().toLowerCase() || ''
   const plan = row.plan_type || row.latest?.plan_type || ''
   // 平台与套餐一起匹配，避免不同平台的同名套餐混在一起。
-  return { ...row, renewalSource: purchaseRange.value.startDate ? latestByEmail.value.get(row.account_email) : row.latest, platform, plan, typeKey: JSON.stringify([platform, plan]) }
+  const full = historyByEmail.value.get(row.account_email)
+  return { ...row, renewalSource: full?.latest, platform, plan, typeKey: JSON.stringify([platform, plan]),
+    state: lifecycleState(row, full?.latest, snapshot.value.snapshot_day || undefined),
+    lived: survivalDays(full?.firstDay || '', row.lifecycle?.invalidated_at), finalProfit: full?.profit_cny,
+  }
 }))
 const statusOptions = [
   { value: 'all', label: '全部状态' },
   { value: 'profitable', label: '已盈利' },
   { value: 'paid_back', label: '已回本' },
   { value: 'unpaid', label: '未回本' },
-  { value: 'failed_unpaid', label: '失效未回本' },
+  { value: 'failed_unpaid', label: '停调未回本' },
   { value: 'missing_cost', label: '待补价' },
 ]
 // 可选项均为字符串，数字只用作不可选的分组标题，避免和真实分组名冲突。
@@ -274,9 +307,12 @@ const billedOptions = computed(() => {
 const filteredRows = computed(() => rows.value.filter(row =>
   row.account_email.toLowerCase().includes(search.value.toLowerCase()) &&
   (!typeFilter.value || row.typeKey === typeFilter.value) &&
+  (!lifeFilter.value || row.state === lifeFilter.value) &&
   (statusFilter.value === 'all' || row.payback_status === statusFilter.value) &&
   (!groupFilter.value || row.group_breakdown.some(g => g.group_name === groupFilter.value))
 ))
+const invalidRows = computed(() => filteredRows.value.filter(row => row.state === '已无效'))
+const invalidUnpaid = computed(() => invalidRows.value.filter(row => row.profit_cny != null && row.profit_cny < 0).length)
 const totalCost = computed(() => filteredRows.value.reduce((sum, row) => sum + Math.round((row.cost_cny ?? 0) * 10000), 0) / 10000)
 const totalActualCny = computed(() => filteredRows.value.reduce((sum, row) => sum + row.actual_cny, 0))
 const missingCostCount = computed(() => filteredRows.value.filter((row) => !row.cost_complete).length)
@@ -326,7 +362,7 @@ function planLabel(plan?: string) {
   return plan ? labels[plan] || plan : '未分类'
 }
 function formatCny(value: number) { return `¥${value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` }
-function statusLabel(row: AccountPaybackRow) { const labels: Record<string, string> = { profitable: '已盈利', paid_back: '已回本', unpaid: '未回本', failed_unpaid: '失效未回本', missing_cost: '待补价', invalid_cost: '成本无效' }; return labels[row.payback_status] || row.payback_status }
+function statusLabel(row: AccountPaybackRow) { const labels: Record<string, string> = { profitable: '已盈利', paid_back: '已回本', unpaid: '未回本', failed_unpaid: '停调未回本', missing_cost: '待补价', invalid_cost: '成本无效' }; return labels[row.payback_status] || row.payback_status }
 function resetDraft() { Object.assign(draft, { account_email: '', purchase_price_cny: 0, purchased_at: '', expires_at: null, plan_type: '', account_type: 'openai', group_name_snapshot: '', rate_multiplier_snapshot: null, notes: '' }); formError.value = '' }
 function openCreate(row?: AccountPaybackRow, previous?: AccountCostEntry) {
   editing.value = null
@@ -361,6 +397,7 @@ function openEdit(entry: AccountCostEntry) {
   modalOpen.value = true
 }
 async function load() {
+  notice.value = ''
   loading.value = true
   error.value = ''
   try {

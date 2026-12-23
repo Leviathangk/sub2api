@@ -100,11 +100,11 @@
               <template v-for="scenario in scenarios" :key="scenario.key">
                 <p v-if="scenario.data">{{ scenario.title }}：{{ formatUsd(scenario.data.weekly, 4) }} × {{ form.weeks }} 周 × {{ multiple(form.rate) }} − {{ formatCny(form.price, 4) }} ≈ {{ signed(scenario.data.profit) }}</p>
               </template>
-              <p>假设每周用量不变，不是固定额度或满月实绩。按未舍入值计算，不换汇，不含续费和其他支出。</p>
+              <p>正常样本假设每周用量不变，已无效样本最多计入历史实绩。按未舍入值计算，不换汇，不含续费和其他支出。</p>
               <details>
                 <summary>样本与回本口径</summary>
-                优先选覆盖至少 7 个自然日的同套餐单期账号，保留闲置、失效和零用量账号。观察期从首购日至统计截止日或更早的套餐到期日，含首尾。
-                历史周用量为各号累计官方价用量 ÷ 观察天数 × 7 的平均值。样本达标比例按各号周用量分别推算，不代表实际回本概率。回本时间按买价除以日均计费估计；改变周数只改变累计计费，不改变日均速度。
+                优先选满 7 天的同套餐单期账号，保留闲置、零用量及提前无效的样本。观察期从首购日到统计日、到期日、无效日中最早一天，含首尾。
+                历史周用量按各号累计官方价用量 ÷ 观察天数 × 7 推算，已无效账号在试算期内不超过实际累计用量，再折成周均。样本达标比例不代表实际回本概率。
               </details>
             </div>
           </section>

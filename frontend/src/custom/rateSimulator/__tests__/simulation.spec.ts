@@ -27,6 +27,17 @@ function snapshot() {
 
 describe('倍率试算', () => {
   beforeAll(initI18n)
+  it('早期无效保留样本并封顶实绩，不改变手填满额估算', () => {
+    const closed = { ...sample(20), invalidated: '2026-12-11' }
+    const weekly = weeklySample([sample(70), closed], '2026-12-16')
+    const result = simulate(weekly, form, 'openai:plus')!
+    expect(weekly?.count).toBe(2)
+    expect(result.current).toMatchObject({ historical: { standard: 150, billed: 45 }, paid: 1, full: { weekly: 318 } })
+    expect(result.current.historical?.days).toBeCloseTo(14 / 3)
+    const only = weeklySample([closed], '2026-12-16')
+    expect(estimate(only, form)!.current.historical).toMatchObject({ standard: 20, days: null })
+    expect(estimate(only, { ...form, weeks: 8 })!.current.historical!.standard).toBe(20)
+  })
   it('按平台和套餐隔离样本，保留零用量失效账号，排除多期及套餐变更', () => {
     const { samples, excluded } = collectSamples(snapshot())
     expect(excluded).toBe(2)
