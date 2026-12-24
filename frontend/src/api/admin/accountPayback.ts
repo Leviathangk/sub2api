@@ -22,7 +22,7 @@ export interface AccountPaybackGroup {
   actual_cny: number
 }
 
-export type LifecycleHandling = 'manual' | 'pending' | 'recovering' | 'retry' | 'offboarded' | 'active' | 'paused' | 'relisting'
+export type LifecycleHandling = 'pending' | 'recovering' | 'retry' | 'offboarded' | 'active' | 'paused' | 'relisting'
 export type LifecycleFaultCode = 'revoked' | '401' | ''
 export type LifecycleOutcome = string
 export type LifecycleAction = 'propose' | 'invalidate' | 'retry' | 'release' | 'undo' | 'relist' | 'recheck'

@@ -12,7 +12,6 @@ export const reasons = [
 export const reasonLabel = (code: string) => reasons.find(r => r.value === code)?.label ?? '未记录'
 
 export const handlingLabels: Record<LifecycleHandling, string> = {
-  manual: '待人工恢复',
   pending: '待下架',
   recovering: '恢复中',
   retry: '等待重试',
@@ -60,6 +59,20 @@ export function faultLabel(life?: AccountLifecycle) {
   if (life.fault_code === 'revoked') return '401 · Token revoked'
   if (life.fault_code === '401') return '401 · 原因待核'
   return '无本轮授权故障'
+}
+
+// 仅依据本轮工作流判断，不用历史 502 次数推断封号。
+export function recoveryAdvice(life: AccountLifecycle) {
+  switch (life.outcome) {
+    case 'retired': return { label: '主动提请', detail: '管理员主动提请，不代表授权已失效。' }
+    case 'exhausted': return { label: '恢复困难', detail: '上游明确停用，无法自动恢复。请先核实上游是否已解除限制。' }
+    case 'missing_login': return { label: '缺登录资料', detail: '补齐登录资料或提供新授权后，仍可尝试恢复。' }
+    case 'needs_auth': return { label: '需重新授权', detail: '当前授权失效，取得新授权后仍可能恢复。' }
+    default:
+      return life.fault_code === 'revoked'
+        ? { label: '需重新授权', detail: '当前授权已撤销，不代表封号。取得新授权后仍可能恢复。' }
+        : { label: '恢复性未知', detail: '失败原因不明，不能据此判定封号。请先核实授权和上游状态。' }
+  }
 }
 
 export function recoveryLabel(life?: AccountLifecycle) {

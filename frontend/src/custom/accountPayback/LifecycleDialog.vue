@@ -9,7 +9,9 @@
         <Select v-model="reason" :options="reasons" :searchable="false" :disabled="busy" aria-label="提请原因" placeholder="请选择提请原因" />
       </template>
       <template v-else-if="currentAction === 'retry'">
-        <p>撤回待处理决定并回到等待人工授权或任务处理。账号仍保持停调，不会自动登录或自动启用。</p>
+        <p v-if="life.handling === 'pending'">{{ recoveryAdvice(life).detail }}</p>
+        <p v-if="life.fault_code">确认后回到等待重试，符合条件时小时任务可再次尝试。不会立即启用或更新授权。</p>
+        <p v-else>撤回提请后仍保持停调，不会自动启用。</p>
       </template>
       <template v-else-if="currentAction === 'release'">
         <p>该账号已无效但仍绑定代理，仅补解绑并释放本账号名额；不会重复下架、结算、删除代理或修改分组。</p>
@@ -49,7 +51,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import { useStepUp, isStepUpCancelled, isStepUpBlocked } from '@/composables/useStepUp'
-import { handlingLabel, reasons } from './lifecycle'
+import { handlingLabel, reasons, recoveryAdvice } from './lifecycle'
 
 type RelistProxy = { id: number; label: string; used: number }
 const props = withDefaults(defineProps<{
@@ -89,7 +91,7 @@ function close() { if (!busy.value) emit('close') }
 async function submit() {
   if (busy.value || !canSubmit.value) return
   const action = currentAction.value
-  if (action === 'retry' && life.handling !== undefined && !['manual', 'pending', 'retry'].includes(life.handling)) return
+  if (action === 'retry' && life.handling !== undefined && !['pending', 'retry'].includes(life.handling)) return
   if (action === 'release' && (!life.invalidated_at || life.proxy_id == null)) return
   if (action === 'recheck' && !life.cache_pending) return
   const base = {
