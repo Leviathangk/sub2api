@@ -8,10 +8,6 @@
         <p>主动提请待下架：仅停止调度，不解绑代理、不改分组，等待管理员确认正式下架。</p>
         <Select v-model="reason" :options="reasons" :searchable="false" :disabled="busy" aria-label="提请原因" placeholder="请选择提请原因" />
       </template>
-      <template v-else-if="currentAction === 'invalidate'">
-        <p>正式下架会停止调度并解绑该账号的代理 IP 名额，保留账号、财务流水和历史分组；不会删除代理或修改分组配置。</p>
-        <Select v-model="reason" :options="reasons" :searchable="false" :disabled="busy" aria-label="下架原因" placeholder="请选择下架原因" />
-      </template>
       <template v-else-if="currentAction === 'retry'">
         <p>撤回待处理决定并回到等待人工授权或任务处理。账号仍保持停调，不会自动登录或自动启用。</p>
       </template>
@@ -58,9 +54,9 @@ import { handlingLabel, reasons } from './lifecycle'
 type RelistProxy = { id: number; label: string; used: number }
 const props = withDefaults(defineProps<{
   row: AccountPaybackRow
-  action?: LifecycleAction
+  action: Exclude<LifecycleAction, 'invalidate'>
   relistProxies?: RelistProxy[]
-}>(), { action: undefined, relistProxies: () => [] })
+}>(), { relistProxies: () => [] })
 const emit = defineEmits<{ close: []; saved: [pending: boolean] }>()
 const life = props.row.lifecycle!
 const stepUp = useStepUp()
@@ -69,18 +65,14 @@ const selectedProxy = ref<number | null>(null)
 const busy = ref(false)
 const message = ref('')
 
-const currentAction = computed<LifecycleAction>(() => {
-  if (props.action) return props.action
-  if (life.cache_pending) return 'recheck'
-  if (life.invalidated_at) return 'undo'
-  return 'invalidate'
-})
+// 正式下架统一走包含财务及出口明细的预览弹窗。
+const currentAction = computed(() => props.action)
 const title = computed(() => ({
-  propose: '主动提请下架', invalidate: '确认正式下架', retry: '重新恢复处理', release: '旧号解绑',
+  propose: '主动提请下架', retry: '重新恢复处理', release: '旧号解绑',
   undo: '撤销无效标记', relist: '确认重新上架', recheck: '核验调度缓存',
 }[currentAction.value]))
 const submitLabel = computed(() => ({
-  propose: '提请并停止调度', invalidate: '确认下架并解绑', retry: life.handling === 'pending' && !life.fault_code ? '撤回提请' : '确认重新恢复', release: '确认补解绑',
+  propose: '提请并停止调度', retry: life.handling === 'pending' && !life.fault_code ? '撤回提请' : '确认重新恢复', release: '确认补解绑',
   undo: '撤销无效，进入重新上架', relist: '确认测试并重新上架', recheck: '重试同步缓存',
 }[currentAction.value]))
 const proxyOptions = computed<SelectOption[]>(() => props.relistProxies.map(proxy => ({
@@ -88,7 +80,7 @@ const proxyOptions = computed<SelectOption[]>(() => props.relistProxies.map(prox
 })))
 const canSubmit = computed(() => {
   if (life.deleted || life.ambiguous || life.has_shadows || !life.handling || !life.binding_version) return false
-  if (currentAction.value === 'propose' || currentAction.value === 'invalidate') return !!reason.value
+  if (currentAction.value === 'propose') return !!reason.value
   if (currentAction.value === 'relist') return life.proxy_id == null && props.relistProxies.some(p => p.id === selectedProxy.value)
   return true
 })
@@ -97,12 +89,11 @@ function close() { if (!busy.value) emit('close') }
 async function submit() {
   if (busy.value || !canSubmit.value) return
   const action = currentAction.value
-  if (action === 'invalidate' && life.handling !== undefined && life.handling !== 'pending') return
   if (action === 'retry' && life.handling !== undefined && !['manual', 'pending', 'retry'].includes(life.handling)) return
   if (action === 'release' && (!life.invalidated_at || life.proxy_id == null)) return
   if (action === 'recheck' && !life.cache_pending) return
   const base = {
-    reason: action === 'propose' || action === 'invalidate' ? reason.value : '',
+    reason: action === 'propose' ? reason.value : '',
     revision: life.revision,
     email: props.row.account_email,
     status: props.row.account_status,

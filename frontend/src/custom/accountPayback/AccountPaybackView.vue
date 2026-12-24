@@ -17,7 +17,7 @@
       </header>
 
       <LifecycleDialog
-        v-if="target && !snapshot.preview"
+        v-if="target && targetAction && !snapshot.preview"
         :row="target"
         :action="targetAction"
         :relist-proxies="snapshot.relist_proxies || []"
@@ -29,13 +29,13 @@
         {{ error }}
       </div>
 
-      <BaseDialog :show="batchPreviewOpen && !batchStepUp.visible.value" title="预览确认下架" width="extra-wide" @close="closeBatchPreview">
+      <BaseDialog :show="batchPreviewOpen && !batchStepUp.visible.value" :title="`确认下架 · ${batchTargets.length} 个账号`" width="extra-wide" @close="closeBatchPreview">
         <div class="space-y-3 text-sm">
-          <p>仅处理下列待下架账号。停调并解绑代理，结清剩余成本，保留原分组和历史计费。预览后已恢复或换绑的账号不会执行。</p>
+          <p>确认后直接下架以下账号，解绑代理、结清剩余成本，保留原分组和历史计费。已恢复或换绑的账号会跳过。</p>
           <div class="rounded-lg bg-slate-100 px-3 py-2 text-xs dark:bg-slate-800">
             <strong>释放后须本机同步核验：</strong>缓存或本机同步未确认时，不能把名额分配给新号。
           </div>
-          <Select v-model="batchReason" :disabled="batchConfirming || !!batchResults.length" :options="reasons" :searchable="false" aria-label="批量下架原因" placeholder="请选择本批下架原因" />
+          <Select v-model="batchReason" :disabled="batchConfirming || !!batchResults.length" :options="reasons" :searchable="false" aria-label="下架原因" placeholder="请选择本批下架原因" />
           <div class="overflow-auto">
             <table class="w-full text-xs">
               <thead><tr><th class="text-left">出口</th><th class="text-left">现占用</th><th class="text-left">预计释放</th><th class="text-left">下架后占用</th></tr></thead>
@@ -47,8 +47,8 @@
             </table>
           </div>
           <ul class="space-y-2">
-            <li v-for="row in selectedPendingRows" :key="row.lifecycle?.account_id" class="rounded-lg border border-slate-200 p-2 dark:border-slate-700">
-              <div class="font-medium">#{{ row.lifecycle?.account_id }} · {{ row.account_email }}</div>
+            <li v-for="row in batchTargets" :key="row.lifecycle?.account_id" class="rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+              <div class="font-medium">#{{ row.lifecycle?.account_id }} · {{ row.account_email }} · {{ handlingLabel(row.lifecycle?.handling) }}</div>
               <div class="secondary">原代理 #{{ row.lifecycle?.proxy_id ?? '—' }} {{ row.lifecycle?.proxy_label || '无绑定' }} · 原组 {{ groupNames(row) }}</div>
               <div class="secondary">全部采购 {{ row.cost_complete && row.cost_cny != null ? formatCny(row.cost_cny) : '待补价' }} · 累计计费 {{ formatCny(row.actual_cny) }} · 预计毛利 {{ row.profit_cny == null ? '待补价' : formatCny(row.profit_cny) }}</div>
               <div v-if="row.lifecycle">{{ faultLabel(row.lifecycle) }} · {{ recoveryLabel(row.lifecycle) }}</div>
@@ -94,52 +94,48 @@
           </div>
         </div>
         <p v-if="!snapshot.preview" class="secondary">
-          已无效 {{ invalidRows.length }} / {{ filteredRows.length }}，其中未回本 {{ invalidUnpaid }} 个。异常次数按账号 ID 累计，502 只计授权刷新；历史数据以留存记录为准。
+          已无效 {{ invalidRows.length }} / {{ filteredRows.length }}，其中未回本 {{ invalidUnpaid }} 个。
         </p>
         <p v-if="rangeError" role="alert" class="text-xs text-red-500">{{ rangeError }}</p>
         <p v-if="purchaseRange.startDate" class="secondary">
           {{ purchaseRange.startDate }} 至 {{ purchaseRange.endDate }}（含首尾）买入或续费的账号。只扣所选日期内的成本，计费按账号累计，包含续费前的计费。
         </p>
         <p v-if="groupFilter" class="secondary">筛选在此组计费过的账号，金额仍为账号在全部分组的合计。</p>
-        <div v-if="hasHandlingData && !snapshot.preview" class="flex flex-wrap items-center gap-2 text-xs">
-          <span>待下架已选 {{ selectedPendingRows.length }} 个</span>
-          <button v-if="selectedPendingRows.length" type="button" class="inv-btn-primary !py-1.5 !px-3 !text-xs" @click="openBatchPreview()">
-            预览确认下架
-          </button>
-          <button v-if="selectedPendingRows.length" type="button" class="inv-btn-ghost !py-1.5 !px-3 !text-xs" @click="selectedIds = []">清空选择</button>
+        <div v-if="selectedRows.length" class="selection-actions">
+          <span aria-live="polite">已选 {{ selectedRows.length }} 个账号</span>
+          <button type="button" class="inv-btn-primary !py-1.5 !px-3 !text-xs" @click="openBatchPreview()">批量下架</button>
+          <button type="button" class="inv-btn-ghost !py-1.5 !px-3 !text-xs" @click="selectedIds = []">清空选择</button>
         </div>
         <div class="inv-table-wrap">
           <table class="inv-table inv-table--compact payback-table">
             <thead>
               <tr>
-                <th v-if="hasHandlingData"><input type="checkbox" aria-label="全选待下架账号" :checked="allPendingSelected" @change="toggleAllPending" /></th><th>账号邮箱</th><th>账号类型</th><th>买入或续费日 / 到期日</th><th>分组收益</th><th>{{ purchaseRange.startDate ? '区间成本' : '累计成本' }}</th>
+                <th v-if="showSelection" class="select-cell">
+                  <label class="row-check">
+                    <input type="checkbox" aria-label="全选当前可下架账号" :checked="allSelected"
+                      :indeterminate="selectedRows.length > 0 && !allSelected" @change="toggleAll" />
+                    <span aria-hidden="true"></span>
+                  </label>
+                </th>
+                <th>账号邮箱</th><th>账号类型</th><th>买入或续费日 / 到期日</th><th>分组收益</th><th>{{ purchaseRange.startDate ? '区间成本' : '累计成本' }}</th>
                 <th>计费金额 / 官方原价</th><th>账号毛利 / 回本倍数</th><th>回本状态</th><th>操作</th>
               </tr>
             </thead>
             <tbody>
               <template v-for="row in filteredRows" :key="row.account_email">
-                <tr class="account-row">
-                  <td v-if="hasHandlingData"><input v-if="row.lifecycle && eligiblePending(row)" type="checkbox" :aria-label="`选择账号 ${row.account_email}`" :checked="selectedIds.includes(row.lifecycle.account_id)" @change="toggleRow(row)" /></td>
-                  <td>
-                    <span class="font-medium">{{ row.account_email }}</span>
-                    <div class="secondary">
-                      <b :class="{ 'text-red-500': row.state === '已无效' || row.state === '异常' }">{{ row.state }}</b>
-                      <span v-if="row.lifecycle"> · #{{ row.lifecycle.account_id }}</span>
-                      {{ row.schedulable ? '' : ' · 不可调度' }}
+                <tr class="account-row" :class="{ 'row-selected': row.lifecycle && selectedIds.includes(row.lifecycle.account_id) }">
+                  <td v-if="showSelection" class="select-cell">
+                    <label v-if="row.lifecycle && canOffboard(row)" class="row-check">
+                      <input type="checkbox" :aria-label="`选择账号 ${row.account_email}`"
+                        :checked="selectedIds.includes(row.lifecycle.account_id)" @change="toggleRow(row)" />
+                      <span aria-hidden="true"></span>
+                    </label>
+                  </td>
+                  <td class="identity-cell">
+                    <div class="account-identity">
+                      <span class="font-medium">{{ row.account_email }}</span>
+                      <span class="account-badge" :data-state="row.badge">{{ row.badge }}</span>
                     </div>
-                    <template v-if="row.lifecycle && !row.lifecycle.ambiguous">
-                      <div class="secondary">401 ×{{ row.lifecycle.error_401_count }} · 刷新 502 ×{{ row.lifecycle.refresh_502_count }} · Cyber ×{{ row.lifecycle.cyber_count }} · 恢复 ×{{ row.lifecycle.recovery_count }}</div>
-                      <div v-if="row.lifecycle.fault_code || row.lifecycle.outcome" class="secondary">故障原因：{{ faultLabel(row.lifecycle) }} · 本轮恢复：{{ recoveryLabel(row.lifecycle) }}</div>
-                      <div v-if="hasNewLifecycle(row.lifecycle)" class="secondary">处理状态：<b :class="{ 'text-red-500': row.lifecycle.handling === 'pending', 'text-amber-600 dark:text-amber-400': row.lifecycle.handling === 'manual' }">{{ handlingLabel(row.lifecycle.handling) }}</b><span v-if="row.lifecycle.cache_pending"> · 缓存待核验</span><span v-if="row.lifecycle.fault_at"> · 故障 {{ localTime(row.lifecycle.fault_at) }}</span><span v-if="row.lifecycle.last_refresh_at"> · 刷新 {{ localTime(row.lifecycle.last_refresh_at) }}</span></div>
-                      <div v-if="row.lifecycle.has_shadows" class="text-amber-600 dark:text-amber-400">关联影子账号，需先核对，不能直接下架</div>
-                      <div v-if="row.lifecycle.proxy_id != null" class="secondary">代理 #{{ row.lifecycle.proxy_id }} · {{ row.lifecycle.proxy_label || '出口待核' }} · 占用 {{ row.lifecycle.proxy_used ?? '—' }}</div>
-                      <div v-if="row.lifecycle.last_error_at" class="secondary">最近异常 {{ localTime(row.lifecycle.last_error_at) }}</div>
-                      <div v-if="row.lifecycle.invalidated_at" class="secondary">
-                        {{ localTime(row.lifecycle.invalidated_at) }} · {{ reasonLabel(row.lifecycle.invalid_reason) }}
-                        <span v-if="row.lived"> · 存活 {{ row.lived }} 天</span>
-                        <div>最终毛利（全部采购）{{ row.finalProfit == null ? '待补价' : formatCny(row.finalProfit) }}</div>
-                      </div>
-                    </template>
                   </td>
                   <td>
                     <span class="font-medium">{{ planLabel(row.plan) }}</span>
@@ -185,20 +181,69 @@
                           </template>
                         </template>
                         <template v-else>
-                          <button v-if="eligiblePending(row)" type="button" @click="openBatchPreview(row)">确认下架</button>
-                          <button v-else type="button" @click="openLifecycle(row, 'propose')">提请下架</button>
+                          <button v-if="canOffboard(row)" type="button" class="offboard" @click="openBatchPreview(row)">下架</button>
+                          <button v-else-if="!['pending', 'manual'].includes(row.lifecycle.handling || '')" type="button" @click="openLifecycle(row, 'propose')">提请下架</button>
                           <button v-if="['manual','retry','pending'].includes(row.lifecycle.handling || '')" type="button" @click="openLifecycle(row, 'retry')">{{ row.lifecycle.handling === 'pending' && !row.lifecycle.fault_code ? '撤回提请' : '重新恢复' }}</button>
                         </template>
                       </template>
-                      <button v-if="row.history.length" type="button" :aria-expanded="expanded === row.account_email"
-                        @click="expanded = expanded === row.account_email ? '' : row.account_email">
-                        {{ expanded === row.account_email ? '收起' : `流水 ${row.history.length}` }}
+                      <button v-if="row.lifecycle" type="button" :aria-expanded="detailsOpen(row.account_email)"
+                        @click="togglePanel(row.account_email, 'details')">
+                        {{ detailsOpen(row.account_email) ? '收起详情' : '详情' }}
+                      </button>
+                      <button v-if="row.history.length" type="button" :aria-expanded="historyOpen(row.account_email)"
+                        @click="togglePanel(row.account_email, 'history')">
+                        {{ historyOpen(row.account_email) ? '收起' : `流水 ${row.history.length}` }}
                       </button>
                     </div>
                   </td>
                 </tr>
-                <tr v-if="expanded === row.account_email && row.history.length">
-                  <td :colspan="hasHandlingData ? 10 : 9">
+                <tr v-if="detailsOpen(row.account_email) && row.lifecycle" class="details-row">
+                  <td :colspan="columnCount">
+                    <dl aria-label="账号详情" class="account-details">
+                      <div>
+                        <dt>账号与调度</dt>
+                        <dd v-if="row.lifecycle.ambiguous">同邮箱多号，需先核对身份</dd>
+                        <template v-else>
+                          <dd>#{{ row.lifecycle.account_id }} · {{ row.state }} · {{ row.schedulable ? '可调度' : '不可调度' }}</dd>
+                          <dd v-if="row.lifecycle.handling">{{ handlingLabel(row.lifecycle.handling) }} · 分组 {{ groupNames(row) }}</dd>
+                          <dd v-if="row.lifecycle.has_shadows">关联影子账号，需先核对</dd>
+                          <dd v-if="row.lifecycle.cache_pending">缓存待核验</dd>
+                        </template>
+                      </div>
+                      <template v-if="!row.lifecycle.ambiguous">
+                        <div>
+                          <dt>本轮故障与恢复</dt>
+                          <dd>{{ faultLabel(row.lifecycle) }}</dd>
+                          <dd>{{ recoveryLabel(row.lifecycle) }}</dd>
+                          <dd v-if="row.lifecycle.fault_at">故障 {{ localTime(row.lifecycle.fault_at) }}</dd>
+                          <dd v-if="row.lifecycle.last_refresh_at">刷新 {{ localTime(row.lifecycle.last_refresh_at) }}</dd>
+                        </div>
+                        <div>
+                          <dt>累计记录</dt>
+                          <dd>401 ×{{ row.lifecycle.error_401_count }} · 刷新 502 ×{{ row.lifecycle.refresh_502_count }}</dd>
+                          <dd>Cyber ×{{ row.lifecycle.cyber_count }} · 恢复 ×{{ row.lifecycle.recovery_count }}</dd>
+                          <dd v-if="row.lifecycle.last_error_at">最近异常 {{ localTime(row.lifecycle.last_error_at) }}</dd>
+                        </div>
+                        <div>
+                          <dt>代理与出口</dt>
+                          <template v-if="row.lifecycle.proxy_id != null">
+                            <dd>代理 #{{ row.lifecycle.proxy_id }} · {{ row.lifecycle.proxy_label || '出口待核' }}</dd>
+                            <dd>占用 {{ row.lifecycle.proxy_used ?? '—' }} 个名额</dd>
+                          </template>
+                          <dd v-else>{{ row.lifecycle.proxy_id === null ? '未绑定' : '暂无记录' }}</dd>
+                        </div>
+                        <div v-if="row.lifecycle.invalidated_at">
+                          <dt>下架与结算</dt>
+                          <dd>{{ localTime(row.lifecycle.invalidated_at) }} · {{ reasonLabel(row.lifecycle.invalid_reason) }}</dd>
+                          <dd v-if="row.lived">存活 {{ row.lived }} 天</dd>
+                          <dd>最终毛利（全部采购）{{ row.finalProfit == null ? '待补价' : formatCny(row.finalProfit) }}</dd>
+                        </div>
+                      </template>
+                    </dl>
+                  </td>
+                </tr>
+                <tr v-if="historyOpen(row.account_email) && row.history.length">
+                  <td :colspan="columnCount">
                     <ul aria-label="账号成本流水">
                       <li v-for="entry in row.history" :key="entry.id" class="flex flex-wrap items-center gap-x-5 gap-y-1 py-2 text-xs">
                         <span>{{ calendarDay(entry.purchased_at) || '日期待补' }} → {{ expiryLabel(entry) }}</span>
@@ -215,7 +260,7 @@
                   </td>
                 </tr>
               </template>
-              <tr v-if="!loading && filteredRows.length === 0"><td :colspan="hasHandlingData ? 10 : 9" class="text-center secondary">暂无符合条件的账号</td></tr>
+              <tr v-if="!loading && filteredRows.length === 0"><td :colspan="columnCount" class="text-center secondary">暂无符合条件的账号</td></tr>
             </tbody>
           </table>
         </div>
@@ -281,7 +326,7 @@ import { isStepUpBlocked, isStepUpCancelled, useStepUp } from '@/composables/use
 import type { AdminGroup } from '@/types'
 import { attachHistory, calendarDay, expiryLabel } from './history'
 import LifecycleDialog from './LifecycleDialog.vue'
-import { lifecycleOptions, lifecycleState, localTime, reasonLabel, survivalDays, faultLabel, recoveryLabel, handlingLabel, handlingOptions, handlingState, hasNewLifecycle, reasons } from './lifecycle'
+import { lifecycleOptions, lifecycleState, localTime, reasonLabel, survivalDays, faultLabel, recoveryLabel, handlingLabel, handlingOptions, handlingState, accountBadge, reasons } from './lifecycle'
 import { selectPayback } from '@/custom/shared/paybackRange'
 const snapshot = ref<AccountPaybackSnapshot>({ first_purchase_supported: false, preview: false, entries: [], accounts: [] })
 const loading = ref(false)
@@ -294,7 +339,8 @@ const lifeFilter = ref('')
 const initialHandling = new URLSearchParams(window.location.search).get('handling')
 const handlingFilter = ref<string>(handlingOptions.some(o => o.value === initialHandling) ? initialHandling || '' : '')
 const target = ref<AccountPaybackRow | null>(null)
-const targetAction = ref<LifecycleAction | undefined>(undefined)
+type DialogAction = Exclude<LifecycleAction, 'invalidate'>
+const targetAction = ref<DialogAction>()
 const notice = ref('')
 const selectedIds = ref<number[]>([])
 const batchPreviewOpen = ref(false)
@@ -318,7 +364,7 @@ function closeLifecycle() {
   target.value = null
   targetAction.value = undefined
 }
-function openLifecycle(row: AccountPaybackRow, action?: LifecycleAction) {
+function openLifecycle(row: AccountPaybackRow, action: DialogAction) {
   target.value = row
   targetAction.value = action
 }
@@ -342,7 +388,13 @@ const platforms = computed(() => {
 const draft = reactive<AccountCostEntryPayload>({ account_email: '', purchase_price_cny: 0, purchased_at: '', expires_at: null, plan_type: '', account_type: 'openai', group_name_snapshot: '', rate_multiplier_snapshot: null, notes: '' })
 
 const renewing = ref(false)
-const expanded = ref('')
+type Panel = 'details' | 'history'
+const expanded = ref<{ email: string; panel: Panel } | null>(null)
+const detailsOpen = (email: string) => expanded.value?.email === email && expanded.value.panel === 'details'
+const historyOpen = (email: string) => expanded.value?.email === email && expanded.value.panel === 'history'
+function togglePanel(email: string, panel: Panel) {
+  expanded.value = expanded.value?.email === email && expanded.value.panel === panel ? null : { email, panel }
+}
 const groupFilter = ref('')
 const purchaseRange = ref({ startDate: '', endDate: '' })
 const rangeError = ref('')
@@ -364,8 +416,9 @@ const rows = computed(() => attachHistory(selected.value.accounts, selected.valu
   const plan = row.plan_type || row.latest?.plan_type || ''
   // 平台与套餐一起匹配，避免不同平台的同名套餐混在一起。
   const full = historyByEmail.value.get(row.account_email)
+  const state = lifecycleState(row, full?.latest, snapshot.value.snapshot_day || undefined)
   return { ...row, renewalSource: full?.latest, platform, plan, typeKey: JSON.stringify([platform, plan]),
-    state: lifecycleState(row, full?.latest, snapshot.value.snapshot_day || undefined),
+    state, badge: accountBadge(row, state),
     lived: survivalDays(full?.firstDay || '', row.lifecycle?.invalidated_at), finalProfit: full?.profit_cny,
   }
 }))
@@ -411,7 +464,6 @@ const billedOptions = computed(() => {
   const names = new Set(rows.value.flatMap(row => row.group_breakdown.map(g => g.group_name)).filter(Boolean))
   return [{ value: '', label: '全部计费分组' }, ...[...names].map(value => ({ value, label: value }))]
 })
-const hasHandlingData = computed(() => !snapshot.value.preview && rows.value.some(row => hasNewLifecycle(row.lifecycle)))
 const handlingFilterOptions = computed(() => handlingOptions.map(option => {
   if (!option.value) return { ...option, label: `${option.label} (${rows.value.length})` }
   const count = rows.value.filter(row => handlingState(row) === option.value).length
@@ -425,11 +477,12 @@ const filteredRows = computed(() => rows.value.filter(row =>
   (statusFilter.value === 'all' || row.payback_status === statusFilter.value) &&
   (!groupFilter.value || row.group_breakdown.some(g => g.group_name === groupFilter.value))
 ))
-const pendingRows = computed(() => filteredRows.value.filter(eligiblePending))
-const selectedPendingRows = computed(() => batchPreviewOpen.value ? batchTargets.value :
-  pendingRows.value.filter(row => selectedIds.value.includes(row.lifecycle!.account_id)))
-const allPendingSelected = computed(() => pendingRows.value.length > 0 && pendingRows.value.every(row => selectedIds.value.includes(row.lifecycle!.account_id)))
-watch(pendingRows, visible => {
+const selectableRows = computed(() => filteredRows.value.filter(canOffboard))
+const showSelection = computed(() => selectableRows.value.length > 0)
+const columnCount = computed(() => showSelection.value ? 10 : 9)
+const selectedRows = computed(() => selectableRows.value.filter(row => selectedIds.value.includes(row.lifecycle!.account_id)))
+const allSelected = computed(() => showSelection.value && selectedRows.value.length === selectableRows.value.length)
+watch(selectableRows, visible => {
   const ids = new Set(visible.map(row => row.lifecycle!.account_id))
   selectedIds.value = selectedIds.value.filter(id => ids.has(id))
 })
@@ -440,7 +493,7 @@ const batchSummary = computed(() => ({
 }))
 const releasePreview = computed(() => {
   const grouped = new Map<string, { key: string; label: string; used: number; release: number }>()
-  for (const row of selectedPendingRows.value) {
+  for (const row of batchTargets.value) {
     const life = row.lifecycle!
     const key = life.proxy_id == null ? 'none' : life.proxy_label || `代理 #${life.proxy_id}`
     const item = grouped.get(key) || { key, label: key === 'none' ? '无绑定' : key, used: life.proxy_used ?? 0, release: 0 }
@@ -506,21 +559,22 @@ function canManage(row: AccountPaybackRow) {
   const life = row.lifecycle
   return !loading.value && !error.value && !snapshot.value.preview && !!life?.handling && !!life.binding_version && !life.ambiguous && !life.deleted && !life.has_shadows
 }
-function eligiblePending(row: AccountPaybackRow) {
-  return canManage(row) && row.lifecycle?.handling === 'pending' && !row.lifecycle.cache_pending && !row.schedulable
+function canOffboard(row: AccountPaybackRow) {
+  const life = row.lifecycle
+  if (!life || !canManage(row) || life.cache_pending || row.schedulable !== false) return false
+  return life.handling === 'pending' || (life.handling === 'manual' && row.account_status === 'error')
 }
 function toggleRow(row: AccountPaybackRow) {
   const id = row.lifecycle?.account_id
-  if (id == null || !eligiblePending(row)) return
+  if (id == null || !canOffboard(row)) return
   selectedIds.value = selectedIds.value.includes(id) ? selectedIds.value.filter(item => item !== id) : [...selectedIds.value, id]
 }
-function toggleAllPending() {
-  const ids = pendingRows.value.map(row => row.lifecycle!.account_id)
-  selectedIds.value = allPendingSelected.value ? selectedIds.value.filter(id => !ids.includes(id)) : [...new Set([...selectedIds.value, ...ids])]
+function toggleAll() {
+  selectedIds.value = allSelected.value ? [] : selectableRows.value.map(row => row.lifecycle!.account_id)
 }
 function openBatchPreview(single?: AccountPaybackRow) {
   if (batchPreviewOpen.value || batchConfirming.value) return
-  batchTargets.value = (single ? [single] : selectedPendingRows.value).filter(eligiblePending)
+  batchTargets.value = (single ? [single] : selectedRows.value).filter(canOffboard)
     .map(row => historyByEmail.value.get(row.account_email) || row)
   batchResults.value = []
   batchReason.value = ''
@@ -534,7 +588,7 @@ function closeBatchPreview() {
 }
 async function confirmBatchOffboard() {
   const reason = batchReason.value
-  if (!batchPreviewOpen.value || batchConfirming.value || batchResults.value.length || !reason || !batchTargets.value.every(eligiblePending)) return
+  if (!batchPreviewOpen.value || batchConfirming.value || batchResults.value.length || !reason || !batchTargets.value.every(canOffboard)) return
   batchConfirming.value = true
   try {
     for (const row of batchTargets.value) {
@@ -593,6 +647,7 @@ function openEdit(entry: AccountCostEntry) {
   modalOpen.value = true
 }
 async function load() {
+  selectedIds.value = []
   notice.value = ''
   loading.value = true
   error.value = ''
@@ -648,8 +703,8 @@ onMounted(load)
   .payback-table :is(th, td) { padding-inline: 0.32rem; }
 }
 @container (max-width: 67rem) {
-  .payback-table .account-row td:first-child {
-    min-width: 10rem;
+  .payback-table .identity-cell {
+    min-width: 14rem;
     max-width: 13rem;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -657,6 +712,41 @@ onMounted(load)
   .payback-table th { font-size: 0.72rem; }
   .payback-table .actions { gap: 0.4rem; }
 }
+.account-identity, .selection-actions { display: flex; align-items: center; gap: .5rem; }
+.selection-actions { flex-wrap: wrap; font-size: .75rem; }
+.account-identity > :first-child { min-width: 7rem; overflow-wrap: anywhere; white-space: normal; }
+.account-badge {
+  display: inline-flex; align-items: center; gap: .3rem; flex: none;
+  font-size: .69rem; font-weight: 500; line-height: 1.25rem; padding: 0 .5rem; border-radius: 99px;
+  color: var(--inv-muted); background: var(--inv-surface-subtle);
+}
+.account-badge::before { content: ''; background: currentColor; height: .34rem; width: .34rem; border-radius: 50%; }
+.account-badge[data-state="正常"] { color: var(--inv-emerald); background: var(--inv-emerald-soft); }
+.account-badge:is([data-state="待人工恢复"], [data-state="等待重试"], [data-state="缓存待核验"]) { color: var(--inv-amber); background: var(--inv-amber-soft); }
+.account-badge:is([data-state="待下架"], [data-state="异常"], [data-state="已到期"]) { color: var(--inv-rose); background: var(--inv-rose-soft); }
+.account-badge:is([data-state="恢复中"], [data-state="重新上架中"]) { color: var(--inv-accent); background: var(--inv-accent-soft); }
+.payback-table .select-cell { width: 2rem; padding-inline: .25rem; text-align: center; }
+.row-check { display: inline-grid; place-items: center; width: 1.625rem; height: 1.625rem; vertical-align: middle; cursor: pointer; position: relative; }
+.row-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.row-check span {
+  width: 1rem; height: 1rem; display: grid; place-items: center; border-radius: 5px;
+  border: 1.5px solid var(--inv-faint); background: var(--inv-stage-bg); transition: background-color .12s, border-color .12s;
+}
+.row-check:hover span { border-color: var(--inv-accent); box-shadow: 0 0 0 3px var(--inv-accent-soft); }
+.row-check input:focus-visible + span { outline: 2px solid var(--inv-accent); outline-offset: 3px; }
+.row-check input:is(:checked, :indeterminate) + span { background: var(--inv-accent-bright); border-color: transparent; }
+.row-check input:checked + span::after { content: ''; width: 5px; height: 9px; border: solid white; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.row-check input:indeterminate + span::after { content: ''; width: 8px; height: 2px; background: white; border-radius: 1px; }
+@media (forced-colors: active) {
+  .row-check input { position: static; opacity: 1; width: 1rem; height: 1rem; appearance: auto; }
+  .row-check span { display: none; }
+}
+.payback-table .row-selected { background: var(--inv-accent-soft); }
+.payback-table .details-row td { background: var(--inv-surface-subtle); white-space: normal; padding: 1rem; }
+.account-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; font-size: .75rem; line-height: 1.7; }
+.account-details dt { color: var(--inv-muted); margin-bottom: .25rem; }
+.actions .offboard { color: var(--inv-rose); }
+.actions [aria-expanded=true] { font-weight: 600; }
 .secondary { color: var(--inv-muted); font-size: 0.72rem; }
 .actions { display: flex; gap: 0.6rem; font-size: 0.75rem; color: var(--inv-accent); }
 .actions button:hover { text-decoration: underline; }

@@ -31,8 +31,12 @@ export const lifecycleOptions = ['正常', '异常', '暂停', '已无效', '已
   .map(value => ({ value, label: value }))
 lifecycleOptions.unshift({ value: '', label: '全部生命周期' })
 
-export function hasNewLifecycle(life?: AccountLifecycle) {
-  return life?.handling !== undefined
+export function accountBadge(row: AccountPaybackRow, state: string) {
+  const life = row.lifecycle
+  if (!life?.handling || life.ambiguous || life.deleted) return state
+  if (life.cache_pending) return '缓存待核验'
+  if (life.handling === 'active' || (life.handling === 'paused' && state === '已到期')) return state
+  return handlingLabel(life.handling)
 }
 
 export function handlingState(row: AccountPaybackRow): LifecycleHandling | '' {
