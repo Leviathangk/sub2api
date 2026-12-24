@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AccountCostEntry, AccountPaybackRow } from '@/api/admin/accountPayback'
 import { attachHistory, calendarDay, expiryLabel } from '../history'
-import { faultLabel, handlingLabel, handlingState, recoveryAdvice, recoveryLabel } from '../lifecycle'
+import { faultLabel, handlingLabel, handlingState, recoveryLabel } from '../lifecycle'
 import AccountPaybackView from '../AccountPaybackView.vue'
 
 const api = vi.hoisted(() => ({
@@ -40,11 +40,11 @@ describe('账号回本', () => {
     lifecycle: { ...life, binding_version: version, handling, account_id: id, fault_code: 'revoked',
       group_ids: [2], proxy_id: id, proxy_used: 4, proxy_label: '出口 #1', ...changes },
   })
-  it('统一待办只选一次原因，按出口汇总；冲突和缓存待核验不重复下架', async () => {
+  it('下架原因固定为网关标签，按出口汇总；冲突和缓存待核验不重复下架', async () => {
     api.changeLifecycle.mockReset().mockResolvedValueOnce({ cache_pending: false, released: 1 })
       .mockRejectedValueOnce({ status: 409 }).mockResolvedValueOnce({ cache_pending: true })
       .mockResolvedValueOnce({ cache_pending: false, released: 0 })
-    const accounts = [makeRow(7, 'pending'), makeRow(8, 'pending'), makeRow(9, 'manual'),
+    const accounts = [makeRow(7, 'pending'), makeRow(8, 'pending'), makeRow(9, 'pending'),
       makeRow(10, 'pending', { cache_pending: true }), makeRow(11, 'pending', { proxy_id: null }),
       makeRow(12, 'retry'), makeRow(13, 'recovering'), makeRow(14, 'manual', { cache_pending: true }),
       { ...makeRow(15, 'manual'), account_status: 'active' }, { ...makeRow(16, 'manual'), schedulable: true }]
@@ -60,12 +60,11 @@ describe('账号回本', () => {
     expect(all.element.indeterminate).toBe(false)
     expect(all.element.checked).toBe(true)
     await btn('批量下架').trigger('click')
-    expect(btn('确认下架并解绑').attributes('disabled')).toBeDefined()
+    expect(view.get('[role=dialog]').text()).toContain('下架原因：Token revoked (401)')
+    expect(view.find('button[aria-label="下架原因"]').exists()).toBe(false)
     expect(api.changeLifecycle).not.toHaveBeenCalled()
     expect(view.get('[role=dialog] tbody').findAll('tr')).toHaveLength(2)
     expect(view.get('[role=dialog] tbody tr').text()).toContain('3 个')
-    await view.get('button[aria-label="下架原因"]').trigger('click')
-    await view.findAll('[role="option"]').find(o => o.text() === '授权撤销')!.trigger('click')
     await btn('确认下架并解绑').trigger('click')
     await flushPromises()
     expect(api.changeLifecycle.mock.calls.map(args => args[0])).toEqual([7, 8, 9, 11])
@@ -88,12 +87,10 @@ describe('账号回本', () => {
     await btn('暂不处理').trigger('click')
     expect(api.changeLifecycle).not.toHaveBeenCalled()
     await btn('下架').trigger('click')
-    await view.get('button[aria-label="下架原因"]').trigger('click')
-    await view.findAll('[role=option]').find(o => o.text() === '主动停用')!.trigger('click')
     await btn('确认下架并解绑').trigger('click')
     await flushPromises()
     expect(api.changeLifecycle).toHaveBeenCalledTimes(1)
-    expect(api.changeLifecycle).toHaveBeenCalledWith(7, expect.objectContaining({ action: 'invalidate', reason: 'retired' }))
+    expect(api.changeLifecycle).toHaveBeenCalledWith(7, expect.objectContaining({ action: 'invalidate', reason: 'revoked' }))
     view.unmount()
   })
   it('邮箱旁只留单个状态，详情与流水互相切换，收起不改勾选', async () => {
@@ -102,14 +99,14 @@ describe('账号回本', () => {
     const view = mountPage()
     await flushPromises()
     const btn = (label: string) => view.findAll('button').find(b => b.text() === label)!
-    expect(view.get('.identity-cell').text()).toBe('7@test.example待下架 · 需重新授权')
+    expect(view.get('.identity-cell').text()).toBe('7@test.example待下架（Token revoked）')
     expect(view.findAll('.account-badge')).toHaveLength(1)
     expect(view.find('.details-row').exists()).toBe(false)
     const checkbox = view.get<HTMLInputElement>('.account-row input[type=checkbox]')
     await checkbox.setValue(true)
     await btn('详情').trigger('click')
     const details = view.get('[aria-label="账号详情"]').text()
-    for (const value of ['#7', '不可调度', '不代表封号', '401 · Token revoked', '刷新 502 ×1 · 原因待核', '刷新 502 ×2', '最近异常', '代理 #7', '占用 4 个名额']) expect(details).toContain(value)
+    for (const value of ['#7', '不可调度', '401 · Token revoked', '刷新 502 ×1 · 原因待核', '刷新 502 ×2', '最近异常', '代理 #7', '占用 4 个名额']) expect(details).toContain(value)
     await btn('流水 1').trigger('click')
     expect(view.find('.details-row').exists()).toBe(false)
     expect(view.get('[aria-label="账号成本流水"]').text()).toContain('首购')
@@ -130,10 +127,10 @@ describe('账号回本', () => {
       view.unmount()
     }
   })
-  it('从飞书只筛选待办，手动切换到等待重试，不自动写入', async () => {
+  it('从飞书只筛选待办，手动切换到异常，不自动写入', async () => {
     api.changeLifecycle.mockReset()
     window.history.replaceState({}, '', '?handling=manual')
-    api.getAccountPayback.mockResolvedValue({ accounts: [makeRow(7, 'manual'), makeRow(8, 'retry'), makeRow(9, 'pending')], entries: [] })
+    api.getAccountPayback.mockResolvedValue({ accounts: [makeRow(7, 'pending'), makeRow(8, 'retry', { fault_code: '401' }), makeRow(9, 'pending')], entries: [] })
     const view = mountPage()
     await flushPromises()
     expect(view.findAll('.account-row')).toHaveLength(2)
@@ -144,7 +141,7 @@ describe('账号回本', () => {
     expect(view.text()).toContain('已选 2 个账号')
     await view.get('button[aria-label="处理状态筛选"]').trigger('click')
     expect(view.text()).not.toContain('待人工恢复')
-    await view.findAll('[role=option]').find(o => o.text().startsWith('等待重试'))!.trigger('click')
+    await view.findAll('[role=option]').find(o => o.text().startsWith('异常'))!.trigger('click')
     expect(view.get('.account-row').text()).toContain('8@test.example')
     expect(view.text()).not.toContain('批量下架')
     expect(view.find('.select-cell').exists()).toBe(false)
@@ -170,19 +167,23 @@ describe('账号回本', () => {
     view.unmount()
   })
 
-  it('待下架按本轮证据判断恢复可能性，不以刷新失败次数判定封号', () => {
-    const base = { ...life, handling: 'pending' as const, deleted: false, ambiguous: false, expired: false,
-      last_error_at: null, invalidated_at: null, invalid_reason: '', round_502_count: 40, outcome: 'unknown' }
-    expect(recoveryAdvice(base).label).toBe('恢复性未知')
-    expect(recoveryAdvice({ ...base, fault_code: 'revoked' }).label).toBe('需重新授权')
-    expect(recoveryAdvice({ ...base, outcome: 'needs_auth' }).label).toBe('需重新授权')
-    expect(recoveryAdvice({ ...base, outcome: 'missing_login', fault_code: 'revoked' }).label).toBe('缺登录资料')
-    expect(recoveryAdvice({ ...base, outcome: 'exhausted', fault_code: 'revoked' }).label).toBe('恢复困难')
-    expect(recoveryAdvice({ ...base, outcome: 'retired' }).label).toBe('主动提请')
+  it('普通 401、仅刷新失败、旧提请和旧人工标记不允许下架，撤销待办不允许重试', async () => {
+    const accounts = ['unknown', 'needs_auth', 'missing_login', 'exhausted', 'retired'].map((outcome, i) =>
+      makeRow(20 + i, 'pending', { outcome, fault_code: '401', round_502_count: 40 }))
+    accounts.push(makeRow(30, 'manual'), makeRow(31, 'pending', { outcome: 'transient' }))
+    api.getAccountPayback.mockResolvedValue({ accounts, entries: [] })
+    const view = mountPage()
+    await flushPromises()
+    expect(view.findAll('.account-row input[type=checkbox]')).toHaveLength(1)
+    expect(view.get('.account-row input[type=checkbox]').attributes('aria-label')).toContain('31@test.example')
+    expect(view.findAll('.account-badge').map(b => b.text())).toEqual([...Array(6).fill('异常'), '待下架（Token revoked）'])
+    expect(view.text()).not.toContain('提请下架')
+    expect(view.text()).not.toContain('重新恢复')
+    view.unmount()
   })
 
   it('新版生命周期同时展示故障、恢复结果和处理状态', () => {
-    const row = { ...account, lifecycle: {
+    const row = { ...account, account_status: 'error', schedulable: false, lifecycle: {
       account_id: 7, revision: 2, ambiguous: false, deleted: false, expired: false,
       error_401_count: 2, refresh_502_count: 3, cyber_count: 0, recovery_count: 1,
       last_error_at: null, invalidated_at: null, invalid_reason: '', fault_code: 'revoked' as const,

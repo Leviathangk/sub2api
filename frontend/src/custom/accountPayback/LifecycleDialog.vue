@@ -4,14 +4,8 @@
       <p class="break-all font-medium">#{{ life.account_id }} · {{ row.account_email }}</p>
       <p>处理状态：{{ handlingLabel(life.handling) }} · {{ row.schedulable ? '调度开启' : '调度关闭' }}</p>
 
-      <template v-if="currentAction === 'propose'">
-        <p>主动提请待下架：仅停止调度，不解绑代理、不改分组，等待管理员确认正式下架。</p>
-        <Select v-model="reason" :options="reasons" :searchable="false" :disabled="busy" aria-label="提请原因" placeholder="请选择提请原因" />
-      </template>
-      <template v-else-if="currentAction === 'retry'">
-        <p v-if="life.handling === 'pending'">{{ recoveryAdvice(life).detail }}</p>
-        <p v-if="life.fault_code">确认后回到等待重试，符合条件时小时任务可再次尝试。不会立即启用或更新授权。</p>
-        <p v-else>撤回提请后仍保持停调，不会自动启用。</p>
+      <template v-if="currentAction === 'retry'">
+        <p>确认后回到等待重试，符合条件时小时任务可再次尝试。不会立即启用或更新授权。</p>
       </template>
       <template v-else-if="currentAction === 'release'">
         <p>该账号已无效但仍绑定代理，仅补解绑并释放本账号名额；不会重复下架、结算、删除代理或修改分组。</p>
@@ -51,7 +45,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import { useStepUp, isStepUpCancelled, isStepUpBlocked } from '@/composables/useStepUp'
-import { handlingLabel, reasons, recoveryAdvice } from './lifecycle'
+import { handlingLabel } from './lifecycle'
 
 type RelistProxy = { id: number; label: string; used: number }
 const props = withDefaults(defineProps<{
@@ -62,7 +56,6 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ close: []; saved: [pending: boolean] }>()
 const life = props.row.lifecycle!
 const stepUp = useStepUp()
-const reason = ref('')
 const selectedProxy = ref<number | null>(null)
 const busy = ref(false)
 const message = ref('')
@@ -70,11 +63,11 @@ const message = ref('')
 // 正式下架统一走包含财务及出口明细的预览弹窗。
 const currentAction = computed(() => props.action)
 const title = computed(() => ({
-  propose: '主动提请下架', retry: '重新恢复处理', release: '旧号解绑',
+  retry: '重新恢复处理', release: '旧号解绑',
   undo: '撤销无效标记', relist: '确认重新上架', recheck: '核验调度缓存',
 }[currentAction.value]))
 const submitLabel = computed(() => ({
-  propose: '提请并停止调度', retry: life.handling === 'pending' && !life.fault_code ? '撤回提请' : '确认重新恢复', release: '确认补解绑',
+  retry: '确认重新恢复', release: '确认补解绑',
   undo: '撤销无效，进入重新上架', relist: '确认测试并重新上架', recheck: '重试同步缓存',
 }[currentAction.value]))
 const proxyOptions = computed<SelectOption[]>(() => props.relistProxies.map(proxy => ({
@@ -82,7 +75,6 @@ const proxyOptions = computed<SelectOption[]>(() => props.relistProxies.map(prox
 })))
 const canSubmit = computed(() => {
   if (life.deleted || life.ambiguous || life.has_shadows || !life.handling || !life.binding_version) return false
-  if (currentAction.value === 'propose') return !!reason.value
   if (currentAction.value === 'relist') return life.proxy_id == null && props.relistProxies.some(p => p.id === selectedProxy.value)
   return true
 })
@@ -91,11 +83,11 @@ function close() { if (!busy.value) emit('close') }
 async function submit() {
   if (busy.value || !canSubmit.value) return
   const action = currentAction.value
-  if (action === 'retry' && life.handling !== undefined && !['pending', 'retry'].includes(life.handling)) return
+  if (action === 'retry' && (life.fault_code !== '401' || !['recovering', 'retry'].includes(life.handling || ''))) return
   if (action === 'release' && (!life.invalidated_at || life.proxy_id == null)) return
   if (action === 'recheck' && !life.cache_pending) return
   const base = {
-    reason: action === 'propose' ? reason.value : '',
+    reason: '',
     revision: life.revision,
     email: props.row.account_email,
     status: props.row.account_status,

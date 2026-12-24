@@ -35,7 +35,7 @@
           <div class="rounded-lg bg-slate-100 px-3 py-2 text-xs dark:bg-slate-800">
             <strong>释放后须本机同步核验：</strong>缓存或本机同步未确认时，不能把名额分配给新号。
           </div>
-          <Select v-model="batchReason" :disabled="batchConfirming || !!batchResults.length" :options="reasons" :searchable="false" aria-label="下架原因" placeholder="请选择本批下架原因" />
+          <p>下架原因：<strong>Token revoked (401)</strong></p>
           <div class="overflow-auto">
             <table class="w-full text-xs">
               <thead><tr><th class="text-left">出口</th><th class="text-left">现占用</th><th class="text-left">预计释放</th><th class="text-left">下架后占用</th></tr></thead>
@@ -52,7 +52,6 @@
               <div class="secondary">原代理 #{{ row.lifecycle?.proxy_id ?? '—' }} {{ row.lifecycle?.proxy_label || '无绑定' }} · 原组 {{ groupNames(row) }}</div>
               <div class="secondary">全部采购 {{ row.cost_complete && row.cost_cny != null ? formatCny(row.cost_cny) : '待补价' }} · 累计计费 {{ formatCny(row.actual_cny) }} · 预计毛利 {{ row.profit_cny == null ? '待补价' : formatCny(row.profit_cny) }}</div>
               <div v-if="row.lifecycle">{{ faultLabel(row.lifecycle) }} · {{ recoveryLabel(row.lifecycle) }}</div>
-              <div v-if="row.lifecycle">恢复判断：{{ recoveryAdvice(row.lifecycle).detail }}</div>
             </li>
           </ul>
           <p v-if="batchResults.length" role="status">成功 {{ batchSummary.success }} · 未确认 {{ batchSummary.failed }} · 未提交 {{ batchTargets.length - batchResults.length }} · 缓存待核验 {{ batchSummary.pending }}</p>
@@ -61,7 +60,7 @@
         </div>
         <template #footer>
           <button class="btn btn-secondary" :disabled="batchConfirming" @click="closeBatchPreview">{{ batchResults.length ? '关闭' : '暂不处理' }}</button>
-          <button class="btn btn-primary" :disabled="batchConfirming || !!batchResults.length || !batchReason || !batchTargets.length" @click="confirmBatchOffboard">
+          <button class="btn btn-primary" :disabled="batchConfirming || !!batchResults.length || !batchTargets.length" @click="confirmBatchOffboard">
             {{ batchConfirming ? '逐号提交中…' : batchResults.length ? '已结束，请核对结果' : '确认下架并解绑' }}
           </button>
         </template>
@@ -135,9 +134,7 @@
                   <td class="identity-cell">
                     <div class="account-identity">
                       <span class="font-medium">{{ row.account_email }}</span>
-                      <span class="account-badge" :data-state="row.badge" :title="row.advice?.detail">
-                        {{ row.badge }}<template v-if="row.advice"> · {{ row.advice.label }}</template>
-                      </span>
+                      <span class="account-badge" :data-state="row.badge">{{ row.badge }}</span>
                     </div>
                   </td>
                   <td>
@@ -185,8 +182,7 @@
                         </template>
                         <template v-else>
                           <button v-if="canOffboard(row)" type="button" class="offboard" @click="openBatchPreview(row)">下架</button>
-                          <button v-else-if="row.lifecycle.handling !== 'pending'" type="button" @click="openLifecycle(row, 'propose')">提请下架</button>
-                          <button v-if="['retry','pending'].includes(row.lifecycle.handling || '')" type="button" @click="openLifecycle(row, 'retry')">{{ row.lifecycle.handling === 'pending' && !row.lifecycle.fault_code ? '撤回提请' : '重新恢复' }}</button>
+                          <button v-if="canRetry(row)" type="button" @click="openLifecycle(row, 'retry')">重新恢复</button>
                         </template>
                       </template>
                       <button v-if="row.lifecycle" type="button" :aria-expanded="detailsOpen(row.account_email)"
@@ -218,7 +214,6 @@
                           <dt>本轮故障与恢复</dt>
                           <dd>{{ faultLabel(row.lifecycle) }}</dd>
                           <dd>{{ recoveryLabel(row.lifecycle) }}</dd>
-                          <dd v-if="row.advice">恢复判断：{{ row.advice.detail }}</dd>
                           <dd v-if="row.lifecycle.fault_at">故障 {{ localTime(row.lifecycle.fault_at) }}</dd>
                           <dd v-if="row.lifecycle.last_refresh_at">刷新 {{ localTime(row.lifecycle.last_refresh_at) }}</dd>
                         </div>
@@ -330,7 +325,7 @@ import { isStepUpBlocked, isStepUpCancelled, useStepUp } from '@/composables/use
 import type { AdminGroup } from '@/types'
 import { attachHistory, calendarDay, expiryLabel } from './history'
 import LifecycleDialog from './LifecycleDialog.vue'
-import { lifecycleOptions, lifecycleState, localTime, reasonLabel, survivalDays, faultLabel, recoveryLabel, recoveryAdvice, handlingLabel, handlingOptions, handlingState, accountBadge, reasons } from './lifecycle'
+import { lifecycleOptions, lifecycleState, localTime, reasonLabel, survivalDays, faultLabel, recoveryLabel, handlingLabel, handlingOptions, handlingState, accountBadge } from './lifecycle'
 import { selectPayback } from '@/custom/shared/paybackRange'
 const snapshot = ref<AccountPaybackSnapshot>({ first_purchase_supported: false, preview: false, entries: [], accounts: [] })
 const loading = ref(false)
@@ -342,7 +337,7 @@ const statusFilter = ref('all')
 const lifeFilter = ref('')
 const linkedHandling = new URLSearchParams(window.location.search).get('handling')
 // 兼容已发出的飞书链接，避免旧地址退回“全部”导致误选。
-const initialHandling = linkedHandling === 'manual' ? 'pending' : linkedHandling
+const initialHandling = linkedHandling === 'manual' ? 'pending' : linkedHandling === 'retry' ? 'recovering' : linkedHandling
 const handlingFilter = ref<string>(handlingOptions.some(o => o.value === initialHandling) ? initialHandling || '' : '')
 const target = ref<AccountPaybackRow | null>(null)
 type DialogAction = Exclude<LifecycleAction, 'invalidate'>
@@ -352,7 +347,6 @@ const selectedIds = ref<number[]>([])
 const batchPreviewOpen = ref(false)
 const batchConfirming = ref(false)
 const batchResults = ref<Array<{ id: number; ok: boolean; pending: boolean; message?: string }>>([])
-const batchReason = ref('')
 const batchTargets = ref<AccountPaybackRow[]>([])
 const batchStepUp = useStepUp()
 async function lifecycleSaved(pending: boolean) {
@@ -425,7 +419,6 @@ const rows = computed(() => attachHistory(selected.value.accounts, selected.valu
   const state = lifecycleState(row, full?.latest, snapshot.value.snapshot_day || undefined)
   return { ...row, renewalSource: full?.latest, platform, plan, typeKey: JSON.stringify([platform, plan]),
     state, badge: accountBadge(row, state),
-    advice: row.lifecycle?.handling === 'pending' && !row.lifecycle.cache_pending ? recoveryAdvice(row.lifecycle) : null,
     lived: survivalDays(full?.firstDay || '', row.lifecycle?.invalidated_at), finalProfit: full?.profit_cny,
   }
 }))
@@ -569,7 +562,12 @@ function canManage(row: AccountPaybackRow) {
 function canOffboard(row: AccountPaybackRow) {
   const life = row.lifecycle
   if (!life || !canManage(row) || life.cache_pending || row.schedulable !== false) return false
-  return life.handling === 'pending' && (row.account_status === 'error' || (row.account_status === 'disabled' && life.outcome === 'retired'))
+  return handlingState(row) === 'pending'
+}
+function canRetry(row: AccountPaybackRow) {
+  const life = row.lifecycle
+  return life?.fault_code === '401' && !!life.incident_id && row.account_status === 'error' && !row.schedulable &&
+    (life.handling === 'recovering' || life.handling === 'retry')
 }
 function toggleRow(row: AccountPaybackRow) {
   const id = row.lifecycle?.account_id
@@ -584,7 +582,6 @@ function openBatchPreview(single?: AccountPaybackRow) {
   batchTargets.value = (single ? [single] : selectedRows.value).filter(canOffboard)
     .map(row => historyByEmail.value.get(row.account_email) || row)
   batchResults.value = []
-  batchReason.value = ''
   batchPreviewOpen.value = batchTargets.value.length > 0
 }
 function closeBatchPreview() {
@@ -594,15 +591,14 @@ function closeBatchPreview() {
   batchResults.value = []
 }
 async function confirmBatchOffboard() {
-  const reason = batchReason.value
-  if (!batchPreviewOpen.value || batchConfirming.value || batchResults.value.length || !reason || !batchTargets.value.every(canOffboard)) return
+  if (!batchPreviewOpen.value || batchConfirming.value || batchResults.value.length || !batchTargets.value.length || !batchTargets.value.every(canOffboard)) return
   batchConfirming.value = true
   try {
     for (const row of batchTargets.value) {
       const life = row.lifecycle!
       try {
         const result = await batchStepUp.run(() => adminAPI.accountPayback.changeLifecycle(life.account_id, {
-          action: 'invalidate', reason, email: row.account_email,
+          action: 'invalidate', reason: 'revoked', email: row.account_email,
           revision: life.revision, status: row.account_status, schedulable: row.schedulable,
           binding_version: life.binding_version!,
         }))
@@ -660,10 +656,11 @@ async function load() {
   error.value = ''
   try {
     const [payback, liveGroups] = await Promise.all([adminAPI.accountPayback.getAccountPayback(), adminAPI.groups.getAll()])
-    // 滚动升级期间可能读到 261 的旧响应；清错过渡态不能当作待下架。
+    // 旧卡片能导航，但不把旧版的人工待办或仅有 502 的账号升级为可下架。
     for (const row of payback.accounts) {
-      if (row.lifecycle && String(row.lifecycle.handling) === 'manual') {
-        row.lifecycle.handling = row.account_status === 'error' && !row.schedulable ? 'pending' : 'paused'
+      const life = row.lifecycle
+      if (life && (String(life.handling) === 'manual' || (life.handling === 'pending' && handlingState(row) !== 'pending'))) {
+        life.handling = 'recovering'
       }
     }
     snapshot.value = payback
@@ -697,7 +694,7 @@ async function saveEntry() {
 }
 async function removeEntry(id: number) { if (!window.confirm('确认删除这条账号成本记录？')) return; try { await adminAPI.accountPayback.deleteAccountCost(id); await load() } catch (err) { error.value = err instanceof Error ? err.message : '删除账号成本失败' } }
 onMounted(() => {
-  if (linkedHandling === 'manual') syncHandlingQuery('pending')
+  if (initialHandling && linkedHandling !== initialHandling) syncHandlingQuery(initialHandling)
   return load()
 })
 </script>
@@ -738,8 +735,8 @@ onMounted(() => {
 }
 .account-badge::before { content: ''; background: currentColor; height: .34rem; width: .34rem; border-radius: 50%; }
 .account-badge[data-state="正常"] { color: var(--inv-emerald); background: var(--inv-emerald-soft); }
-.account-badge:is([data-state="等待重试"], [data-state="缓存待核验"]) { color: var(--inv-amber); background: var(--inv-amber-soft); }
-.account-badge:is([data-state="待下架"], [data-state="异常"], [data-state="已到期"]) { color: var(--inv-rose); background: var(--inv-rose-soft); }
+.account-badge:is([data-state="异常"], [data-state="缓存待核验"]) { color: var(--inv-amber); background: var(--inv-amber-soft); }
+.account-badge:is([data-state="待下架（Token revoked）"], [data-state="已到期"]) { color: var(--inv-rose); background: var(--inv-rose-soft); }
 .account-badge:is([data-state="恢复中"], [data-state="重新上架中"]) { color: var(--inv-accent); background: var(--inv-accent-soft); }
 .payback-table .select-cell { width: 2rem; padding-inline: .25rem; text-align: center; }
 .row-check { display: inline-grid; place-items: center; width: 1.625rem; height: 1.625rem; vertical-align: middle; cursor: pointer; position: relative; }

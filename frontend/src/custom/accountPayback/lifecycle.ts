@@ -3,7 +3,8 @@ import { calendarDay } from '@/custom/shared/accountHistory'
 
 export { calendarDay }
 
-export const reasons = [
+// 仅解读历史记录；正式下架只有网关授权撤销一个原因。
+const reasons = [
   { value: 'revoked', label: '授权撤销' },
   { value: 'blocked', label: '确认封禁' },
   { value: 'retired', label: '主动停用' },
@@ -23,7 +24,10 @@ export const handlingLabels: Record<LifecycleHandling, string> = {
 
 export const handlingOptions: Array<{ value: string; label: string }> = [
   { value: '', label: '全部处理状态' },
-  ...Object.entries(handlingLabels).map(([value, label]) => ({ value, label })),
+  { value: 'active', label: '正常' },
+  { value: 'recovering', label: '异常' },
+  { value: 'pending', label: '待下架' },
+  { value: 'offboarded', label: '已下架' },
 ]
 
 export const lifecycleOptions = ['正常', '异常', '暂停', '已无效', '已到期', '已删除', '未匹配', '同邮箱多号']
@@ -33,14 +37,18 @@ lifecycleOptions.unshift({ value: '', label: '全部生命周期' })
 export function accountBadge(row: AccountPaybackRow, state: string) {
   const life = row.lifecycle
   if (!life?.handling || life.ambiguous || life.deleted) return state
-  if (life.cache_pending) return '缓存待核验'
+  if (handlingState(row) === 'recovering') return '异常'
+  if (life.handling === 'pending') return '待下架（Token revoked）'
   if (life.handling === 'active' || (life.handling === 'paused' && state === '已到期')) return state
   return handlingLabel(life.handling)
 }
 
 export function handlingState(row: AccountPaybackRow): LifecycleHandling | '' {
-  if (row.lifecycle?.handling) return row.lifecycle.handling
-  return ''
+  const life = row.lifecycle
+  if (!life?.handling) return ''
+  if (life.handling === 'pending' && life.fault_code === 'revoked' && row.account_status === 'error' && row.schedulable === false) return 'pending'
+  if (life.handling === 'offboarded' || life.handling === 'active') return life.handling
+  return 'recovering'
 }
 
 export function lifecycleState(row: AccountPaybackRow, latest?: AccountCostEntry, today = calendarDay(new Date().toISOString())) {
@@ -59,20 +67,6 @@ export function faultLabel(life?: AccountLifecycle) {
   if (life.fault_code === 'revoked') return '401 · Token revoked'
   if (life.fault_code === '401') return '401 · 原因待核'
   return '无本轮授权故障'
-}
-
-// 仅依据本轮工作流判断，不用历史 502 次数推断封号。
-export function recoveryAdvice(life: AccountLifecycle) {
-  switch (life.outcome) {
-    case 'retired': return { label: '主动提请', detail: '管理员主动提请，不代表授权已失效。' }
-    case 'exhausted': return { label: '恢复困难', detail: '上游明确停用，无法自动恢复。请先核实上游是否已解除限制。' }
-    case 'missing_login': return { label: '缺登录资料', detail: '补齐登录资料或提供新授权后，仍可尝试恢复。' }
-    case 'needs_auth': return { label: '需重新授权', detail: '当前授权失效，取得新授权后仍可能恢复。' }
-    default:
-      return life.fault_code === 'revoked'
-        ? { label: '需重新授权', detail: '当前授权已撤销，不代表封号。取得新授权后仍可能恢复。' }
-        : { label: '恢复性未知', detail: '失败原因不明，不能据此判定封号。请先核实授权和上游状态。' }
-  }
 }
 
 export function recoveryLabel(life?: AccountLifecycle) {

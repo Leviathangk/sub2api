@@ -25,7 +25,7 @@ export interface AccountPaybackGroup {
 export type LifecycleHandling = 'pending' | 'recovering' | 'retry' | 'offboarded' | 'active' | 'paused' | 'relisting'
 export type LifecycleFaultCode = 'revoked' | '401' | ''
 export type LifecycleOutcome = string
-export type LifecycleAction = 'propose' | 'invalidate' | 'retry' | 'release' | 'undo' | 'relist' | 'recheck'
+export type LifecycleAction = 'invalidate' | 'retry' | 'release' | 'undo' | 'relist' | 'recheck'
 
 export interface LifecycleChangePayloadBase {
   reason: string
