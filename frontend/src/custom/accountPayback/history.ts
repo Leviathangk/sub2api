@@ -26,9 +26,13 @@ export function attachHistory(accounts: AccountPaybackRow[], entries: AccountCos
     history.sort((a, b) => calendarDay(b.purchased_at).localeCompare(calendarDay(a.purchased_at)) || b.id - a.id)
     const dated = history.filter(entry => entry.purchased_at)
     const latest = history[0]
+    // 首购按录入顺序取，日期可补录，来源为空也不向后取续费来源。
+    const firstPurchase = history.reduce<AccountCostEntry | undefined>((first, entry) =>
+      !first || entry.id < first.id ? entry : first, undefined)
     return {
       ...account,
       history,
+      firstPurchase,
       latest,
       pending: history.find(entry => !entry.purchase_price_cny),
       firstDay: calendarDay(dated[dated.length - 1]?.purchased_at),

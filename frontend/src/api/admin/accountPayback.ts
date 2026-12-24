@@ -4,6 +4,7 @@ export interface AccountCostEntry {
   id: number
   account_email: string
   purchase_price_cny: number | null
+  purchase_source?: string
   purchased_at: string
   expires_at: string | null
   plan_type: string
@@ -101,6 +102,7 @@ export interface AccountPaybackSnapshot {
 export interface AccountCostEntryPayload {
   account_email: string
   purchase_price_cny?: number | null
+  purchase_source?: string
   purchased_at: string
   expires_at?: string | null
   plan_type?: string

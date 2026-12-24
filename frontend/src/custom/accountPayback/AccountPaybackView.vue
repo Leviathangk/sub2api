@@ -84,7 +84,7 @@
               <button v-if="purchaseRange.startDate || rangeError" type="button" class="text-primary-600 dark:text-primary-400"
                 aria-label="清除购入日期范围" @click="applyPurchaseRange({ startDate: '', endDate: '' })">清除</button>
             </div>
-            <input v-model.trim="search" class="input !w-40 py-1.5 text-xs" placeholder="筛选邮箱" />
+            <input v-model.trim="search" class="input !w-40 py-1.5 text-xs" placeholder="筛选邮箱或首购来源" />
             <Select v-model="typeFilter" :options="typeOptions" class="payback-filter" aria-label="账号类型筛选" />
             <Select v-model="groupFilter" :options="billedOptions" class="payback-filter" aria-label="计费分组筛选" />
             <Select v-model="lifeFilter" :options="lifecycleOptions" class="payback-filter" aria-label="生命周期筛选" />
@@ -136,6 +136,7 @@
                       <span class="font-medium">{{ row.account_email }}</span>
                       <span class="account-badge" :data-state="row.badge">{{ row.badge }}</span>
                     </div>
+                    <div class="secondary max-w-xs truncate" :title="row.purchaseSource">首购来源：{{ row.purchaseSource || '—' }}</div>
                   </td>
                   <td>
                     <span class="font-medium">{{ planLabel(row.plan) }}</span>
@@ -169,7 +170,7 @@
                       <button v-if="row.pending" type="button" @click="openEdit(row.pending)">补价</button>
                       <button v-else-if="row.latest" type="button" @click="openEdit(row.latest)">编辑</button>
                       <button v-else type="button" @click="openCreate(row)">录入</button>
-                      <button v-if="row.latest" type="button" @click="openCreate(row, row.renewalSource)">续费</button>
+                      <button v-if="row.latest" type="button" @click="openCreate(row)">续费</button>
                       <template v-if="row.lifecycle && canManage(row)">
                         <button v-if="row.lifecycle.cache_pending" type="button" @click="openLifecycle(row, 'recheck')">核验缓存</button>
                         <template v-else-if="row.lifecycle.handling === 'offboarded' || row.lifecycle.handling === 'relisting'">
@@ -249,6 +250,7 @@
                         <span>{{ platformLabel(entry.account_type) }} {{ planLabel(entry.plan_type) }}</span>
                         <strong>{{ entry.purchase_price_cny ? formatCny(entry.purchase_price_cny) : '待补价' }}</strong>
                         <span>购入时分组：{{ entry.group_name_snapshot || '—' }} {{ entry.rate_multiplier_snapshot == null ? '' : `${entry.rate_multiplier_snapshot}x` }}</span>
+                        <span class="whitespace-normal break-all">购买来源：{{ entry.purchase_source?.trim() || '—' }}</span>
                         <span class="secondary whitespace-normal break-all">{{ entry.notes }}</span>
                         <div class="actions ml-auto">
                           <button type="button" @click="openEdit(entry)">编辑</button>
@@ -297,6 +299,9 @@
                 <span class="text-[11px]" style="color: var(--inv-faint)">分组倍率：{{ selectedGroupRateLabel }}</span>
               </label>
             </div>
+            <label class="flex flex-col gap-1 text-xs">购买来源（选填，最多 100 个字符）
+              <input v-model.trim="draft.purchase_source" name="purchase_source" type="text" class="input py-2 text-sm" placeholder="例如：店铺名、供应商" />
+            </label>
             <label class="flex flex-col gap-1 text-xs">备注
               <input v-model.trim="draft.notes" class="input py-2 text-sm" placeholder="例如：卡密批次、续费说明" />
             </label>
@@ -385,7 +390,13 @@ const platforms = computed(() => {
   if (editing.value?.account_type) names.add(editing.value.account_type)
   return [...names].map(value => ({ value, label: platformLabel(value) }))
 })
-const draft = reactive<AccountCostEntryPayload>({ account_email: '', purchase_price_cny: 0, purchased_at: '', expires_at: null, plan_type: '', account_type: 'openai', group_name_snapshot: '', rate_multiplier_snapshot: null, notes: '' })
+function emptyDraft(): AccountCostEntryPayload {
+  return {
+    account_email: '', purchase_price_cny: 0, purchase_source: '', purchased_at: '', expires_at: null,
+    plan_type: '', account_type: 'openai', group_name_snapshot: '', rate_multiplier_snapshot: null, notes: '',
+  }
+}
+const draft = reactive(emptyDraft())
 
 const renewing = ref(false)
 type Panel = 'details' | 'history'
@@ -417,7 +428,8 @@ const rows = computed(() => attachHistory(selected.value.accounts, selected.valu
   // 平台与套餐一起匹配，避免不同平台的同名套餐混在一起。
   const full = historyByEmail.value.get(row.account_email)
   const state = lifecycleState(row, full?.latest, snapshot.value.snapshot_day || undefined)
-  return { ...row, renewalSource: full?.latest, platform, plan, typeKey: JSON.stringify([platform, plan]),
+  return { ...row, renewalSource: full?.latest, purchaseSource: full?.firstPurchase?.purchase_source?.trim() || '',
+    platform, plan, typeKey: JSON.stringify([platform, plan]),
     state, badge: accountBadge(row, state),
     lived: survivalDays(full?.firstDay || '', row.lifecycle?.invalidated_at), finalProfit: full?.profit_cny,
   }
@@ -469,8 +481,9 @@ const handlingFilterOptions = computed(() => handlingOptions.map(option => {
   const count = rows.value.filter(row => handlingState(row) === option.value).length
   return { ...option, label: `${option.label} (${count})` }
 }))
+const searchKey = computed(() => search.value.toLowerCase())
 const filteredRows = computed(() => rows.value.filter(row =>
-  row.account_email.toLowerCase().includes(search.value.toLowerCase()) &&
+  (row.account_email.toLowerCase().includes(searchKey.value) || row.purchaseSource.toLowerCase().includes(searchKey.value)) &&
   (!typeFilter.value || row.typeKey === typeFilter.value) &&
   (!lifeFilter.value || row.state === lifeFilter.value) &&
   (!handlingFilter.value || handlingState(row) === handlingFilter.value) &&
@@ -616,15 +629,17 @@ async function confirmBatchOffboard() {
     batchConfirming.value = false
   }
 }
-function resetDraft() { Object.assign(draft, { account_email: '', purchase_price_cny: 0, purchased_at: '', expires_at: null, plan_type: '', account_type: 'openai', group_name_snapshot: '', rate_multiplier_snapshot: null, notes: '' }); formError.value = '' }
-function openCreate(row?: AccountPaybackRow, previous?: AccountCostEntry) {
+function openCreate(row?: (typeof rows.value)[number]) {
+  const previous = row?.renewalSource
   editing.value = null
   renewing.value = !!previous
-  resetDraft()
+  Object.assign(draft, emptyDraft())
+  formError.value = ''
   if (row) {
     draft.account_email = row.account_email
     draft.account_type = previous?.account_type || 'openai'
     draft.plan_type = row.plan_type || previous?.plan_type || ''
+    draft.purchase_source = row.purchaseSource
   }
   if (previous) {
     draft.purchased_at = calendarDay(new Date().toISOString())
@@ -644,6 +659,7 @@ function openEdit(entry: AccountCostEntry) {
     purchased_at: calendarDay(entry.purchased_at), expires_at: calendarDay(entry.expires_at) || null,
     plan_type: entry.plan_type, account_type: entry.account_type || 'openai',
     group_name_snapshot: entry.group_name_snapshot, rate_multiplier_snapshot: entry.rate_multiplier_snapshot,
+    purchase_source: entry.purchase_source?.trim() || '',
     notes: entry.notes,
   })
   formError.value = ''
@@ -678,10 +694,16 @@ async function saveEntry() {
     formError.value = !draft.account_type ? '请选择账号平台' : '请选择购入时分组'
     return
   }
+  const purchaseSource = draft.purchase_source?.trim() || ''
+  // 原生 maxlength 按 UTF-16 计数，会把部分 Unicode 字符算成两个。
+  if (Array.from(purchaseSource).length > 100) {
+    formError.value = '购买来源最多 100 个字符'
+    return
+  }
   saving.value = true
   formError.value = ''
   try {
-    const payload = { ...draft, expires_at: draft.expires_at || null, purchase_price_cny: Number(draft.purchase_price_cny || 0) }
+    const payload = { ...draft, purchase_source: purchaseSource, expires_at: draft.expires_at || null, purchase_price_cny: Number(draft.purchase_price_cny || 0) }
     if (editing.value) await adminAPI.accountPayback.updateAccountCost(editing.value.id, payload)
     else await adminAPI.accountPayback.createAccountCost(payload)
     modalOpen.value = false
