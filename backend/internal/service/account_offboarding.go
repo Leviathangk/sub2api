@@ -61,13 +61,13 @@ func (w Workflow) allows(action string) bool {
 	}
 	switch action {
 	case "propose":
-		return w.Handling == "active" || w.Handling == "paused" || w.Handling == "manual" || w.Handling == "retry" || w.Handling == "recovering"
+		return w.Handling == "active" || w.Handling == "paused" || w.Handling == "retry" || w.Handling == "recovering"
 	case "invalidate":
-		return w.Handling == "pending" || w.Handling == "manual"
+		return w.Handling == "pending"
 	case "release":
 		return w.Handling == "offboarded" && w.ProxyID != nil
 	case "retry":
-		return w.Handling == "pending" || w.Handling == "manual" || w.Handling == "retry"
+		return w.Handling == "pending" || w.Handling == "retry"
 	case "undo":
 		return w.Handling == "offboarded" && w.ProxyID == nil
 	case "relist":
@@ -114,8 +114,8 @@ func readWorkflow(ctx context.Context, q costLedgerQuerier, id int64, in Lifecyc
 	if err = json.Unmarshal(raw, &w); err != nil {
 		return w, err
 	}
-	// 待人工恢复可由管理员直接确认下架。已清错但尚未开调度的账号不能误下架。
-	if in.Action == "invalidate" && (*in.Schedulable || (w.Handling == "manual" && in.Status != "error")) {
+	// 只有管理员主动提请可来自已禁用账号；清错后尚未开启调度的账号不能误下架。
+	if in.Action == "invalidate" && (*in.Schedulable || (in.Status != "error" && !(in.Status == "disabled" && w.Outcome == "retired"))) {
 		return w, ErrLifecycleConflict
 	}
 	if !w.allows(in.Action) {
@@ -270,7 +270,7 @@ func (s *CostLedgerService) ReportMissingLogin(ctx context.Context, id int64, in
 	}
 	var groups pq.Int64Array
 	err = tx.QueryRowContext(ctx, `SELECT w.group_ids FROM tokenpool_account_workflow w JOIN accounts a ON a.id=w.account_id
-        WHERE w.account_id=$1 AND w.incident_id=$2 AND w.revision=$3 AND w.handling IN ('recovering','retry','manual')
+        WHERE w.account_id=$1 AND w.incident_id=$2 AND w.revision=$3 AND w.handling IN ('recovering','retry')
         AND w.outcome<>'missing_login' AND NOT w.cache_pending AND a.status='error' AND NOT a.schedulable`, id, in.IncidentID, *in.Revision).Scan(&groups)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrLifecycleConflict
