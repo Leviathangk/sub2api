@@ -63,7 +63,7 @@ func (w Workflow) allows(action string) bool {
 	case "propose":
 		return w.Handling == "active" || w.Handling == "paused" || w.Handling == "manual" || w.Handling == "retry" || w.Handling == "recovering"
 	case "invalidate":
-		return w.Handling == "pending"
+		return w.Handling == "pending" || w.Handling == "manual"
 	case "release":
 		return w.Handling == "offboarded" && w.ProxyID != nil
 	case "retry":
@@ -113,6 +113,10 @@ func readWorkflow(ctx context.Context, q costLedgerQuerier, id int64, in Lifecyc
 	}
 	if err = json.Unmarshal(raw, &w); err != nil {
 		return w, err
+	}
+	// 待人工恢复可由管理员直接确认下架。已清错但尚未开调度的账号不能误下架。
+	if in.Action == "invalidate" && (*in.Schedulable || (w.Handling == "manual" && in.Status != "error")) {
+		return w, ErrLifecycleConflict
 	}
 	if !w.allows(in.Action) {
 		return w, ErrLifecycleConflict

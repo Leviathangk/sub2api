@@ -88,7 +88,7 @@ func TestLifecycleChange(t *testing.T) {
 	if paybackPreview {
 		t.Skip("preview is read-only")
 	}
-	for _, mode := range []string{"invalidate", "undo", "release", "retry", "propose", "recheck", "stale", "ambiguous", "already-recovered", "outbox-failed", "cache-pending"} {
+	for _, mode := range []string{"invalidate", "manual", "manual-cleared", "manual-schedulable", "manual-cache", "undo", "release", "retry", "propose", "recheck", "stale", "ambiguous", "already-recovered", "outbox-failed", "cache-pending"} {
 		t.Run(mode, func(t *testing.T) {
 			db, m, err := sqlmock.New()
 			require.NoError(t, err)
@@ -102,6 +102,12 @@ func TestLifecycleChange(t *testing.T) {
 			proxy := "3"
 			var prior any = int64(3)
 			switch mode {
+			case "manual", "manual-cleared", "manual-schedulable", "manual-cache":
+				handling = "manual"
+				sched = mode == "manual-schedulable"
+				if mode == "manual-cleared" {
+					in.Status = "active"
+				}
 			case "undo", "release":
 				in.Action = mode
 				in.Status = "disabled"
@@ -127,10 +133,10 @@ func TestLifecycleChange(t *testing.T) {
 			expectWorkflowLock(m)
 			rows := sqlmock.NewRows([]string{"workflow"})
 			if mode != "stale" && mode != "ambiguous" {
-				rows.AddRow(fmt.Sprintf(`{"incident_id":18,"handling":"%s","proxy_id":%s,"group_ids":[2],"cache_pending":%t}`, handling, proxy, mode == "recheck"))
+				rows.AddRow(fmt.Sprintf(`{"incident_id":18,"handling":"%s","proxy_id":%s,"group_ids":[2],"cache_pending":%t}`, handling, proxy, mode == "recheck" || mode == "manual-cache"))
 			}
 			m.ExpectQuery("SELECT to_json.*w.binding_version=.*NOT EXISTS").WithArgs(7, in.Email, in.Status, sched, version, in.BindingVersion).WillReturnRows(rows)
-			conflict := mode == "stale" || mode == "ambiguous" || mode == "already-recovered"
+			conflict := mode == "stale" || mode == "ambiguous" || mode == "already-recovered" || strings.HasPrefix(mode, "manual-")
 			ok := sqlmock.NewResult(0, 1)
 			fail := errors.New("outbox")
 			rev := version
@@ -200,7 +206,10 @@ func TestLifecycleValidation(t *testing.T) {
 		_, err = s.ChangeLifecycle(context.Background(), 1, 2, in)
 		require.ErrorIs(t, err, ErrLifecycleInvalid)
 	}
-	require.False(t, Workflow{Handling: "manual"}.allows("invalidate"))
+	require.True(t, Workflow{Handling: "manual"}.allows("invalidate"))
+	for _, handling := range []string{"paused", "retry", "recovering", "offboarded", "relisting"} {
+		require.False(t, Workflow{Handling: handling}.allows("invalidate"))
+	}
 	require.False(t, Workflow{Handling: "active"}.allows("invalidate"))
 	require.False(t, Workflow{Handling: "offboarded", ProxyID: &rev}.allows("undo"))
 	require.False(t, Workflow{Handling: "pending", CachePending: true}.allows("invalidate"))
