@@ -126,8 +126,8 @@ type LifecycleChange struct {
 	BindingVersion string `json:"binding_version" binding:"required,len=32"`
 	ProxyID        *int64 `json:"proxy_id" binding:"omitempty,gt=0"`
 	Email          string `json:"email" binding:"required,max=320"`
-	Action         string `json:"action" binding:"required,oneof=propose invalidate retry release undo relist recheck"`
-	Reason         string `json:"reason" binding:"omitempty,oneof=revoked blocked retired other"`
+	Action         string `json:"action" binding:"required,oneof=invalidate retry release undo relist recheck"`
+	Reason         string `json:"reason" binding:"omitempty,oneof=revoked"`
 	Revision       *int64 `json:"revision" binding:"required,gte=0"`
 	Status         string `json:"status" binding:"required"`
 	Schedulable    *bool  `json:"schedulable" binding:"required"`

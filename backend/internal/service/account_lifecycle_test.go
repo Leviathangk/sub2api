@@ -88,7 +88,7 @@ func TestLifecycleChange(t *testing.T) {
 	if paybackPreview {
 		t.Skip("preview is read-only")
 	}
-	for _, mode := range []string{"invalidate", "retired", "legacy-manual", "pending-cleared", "pending-schedulable", "pending-cache", "undo", "release", "retry", "propose", "recheck", "stale", "ambiguous", "already-recovered", "outbox-failed", "cache-pending"} {
+	for _, mode := range []string{"invalidate", "pending-ordinary", "legacy-manual", "pending-cleared", "pending-schedulable", "pending-cache", "undo", "release", "retry", "recheck", "stale", "ambiguous", "already-recovered", "outbox-failed", "cache-pending"} {
 		t.Run(mode, func(t *testing.T) {
 			db, m, err := sqlmock.New()
 			require.NoError(t, err)
@@ -99,11 +99,12 @@ func TestLifecycleChange(t *testing.T) {
 			sched := false
 			in := LifecycleChange{BindingVersion: strings.Repeat("a", 32), Email: "a@test.example", Status: "error", Action: "invalidate", Reason: "revoked", Revision: &version, Schedulable: &sched}
 			handling := "pending"
+			fault := "revoked"
 			proxy := "3"
 			var prior any = int64(3)
 			switch mode {
-			case "retired":
-				in.Status = "disabled"
+			case "pending-ordinary":
+				fault = "401"
 			case "legacy-manual":
 				handling = "manual"
 			case "pending-cleared":
@@ -122,20 +123,17 @@ func TestLifecycleChange(t *testing.T) {
 			case "retry":
 				in.Action = mode
 				in.Reason = ""
-				handling = "pending"
+				handling, fault = "recovering", "401"
 			case "recheck":
 				in.Action = mode
 				in.Reason = ""
-			case "propose":
-				in.Action = mode
-				handling = "recovering"
 			case "already-recovered":
 				handling = "active"
 			}
 			expectWorkflowLock(m)
 			rows := sqlmock.NewRows([]string{"workflow"})
 			if mode != "stale" && mode != "ambiguous" {
-				rows.AddRow(fmt.Sprintf(`{"incident_id":18,"outcome":"%s","handling":"%s","proxy_id":%s,"group_ids":[2],"cache_pending":%t}`, mode, handling, proxy, mode == "recheck" || mode == "pending-cache"))
+				rows.AddRow(fmt.Sprintf(`{"incident_id":18,"fault_code":"%s","handling":"%s","proxy_id":%s,"group_ids":[2],"cache_pending":%t}`, fault, handling, proxy, mode == "recheck" || mode == "pending-cache"))
 			}
 			m.ExpectQuery("SELECT to_json.*w.binding_version=.*NOT EXISTS").WithArgs(7, in.Email, in.Status, sched, version, in.BindingVersion).WillReturnRows(rows)
 			conflict := mode == "stale" || mode == "ambiguous" || mode == "already-recovered" || mode == "legacy-manual" || strings.HasPrefix(mode, "pending-")
@@ -155,9 +153,7 @@ func TestLifecycleChange(t *testing.T) {
 					if in.Action == "invalidate" || in.Action == "release" {
 						m.ExpectExec("UPDATE accounts SET status='disabled',schedulable=false,proxy_id=NULL,proxy_fallback_origin_id=NULL").WithArgs(7).WillReturnResult(ok)
 					}
-					if in.Action == "propose" {
-						m.ExpectExec("UPDATE accounts SET status=CASE").WithArgs(7).WillReturnResult(ok)
-					}
+
 				}
 				out := m.ExpectExec("INSERT INTO scheduler_outbox").WithArgs("account_changed", 7, rev)
 				if mode == "outbox-failed" {
@@ -196,25 +192,30 @@ func TestLifecycleValidation(t *testing.T) {
 	rev := int64(0)
 	sched := false
 	in := LifecycleChange{BindingVersion: strings.Repeat("v", 32), Status: "error", Action: "invalidate", Email: "a@test.example", Revision: &rev, Schedulable: &sched}
-	for _, reason := range []string{"", "unlisted"} {
+	for _, reason := range []string{"", "unlisted", "retired", "blocked", "other"} {
 		in.Reason = reason
 		_, err := s.ChangeLifecycle(context.Background(), 1, 2, in)
 		require.ErrorIs(t, err, ErrLifecycleInvalid)
 	}
-	in.Reason = "retired"
+	in.Reason = "revoked"
 	_, err := s.ChangeLifecycle(context.Background(), 1, 0, in)
 	require.ErrorIs(t, err, ErrLifecycleInvalid)
 	if paybackPreview {
 		_, err = s.ChangeLifecycle(context.Background(), 1, 2, in)
 		require.ErrorIs(t, err, ErrLifecycleInvalid)
 	}
-	require.True(t, Workflow{Handling: "pending"}.allows("invalidate"))
+	require.True(t, Workflow{Handling: "pending", FaultCode: "revoked"}.allows("invalidate"))
+	require.False(t, Workflow{Handling: "pending", FaultCode: "401"}.allows("invalidate"))
+	require.False(t, Workflow{Handling: "pending", FaultCode: "revoked"}.allows("retry"))
+	require.False(t, Workflow{Handling: "active"}.allows("propose"))
+	in.Action = "propose"
+	require.False(t, in.valid())
 	for _, handling := range []string{"manual", "paused", "retry", "recovering", "offboarded", "relisting"} {
 		require.False(t, Workflow{Handling: handling}.allows("invalidate"))
 	}
 	require.False(t, Workflow{Handling: "active"}.allows("invalidate"))
 	require.False(t, Workflow{Handling: "offboarded", ProxyID: &rev}.allows("undo"))
-	require.False(t, Workflow{Handling: "pending", CachePending: true}.allows("invalidate"))
+	require.False(t, Workflow{Handling: "pending", FaultCode: "revoked", CachePending: true}.allows("invalidate"))
 	in.Action = "relist"
 	in.Reason = ""
 	require.False(t, in.valid())

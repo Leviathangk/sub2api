@@ -45,8 +45,8 @@ func (in LifecycleChange) valid() bool {
 		return false
 	}
 	switch in.Action {
-	case "propose", "invalidate":
-		return in.Reason == "revoked" || in.Reason == "blocked" || in.Reason == "retired" || in.Reason == "other"
+	case "invalidate":
+		return in.Reason == "revoked"
 	case "undo", "release", "retry", "recheck":
 		return in.Reason == ""
 	case "relist":
@@ -60,14 +60,12 @@ func (w Workflow) allows(action string) bool {
 		return action == "recheck"
 	}
 	switch action {
-	case "propose":
-		return w.Handling == "active" || w.Handling == "paused" || w.Handling == "retry" || w.Handling == "recovering"
 	case "invalidate":
-		return w.Handling == "pending"
+		return w.Handling == "pending" && w.FaultCode == "revoked"
 	case "release":
 		return w.Handling == "offboarded" && w.ProxyID != nil
 	case "retry":
-		return w.Handling == "pending" || w.Handling == "retry"
+		return (w.Handling == "recovering" || w.Handling == "retry") && w.FaultCode == "401" && w.IncidentID > 0
 	case "undo":
 		return w.Handling == "offboarded" && w.ProxyID == nil
 	case "relist":
@@ -114,8 +112,8 @@ func readWorkflow(ctx context.Context, q costLedgerQuerier, id int64, in Lifecyc
 	if err = json.Unmarshal(raw, &w); err != nil {
 		return w, err
 	}
-	// 只有管理员主动提请可来自已禁用账号；清错后尚未开启调度的账号不能误下架。
-	if in.Action == "invalidate" && (*in.Schedulable || (in.Status != "error" && !(in.Status == "disabled" && w.Outcome == "retired"))) {
+	// 待下架和重试都只能处理仍处于异常停调的账号；上方 SQL 已锁定并比对实时快照。
+	if (in.Action == "invalidate" || in.Action == "retry") && (*in.Schedulable || in.Status != "error") {
 		return w, ErrLifecycleConflict
 	}
 	if !w.allows(in.Action) {
@@ -202,16 +200,15 @@ func (s *CostLedgerService) verifyWorkflowCache(ctx context.Context, a *Account,
 }
 
 func applyWorkflow(ctx context.Context, tx *sql.Tx, id, actor, revision int64, in LifecycleChange, w Workflow) error {
-	// 仅提请和正式下架需要原因。用操作记录保留原代理、原组和轮次；不移除组关联。
+	// 正式下架只接受授权撤销。用操作记录保留原代理、原组和轮次；不移除组关联。
 	var incident int64
 	err := tx.QueryRowContext(ctx, `UPDATE account_lifecycle SET revision=revision+1,cache_pending=true,
-        incident_id=CASE WHEN $2='propose' AND incident_id=0 THEN nextval('tokenpool_incident_id')
-                         WHEN $2 IN ('undo','relist') OR ($2='retry' AND fault_code='') THEN 0 ELSE incident_id END,
-        fault_at=CASE WHEN $2 IN ('undo','relist') THEN NULL WHEN $2='retry' AND fault_code<>'' THEN coalesce(fault_at,clock_timestamp()) ELSE fault_at END,
+        incident_id=CASE WHEN $2 IN ('undo','relist') THEN 0 ELSE incident_id END,
+        fault_at=CASE WHEN $2 IN ('undo','relist') THEN NULL WHEN $2='retry' THEN coalesce(fault_at,clock_timestamp()) ELSE fault_at END,
         fault_code=CASE WHEN $2 IN ('undo','relist') THEN '' ELSE fault_code END,
         invalidated_at=CASE WHEN $2='invalidate' THEN clock_timestamp() WHEN $2 IN ('undo','relist') THEN NULL ELSE invalidated_at END,
         invalid_reason=CASE WHEN $2='invalidate' THEN $3 WHEN $2 IN ('undo','relist') THEN NULL ELSE invalid_reason END,
-        outcome=CASE WHEN $2='propose' THEN 'retired' WHEN $2='retry' AND fault_code<>'' THEN 'retry_requested'
+        outcome=CASE WHEN $2='retry' THEN 'retry_requested'
                      WHEN $2='undo' THEN 'relisting' WHEN $2='release' THEN outcome ELSE '' END,
         outcome_at=clock_timestamp(),recovery_pending=CASE WHEN $2 IN ('invalidate','undo','relist') THEN FALSE ELSE recovery_pending END
         WHERE account_id=$1 AND revision=$4 RETURNING incident_id`, id, in.Action, in.Reason, revision-1).Scan(&incident)
@@ -240,8 +237,6 @@ func applyWorkflow(ctx context.Context, tx *sql.Tx, id, actor, revision int64, i
 	switch in.Action {
 	case "invalidate", "release":
 		_, err = tx.ExecContext(ctx, `UPDATE accounts SET status='disabled',schedulable=false,proxy_id=NULL,proxy_fallback_origin_id=NULL,updated_at=clock_timestamp() WHERE id=$1`, id)
-	case "propose":
-		_, err = tx.ExecContext(ctx, `UPDATE accounts SET status=CASE WHEN status='error' THEN 'error' ELSE 'disabled' END,schedulable=false,updated_at=clock_timestamp() WHERE id=$1`, id)
 	case "relist":
 		_, err = tx.ExecContext(ctx, `UPDATE accounts SET proxy_id=$2,status='active',schedulable=true,error_message='',updated_at=clock_timestamp() WHERE id=$1`, id, *in.ProxyID)
 	}
@@ -271,7 +266,7 @@ func (s *CostLedgerService) ReportMissingLogin(ctx context.Context, id int64, in
 	var groups pq.Int64Array
 	err = tx.QueryRowContext(ctx, `SELECT w.group_ids FROM tokenpool_account_workflow w JOIN accounts a ON a.id=w.account_id
         WHERE w.account_id=$1 AND w.incident_id=$2 AND w.revision=$3 AND w.handling IN ('recovering','retry')
-        AND w.outcome<>'missing_login' AND NOT w.cache_pending AND a.status='error' AND NOT a.schedulable`, id, in.IncidentID, *in.Revision).Scan(&groups)
+        AND w.fault_code='401' AND w.outcome<>'missing_login' AND NOT w.cache_pending AND a.status='error' AND NOT a.schedulable`, id, in.IncidentID, *in.Revision).Scan(&groups)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrLifecycleConflict
 	}
