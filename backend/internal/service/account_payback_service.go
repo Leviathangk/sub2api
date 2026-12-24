@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 )
@@ -35,10 +36,12 @@ type AccountCostEntry struct {
 	GroupNameSnapshot      string   `json:"group_name_snapshot"`
 	RateMultiplierSnapshot *float64 `json:"rate_multiplier_snapshot"`
 	Notes                  string   `json:"notes"`
+	PurchaseSource         string   `json:"purchase_source"`
 }
 
 type AccountCostEntryInput struct {
 	FirstPurchaseOnly      bool     `json:"first_purchase_only,omitempty"`
+	FillPurchaseSourceOnly bool     `json:"fill_purchase_source_only,omitempty"`
 	AccountEmail           string   `json:"account_email"`
 	PurchasePriceCNY       *float64 `json:"purchase_price_cny"`
 	PurchasedAt            string   `json:"purchased_at"`
@@ -48,6 +51,7 @@ type AccountCostEntryInput struct {
 	GroupNameSnapshot      string   `json:"group_name_snapshot"`
 	RateMultiplierSnapshot *float64 `json:"rate_multiplier_snapshot"`
 	Notes                  string   `json:"notes"`
+	PurchaseSource         *string  `json:"purchase_source,omitempty"` // 编辑时 nil 保留原值，空串清空。
 }
 
 type AccountPaybackGroup struct {
@@ -124,6 +128,9 @@ func NewAccountPaybackSnapshot(ctx context.Context, db *sql.DB) (*AccountPayback
 }
 
 func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostEntryInput) (*AccountCostEntry, error) {
+	if input != nil && input.FillPurchaseSourceOnly {
+		return nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "只能为已有成本流水补录购买来源"}
+	}
 	normalized, purchasedAt, expiresAt, err := normalizeAccountCostInput(input)
 	if err != nil {
 		return nil, err
@@ -150,12 +157,12 @@ func CreateAccountCostEntry(ctx context.Context, db *sql.DB, input *AccountCostE
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO account_cost_ledger
 			(account_email, purchase_price_cny, purchased_at, expires_at, plan_type, account_type,
-			 group_name_snapshot, rate_multiplier_snapshot, notes)
-		VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), NULLIF($7, ''), $8, NULLIF($9, ''))
+			 group_name_snapshot, rate_multiplier_snapshot, notes, purchase_source)
+		VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), NULLIF($7, ''), $8, NULLIF($9, ''), COALESCE($10, ''))
 		RETURNING id`,
 		normalized.AccountEmail, normalized.PurchasePriceCNY, purchasedAt, expiresAt,
 		normalized.PlanType, normalized.AccountType, normalized.GroupNameSnapshot,
-		normalized.RateMultiplierSnapshot, normalized.Notes,
+		normalized.RateMultiplierSnapshot, normalized.Notes, normalized.PurchaseSource,
 	).Scan(&id)
 	if err != nil {
 		return nil, err
@@ -174,15 +181,33 @@ func UpdateAccountCostEntry(ctx context.Context, db *sql.DB, id int64, input *Ac
 	if err != nil {
 		return nil, err
 	}
+	if normalized.FillPurchaseSourceOnly {
+		if paybackPreview || normalized.PurchaseSource == nil || *normalized.PurchaseSource == "" {
+			return nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "仅非预览环境可补录，购买来源不能为空"}
+		}
+		// 仅在同一条语句内核对身份、判空和回读，避免覆盖并发录入的来源。
+		row := db.QueryRowContext(ctx, `
+			UPDATE account_cost_ledger SET purchase_source = $3, updated_at = NOW()
+			WHERE id = $1 AND LOWER(BTRIM(account_email)) = $2 AND purchase_source = ''
+			RETURNING `+accountCostEntryColumns, id, normalized.AccountEmail, *normalized.PurchaseSource)
+		entry, err := scanAccountCostEntry(row)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "流水与邮箱不匹配或购买来源已填写"}
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &entry, nil
+	}
 	result, err := db.ExecContext(ctx, `
 		UPDATE account_cost_ledger
 		SET account_email = $2, purchase_price_cny = $3, purchased_at = $4, expires_at = $5,
 		    plan_type = NULLIF($6, ''), account_type = NULLIF($7, ''),
 		    group_name_snapshot = NULLIF($8, ''), rate_multiplier_snapshot = $9,
-		    notes = NULLIF($10, ''), updated_at = NOW()
+		    notes = NULLIF($10, ''), purchase_source = COALESCE($11, purchase_source), updated_at = NOW()
 		WHERE id = $1`, id, normalized.AccountEmail, normalized.PurchasePriceCNY, purchasedAt, expiresAt,
 		normalized.PlanType, normalized.AccountType, normalized.GroupNameSnapshot,
-		normalized.RateMultiplierSnapshot, normalized.Notes)
+		normalized.RateMultiplierSnapshot, normalized.Notes, normalized.PurchaseSource)
 	if err != nil {
 		return nil, err
 	}
@@ -219,6 +244,13 @@ func normalizeAccountCostInput(input *AccountCostEntryInput) (*AccountCostEntryI
 	out.AccountEmail = strings.ToLower(strings.TrimSpace(out.AccountEmail))
 	if out.AccountEmail == "" || !strings.Contains(out.AccountEmail, "@") {
 		return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "账号邮箱格式无效"}
+	}
+	if out.PurchaseSource != nil {
+		source := strings.TrimSpace(*out.PurchaseSource)
+		if utf8.RuneCountInString(source) > 100 {
+			return nil, nil, nil, &AccountCostLedgerError{Kind: ErrAccountCostLedgerValidation, Message: "购买来源不能超过 100 个字符"}
+		}
+		out.PurchaseSource = &source
 	}
 	if out.PurchasePriceCNY == nil {
 		zero := 0.0
@@ -262,11 +294,13 @@ func parseAccountCostTime(value string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("invalid time")
 }
 
+const accountCostEntryColumns = `id, account_email, purchase_price_cny, purchased_at, expires_at, COALESCE(plan_type, ''),
+	COALESCE(account_type, ''), COALESCE(group_name_snapshot, ''), rate_multiplier_snapshot,
+	COALESCE(notes, ''), purchase_source`
+
 func listAccountCostEntries(ctx context.Context, db *sql.DB) ([]AccountCostEntry, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, account_email, purchase_price_cny, purchased_at, expires_at, COALESCE(plan_type, ''),
-		       COALESCE(account_type, ''), COALESCE(group_name_snapshot, ''), rate_multiplier_snapshot,
-		       COALESCE(notes, '')
+		SELECT `+accountCostEntryColumns+`
 		FROM account_cost_ledger
 		ORDER BY purchased_at DESC NULLS LAST, id DESC`)
 	if err != nil {
@@ -286,9 +320,7 @@ func listAccountCostEntries(ctx context.Context, db *sql.DB) ([]AccountCostEntry
 
 func getAccountCostEntry(ctx context.Context, db *sql.DB, id int64) (*AccountCostEntry, error) {
 	row := db.QueryRowContext(ctx, `
-		SELECT id, account_email, purchase_price_cny, purchased_at, expires_at, COALESCE(plan_type, ''),
-		       COALESCE(account_type, ''), COALESCE(group_name_snapshot, ''), rate_multiplier_snapshot,
-		       COALESCE(notes, '')
+		SELECT `+accountCostEntryColumns+`
 		FROM account_cost_ledger WHERE id = $1`, id)
 	entry, err := scanAccountCostEntry(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -306,7 +338,7 @@ func scanAccountCostEntry(scanner interface{ Scan(...any) error }) (AccountCostE
 	var purchasedAt sql.NullTime
 	var expiresAt sql.NullTime
 	if err := scanner.Scan(&entry.ID, &entry.AccountEmail, &price, &purchasedAt, &expiresAt, &entry.PlanType,
-		&entry.AccountType, &entry.GroupNameSnapshot, &rate, &entry.Notes); err != nil {
+		&entry.AccountType, &entry.GroupNameSnapshot, &rate, &entry.Notes, &entry.PurchaseSource); err != nil {
 		return entry, err
 	}
 	if price.Valid {
