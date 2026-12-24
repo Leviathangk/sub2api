@@ -158,6 +158,11 @@ func (s *CostLedgerService) ChangeLifecycle(ctx context.Context, id, actor int64
 			return result, err
 		}
 	}
+	return s.commitLifecycle(ctx, tx, id, actor, in, w)
+}
+
+// 两种入口共用同一个已锁定并核验过的事务，不复制解绑、审计、outbox 和缓存逻辑。
+func (s *CostLedgerService) commitLifecycle(ctx context.Context, tx *sql.Tx, id, actor int64, in LifecycleChange, w Workflow) (result LifecycleResult, err error) {
 	revision := *in.Revision
 	if in.Action != "recheck" {
 		revision++

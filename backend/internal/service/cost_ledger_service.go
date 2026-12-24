@@ -96,16 +96,17 @@ type CostLedgerImportResult struct {
 }
 
 type CostLedgerService struct {
-	db       *sql.DB
-	accounts AccountRepository
-	cache    SchedulerCache
-	latency  ProxyLatencyCache
-	admin    AdminService
-	quota    *OpenAIQuotaService
+	offboardSecret []byte
+	db             *sql.DB
+	accounts       AccountRepository
+	cache          SchedulerCache
+	latency        ProxyLatencyCache
+	admin          AdminService
+	quota          *OpenAIQuotaService
 }
 
 func NewCostLedgerService(db *sql.DB, accounts AccountRepository, cache SchedulerCache, latency ProxyLatencyCache, admin AdminService, quota *OpenAIQuotaService) *CostLedgerService {
-	return &CostLedgerService{db: db, accounts: accounts, cache: cache, latency: latency, admin: admin, quota: quota}
+	return &CostLedgerService{offboardSecret: newOffboardSecret(), db: db, accounts: accounts, cache: cache, latency: latency, admin: admin, quota: quota}
 }
 
 type costLedgerQuerier interface {
