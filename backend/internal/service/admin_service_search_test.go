@@ -24,14 +24,14 @@ type accountRepoStubForAdminList struct {
 	listWithFiltersResult   *pagination.PaginationResult
 	listWithFiltersErr      error
 
-	excludingInvalidatedCalls int
+	lastExcludeInvalidated bool
 }
 
 func (s *accountRepoStubForAdminList) ListAllWithFilters(context.Context, string, string, string, string, int64, string) ([]Account, error) {
 	return nil, nil
 }
 
-func (s *accountRepoStubForAdminList) ListWithFilters(_ context.Context, params pagination.PaginationParams, platform, accountType, status, search string, groupID int64, privacyMode string) ([]Account, *pagination.PaginationResult, error) {
+func (s *accountRepoStubForAdminList) ListWithFilters(_ context.Context, params pagination.PaginationParams, platform, accountType, status, search string, groupID int64, privacyMode string, excludeInvalidated bool) ([]Account, *pagination.PaginationResult, error) {
 	s.listWithFiltersCalls++
 	s.listWithFiltersParams = params
 	s.listWithFiltersPlatform = platform
@@ -39,6 +39,7 @@ func (s *accountRepoStubForAdminList) ListWithFilters(_ context.Context, params 
 	s.listWithFiltersStatus = status
 	s.listWithFiltersSearch = search
 	s.listWithFiltersPrivacy = privacyMode
+	s.lastExcludeInvalidated = excludeInvalidated
 
 	if s.listWithFiltersErr != nil {
 		return nil, nil, s.listWithFiltersErr
@@ -176,7 +177,7 @@ func TestAdminService_ListAccounts_WithSearch(t *testing.T) {
 		}
 		svc := &adminServiceImpl{accountRepo: repo}
 
-		accounts, total, err := svc.ListAccounts(context.Background(), 1, 20, PlatformGemini, AccountTypeOAuth, StatusActive, "acc", 0, "", "name", "ASC")
+		accounts, total, err := svc.ListAccounts(context.Background(), 1, 20, PlatformGemini, AccountTypeOAuth, StatusActive, "acc", 0, "", "name", "ASC", false)
 		require.NoError(t, err)
 		require.Equal(t, int64(10), total)
 		require.Equal(t, []Account{{ID: 1, Name: "acc"}}, accounts)
@@ -198,7 +199,7 @@ func TestAdminService_ListAccounts_WithPrivacyMode(t *testing.T) {
 		}
 		svc := &adminServiceImpl{accountRepo: repo}
 
-		accounts, total, err := svc.ListAccounts(context.Background(), 1, 20, PlatformOpenAI, AccountTypeOAuth, StatusActive, "acc2", 0, PrivacyModeCFBlocked, "", "")
+		accounts, total, err := svc.ListAccounts(context.Background(), 1, 20, PlatformOpenAI, AccountTypeOAuth, StatusActive, "acc2", 0, PrivacyModeCFBlocked, "", "", false)
 		require.NoError(t, err)
 		require.Equal(t, int64(1), total)
 		require.Equal(t, []Account{{ID: 2, Name: "acc2"}}, accounts)
@@ -269,21 +270,16 @@ func TestAdminService_ListRedeemCodes_WithSearch(t *testing.T) {
 	})
 }
 
-func (s *accountRepoStubForAdminList) ListWithFiltersExcludingInvalidated(ctx context.Context, params pagination.PaginationParams, platform, accountType, status, search string, groupID int64, privacyMode string) ([]Account, *pagination.PaginationResult, error) {
-	s.excludingInvalidatedCalls++
-	return s.ListWithFilters(ctx, params, platform, accountType, status, search, groupID, privacyMode)
-}
-
 func TestAdminService_ListAccountsExcludingInvalidated(t *testing.T) {
 	repo := &accountRepoStubForAdminList{
 		listWithFiltersAccounts: []Account{{ID: 9, Name: "in-pool"}},
 		listWithFiltersResult:   &pagination.PaginationResult{Total: 50},
 	}
 	svc := &adminServiceImpl{accountRepo: repo}
-	accounts, total, err := svc.ListAccountsExcludingInvalidated(context.Background(), 1, 20, PlatformOpenAI, AccountTypeOAuth, StatusActive, "", 0, "", "name", "ASC")
+	accounts, total, err := svc.ListAccounts(context.Background(), 1, 20, PlatformOpenAI, AccountTypeOAuth, StatusActive, "", 0, "", "name", "ASC", true)
 	require.NoError(t, err)
 	require.Equal(t, int64(50), total)
 	require.Len(t, accounts, 1)
-	require.Equal(t, 1, repo.excludingInvalidatedCalls)
+	require.True(t, repo.lastExcludeInvalidated)
 	require.Equal(t, 1, repo.listWithFiltersCalls)
 }
