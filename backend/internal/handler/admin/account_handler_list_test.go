@@ -405,3 +405,19 @@ func TestAccountHandlerListSchedulerScoreIgnoresPagination(t *testing.T) {
 	require.Less(t, payload.Data.Items[0].SchedulerScore.BaseScore, 3.75)
 	require.Empty(t, payload.Data.Items[0].SchedulerScores)
 }
+
+func TestAccountHandlerListExcludeInvalidated(t *testing.T) {
+	router, adminSvc := setupAccountListRouter()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts?page=1&page_size=20&lite=1&exclude_invalidated=1", nil)
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, 1, adminSvc.lastListAccounts.calls)
+	require.True(t, adminSvc.lastListAccounts.excludeInvalidated)
+
+	recAll := httptest.NewRecorder()
+	router.ServeHTTP(recAll, httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts?page=1&page_size=20&lite=1", nil))
+	require.Equal(t, http.StatusOK, recAll.Code)
+	require.False(t, adminSvc.lastListAccounts.excludeInvalidated)
+	require.NotEqual(t, rec.Header().Get("ETag"), recAll.Header().Get("ETag"))
+}
