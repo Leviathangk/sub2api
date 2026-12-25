@@ -50,7 +50,7 @@ type scopedPermissionAccountService struct {
 	listGroupID int64
 }
 
-func (s *scopedPermissionAccountService) ScopedAdminList(_ context.Context, _ pagination.PaginationParams, _, _, _, _ string, groupID int64) ([]service.Account, int64, error) {
+func (s *scopedPermissionAccountService) ScopedAdminList(_ context.Context, _ pagination.PaginationParams, _, _, _, _ string, groupID int64, _ bool) ([]service.Account, int64, error) {
 	s.listGroupID = groupID
 	return []service.Account{{ID: 1, Platform: "openai", Type: "oauth", GroupIDs: []int64{2}}}, 1, nil
 }

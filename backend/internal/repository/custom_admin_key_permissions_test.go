@@ -70,7 +70,7 @@ func TestScopedAdminPermissionsPostgresFilters(t *testing.T) {
 	}{
 		{2, "", []int64{2}}, {1, "TEST@example.com", []int64{1}}, {2, "test@example.com", []int64{}}, {0, "test@example.com", []int64{1}}, {9, "", []int64{}},
 	} {
-		rows, total, err := accounts.ScopedAdminList(ctx, pagination.PaginationParams{Page: 1, PageSize: 100}, "openai", "oauth", "", tc.search, tc.group)
+		rows, total, err := accounts.ScopedAdminList(ctx, pagination.PaginationParams{Page: 1, PageSize: 100}, "openai", "oauth", "", tc.search, tc.group, false)
 		require.NoError(t, err)
 		require.EqualValues(t, len(tc.ids), total)
 		ids := []int64{}
@@ -120,7 +120,7 @@ func TestScopedAdminPermissionsWeeklySnapshotPostgres(t *testing.T) {
 				policy.Rules = append(policy.Rules, tc.usage)
 			}
 			ctx := adminaccess.WithPrincipal(context.Background(), &adminaccess.Principal{Policy: policy})
-			rows, total, err := repo.ScopedAdminList(ctx, pagination.PaginationParams{Page: 1, PageSize: 100}, "openai", "oauth", "", "", 0)
+			rows, total, err := repo.ScopedAdminList(ctx, pagination.PaginationParams{Page: 1, PageSize: 100}, "openai", "oauth", "", "", 0, false)
 			require.NoError(t, err)
 			require.EqualValues(t, 2, total)
 			require.Len(t, rows, 2)
@@ -204,7 +204,7 @@ func TestScopedAdminIdentityProjectionBatchesAuthorizedPagePostgres(t *testing.T
 	}}
 	ctx := adminaccess.WithPrincipal(context.Background(), &adminaccess.Principal{Policy: policy})
 	repo := newAccountRepositoryWithSQL(client, db, nil)
-	rows, total, err := repo.ScopedAdminList(ctx, pagination.PaginationParams{Page: 1, PageSize: 100}, "openai", "oauth", "", "", 0)
+	rows, total, err := repo.ScopedAdminList(ctx, pagination.PaginationParams{Page: 1, PageSize: 100}, "openai", "oauth", "", "", 0, false)
 	require.NoError(t, err)
 	require.EqualValues(t, 102, total)
 	require.Len(t, rows, 100)

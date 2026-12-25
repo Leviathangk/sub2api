@@ -18,7 +18,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
-func (r *accountRepository) ScopedAdminList(ctx context.Context, p pagination.PaginationParams, platform, kind, status, search string, groupID int64) ([]service.Account, int64, error) {
+func (r *accountRepository) ScopedAdminList(ctx context.Context, p pagination.PaginationParams, platform, kind, status, search string, groupID int64, excludeInvalidated bool) ([]service.Account, int64, error) {
 	principal := adminaccess.FromContext(ctx)
 	if principal == nil {
 		return nil, 0, fmt.Errorf("缺少受限身份")
@@ -36,7 +36,15 @@ func (r *accountRepository) ScopedAdminList(ctx context.Context, p pagination.Pa
 	if len(alternatives) == 0 {
 		return []service.Account{}, 0, nil
 	}
-	q := r.accountListFilteredQuery(platform, kind, status, "", groupID, "", nil).Where(dbaccount.Or(alternatives...))
+	var invalidatedIDs []int64
+	if excludeInvalidated {
+		var err error
+		invalidatedIDs, err = r.invalidatedAccountIDs(ctx)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+	q := r.accountListFilteredQuery(platform, kind, status, "", groupID, "", invalidatedIDs).Where(dbaccount.Or(alternatives...))
 	if search != "" {
 		matches := []dbpredicate.Account{dbaccount.NameContainsFold(search)}
 		identityScope := scopedAdminAccountPredicates(principal.Policy, "accounts.identity.read")

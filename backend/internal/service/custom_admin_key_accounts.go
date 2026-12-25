@@ -18,7 +18,7 @@ import (
 
 // ScopedAdminAccounts 只提供受限管理密钥需要的窄接口。
 type ScopedAdminAccounts interface {
-	ScopedAdminList(context.Context, pagination.PaginationParams, string, string, string, string, int64) ([]Account, int64, error)
+	ScopedAdminList(context.Context, pagination.PaginationParams, string, string, string, string, int64, bool) ([]Account, int64, error)
 	ScopedAdminWrite(context.Context, int64, string, map[string]json.RawMessage, func(context.Context, *Account) (*Account, error)) (*Account, error)
 }
 
@@ -131,14 +131,14 @@ func scopedAccountFieldPermissions(fields map[string]json.RawMessage, create boo
 	return permissions, nil
 }
 
-func (s *adminServiceImpl) ScopedAdminList(ctx context.Context, p pagination.PaginationParams, platform, kind, status, search string, groupID int64) ([]Account, int64, error) {
+func (s *adminServiceImpl) ScopedAdminList(ctx context.Context, p pagination.PaginationParams, platform, kind, status, search string, groupID int64, excludeInvalidated bool) ([]Account, int64, error) {
 	repo, ok := s.accountRepo.(interface {
-		ScopedAdminList(context.Context, pagination.PaginationParams, string, string, string, string, int64) ([]Account, int64, error)
+		ScopedAdminList(context.Context, pagination.PaginationParams, string, string, string, string, int64, bool) ([]Account, int64, error)
 	})
 	if !ok {
 		return nil, 0, fmt.Errorf("受限账户查询不可用")
 	}
-	return repo.ScopedAdminList(ctx, p, platform, kind, status, search, groupID)
+	return repo.ScopedAdminList(ctx, p, platform, kind, status, search, groupID, excludeInvalidated)
 }
 
 func (s *adminServiceImpl) ScopedAdminWrite(ctx context.Context, id int64, action string, fields map[string]json.RawMessage, run func(context.Context, *Account) (*Account, error)) (*Account, error) {

@@ -63,7 +63,7 @@ func TestScopedAdminAccountListScopesCountAndPageInSQL(t *testing.T) {
 		{Permissions: []string{"accounts.read"}, GroupIDs: []int64{1}, AccountTypes: []string{"oauth"}},
 		{Permissions: []string{"accounts.read"}, GroupIDs: []int64{2}, AccountTypes: []string{"apikey"}},
 	}}}
-	_, total, err := repo.ScopedAdminList(adminaccess.WithPrincipal(context.Background(), principal), pagination.PaginationParams{Page: 1, PageSize: 20}, "", "", "", "", 0)
+	_, total, err := repo.ScopedAdminList(adminaccess.WithPrincipal(context.Background(), principal), pagination.PaginationParams{Page: 1, PageSize: 20}, "", "", "", "", 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestScopedAdminAccountListPostgresRulesAndPagination(t *testing.T) {
 	}}}
 	ctx := adminaccess.WithPrincipal(context.Background(), principal)
 	for page, wantID := range []int64{1, 4} {
-		rows, total, listErr := repo.ScopedAdminList(ctx, pagination.PaginationParams{Page: page + 1, PageSize: 1}, "", "", "", "", 0)
+		rows, total, listErr := repo.ScopedAdminList(ctx, pagination.PaginationParams{Page: page + 1, PageSize: 1}, "", "", "", "", 0, false)
 		require.NoError(t, listErr)
 		require.EqualValues(t, 2, total)
 		require.Len(t, rows, 1)
@@ -129,7 +129,7 @@ func TestScopedAdminAccountListPostgresRulesAndPagination(t *testing.T) {
 	for _, credentials := range []string{`{}`, `{"model_mapping":null}`, `{"model_mapping":{}}`, `{"model_mapping":[]}`, `{"model_mapping":"invalid"}`, `{"model_mapping":{"bad":{"token":"SECRET"},"number":1},"access_token":"SECRET"}`} {
 		_, err = db.Exec(`UPDATE accounts SET credentials=$1::jsonb WHERE id=4`, credentials)
 		require.NoError(t, err)
-		rows, total, listErr := repo.ScopedAdminList(ctx, pagination.PaginationParams{Page: 2, PageSize: 1}, "", "", "", "", 0)
+		rows, total, listErr := repo.ScopedAdminList(ctx, pagination.PaginationParams{Page: 2, PageSize: 1}, "", "", "", "", 0, false)
 		require.NoError(t, listErr)
 		require.EqualValues(t, 2, total)
 		require.Len(t, rows, 1)
@@ -137,12 +137,12 @@ func TestScopedAdminAccountListPostgresRulesAndPagination(t *testing.T) {
 		require.Empty(t, rows[0].Credentials)
 	}
 	principal.Policy.Rules = []adminaccess.Rule{{Permissions: []string{"accounts.read"}, AllGroups: true, AccountTypes: []string{"oauth"}}}
-	rows, total, err := repo.ScopedAdminList(ctx, pagination.DefaultPagination(), "", "", "", "", 0)
+	rows, total, err := repo.ScopedAdminList(ctx, pagination.DefaultPagination(), "", "", "", "", 0, false)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, total, "全部分组不包含无分组账户")
 	require.Len(t, rows, 3)
 	principal.Policy.Rules[0].IncludeUngrouped = true
-	_, total, err = repo.ScopedAdminList(ctx, pagination.DefaultPagination(), "", "", "", "", 0)
+	_, total, err = repo.ScopedAdminList(ctx, pagination.DefaultPagination(), "", "", "", "", 0, false)
 	require.NoError(t, err)
 	require.EqualValues(t, 4, total)
 }

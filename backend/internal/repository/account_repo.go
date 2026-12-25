@@ -1134,22 +1134,29 @@ func (r *accountRepository) ListWithFilters(ctx context.Context, params paginati
 	return r.listWithFilters(ctx, params, platform, accountType, status, search, groupID, privacyMode, false)
 }
 
+func (r *accountRepository) invalidatedAccountIDs(ctx context.Context) ([]int64, error) {
+	rows, err := r.sql.QueryContext(ctx, "SELECT account_id FROM account_lifecycle WHERE invalidated_at IS NOT NULL")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (r *accountRepository) listWithFilters(ctx context.Context, params pagination.PaginationParams, platform, accountType, status, search string, groupID int64, privacyMode string, excludeInvalidated bool) ([]service.Account, *pagination.PaginationResult, error) {
 	var invalidatedIDs []int64
 	if excludeInvalidated {
-		rows, err := r.sql.QueryContext(ctx, "SELECT account_id FROM account_lifecycle WHERE invalidated_at IS NOT NULL")
+		var err error
+		invalidatedIDs, err = r.invalidatedAccountIDs(ctx)
 		if err != nil {
-			return nil, nil, err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
-				return nil, nil, err
-			}
-			invalidatedIDs = append(invalidatedIDs, id)
-		}
-		if err := rows.Err(); err != nil {
 			return nil, nil, err
 		}
 	}

@@ -134,7 +134,7 @@ func (h *AccountHandler) ScopedAdminKeyAccounts(c *gin.Context) {
 				return
 			}
 		}
-		accounts, total, err := api.ScopedAdminList(ctx, pagination.PaginationParams{Page: page, PageSize: size}, c.Query("platform"), c.Query("type"), c.Query("status"), c.Query("search"), groupID)
+		accounts, total, err := api.ScopedAdminList(ctx, pagination.PaginationParams{Page: page, PageSize: size}, c.Query("platform"), c.Query("type"), c.Query("status"), c.Query("search"), groupID, parseBoolQueryWithDefault(c.Query("exclude_invalidated"), false))
 		if err != nil {
 			response.Error(c, 503, "账户查询失败")
 			return
