@@ -323,7 +323,7 @@ func validRelistUsage(body []byte, a *Account) bool {
 }
 
 func (s *CostLedgerService) verifyRelist(ctx context.Context, id, proxyID int64) (func(context.Context, *sql.Tx) error, error) {
-	if id <= 0 || proxyID <= 0 || adminaccess.FromContext(ctx) != nil {
+	if id <= 0 || proxyID <= 0 || adminaccess.RestrictedFromContext(ctx) != nil {
 		return nil, ErrLifecycleInvalid
 	}
 	if s == nil || s.db == nil || s.admin == nil || s.latency == nil || s.quota == nil || s.quota.privacyClientFactory == nil {

@@ -282,11 +282,15 @@ func TestRelistRejectsUnusableAuthorization(t *testing.T) {
 	require.NoError(t, m.ExpectationsWereMet())
 }
 
-func TestRelistRejectsAdminKey(t *testing.T) {
-	for _, full := range []bool{false, true} {
-		ctx := adminaccess.WithPrincipal(context.Background(), &adminaccess.Principal{Policy: adminaccess.Policy{FullAccess: full}})
-		guard, err := (&CostLedgerService{}).verifyRelist(ctx, 7, 9)
-		require.Nil(t, guard)
-		require.ErrorIs(t, err, ErrLifecycleInvalid)
-	}
+func TestRelistRejectsRestrictedAdminKey(t *testing.T) {
+	restricted := adminaccess.WithPrincipal(context.Background(), &adminaccess.Principal{Policy: adminaccess.Policy{FullAccess: false}})
+	guard, err := (&CostLedgerService{}).verifyRelist(restricted, 7, 9)
+	require.Nil(t, guard)
+	require.ErrorIs(t, err, ErrLifecycleInvalid)
+
+	// 全功能管理 Key 放行鉴权，继续走出口与授权核验（此处服务未初始化）。
+	full := adminaccess.WithPrincipal(context.Background(), &adminaccess.Principal{Policy: adminaccess.Policy{FullAccess: true}, CreatorID: 1})
+	guard, err = (&CostLedgerService{}).verifyRelist(full, 7, 9)
+	require.Nil(t, guard)
+	require.ErrorIs(t, err, ErrRelistUnavailable)
 }
