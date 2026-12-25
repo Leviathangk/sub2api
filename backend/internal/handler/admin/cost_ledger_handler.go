@@ -200,8 +200,17 @@ func writeCostLedgerError(c *gin.Context, fallback string, err error) {
 
 func (h *CostLedgerHandler) ChangeLifecycle(c *gin.Context) {
 	actor := costLedgerActorUserID(c)
+	// 现有全功能管理 Key 与下架脚本同级，允许调用生命周期接口；仍受路由的 stepUpAuth 门控。
+	fullAccess := false
+	if principal := adminaccess.FromContext(c.Request.Context()); principal != nil && principal.Policy.FullAccess && principal.CreatorID > 0 {
+		fullAccess = true
+		if actor == nil {
+			creatorID := principal.CreatorID
+			actor = &creatorID
+		}
+	}
 	role, _ := middleware.GetUserRoleFromContext(c)
-	if actor == nil || role != service.RoleAdmin || c.GetString("auth_method") != "jwt" {
+	if actor == nil || (!fullAccess && (role != service.RoleAdmin || c.GetString("auth_method") != "jwt")) {
 		response.Forbidden(c, "仅限管理员登录后操作")
 		return
 	}
