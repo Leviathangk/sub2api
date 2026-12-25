@@ -1029,7 +1029,7 @@ func (r *accountRepository) List(ctx context.Context, params pagination.Paginati
 	return r.ListWithFilters(ctx, params, "", "", "", "", 0, "")
 }
 
-func (r *accountRepository) accountListFilteredQuery(platform, accountType, status, search string, groupID int64, privacyMode string, excludeInvalidated bool) *dbent.AccountQuery {
+func (r *accountRepository) accountListFilteredQuery(platform, accountType, status, search string, groupID int64, privacyMode string, invalidatedIDs []int64) *dbent.AccountQuery {
 	q := r.client.Account.Query()
 
 	if platform != "" {
@@ -1122,18 +1122,12 @@ func (r *accountRepository) accountListFilteredQuery(platform, accountType, stat
 		}))
 	}
 
-	if excludeInvalidated {
-		q = q.Where(notInvalidatedAccountPredicate())
+	// 正式下架以 account_lifecycle.invalidated_at 为准，不依赖 status=disabled（可能是普通暂停）。
+	if len(invalidatedIDs) > 0 {
+		q = q.Where(dbaccount.IDNotIn(invalidatedIDs...))
 	}
 
 	return q
-}
-
-// 正式下架以 account_lifecycle.invalidated_at 为准，不依赖 status=disabled（可能是普通暂停）。
-func notInvalidatedAccountPredicate() dbpredicate.Account {
-	return dbpredicate.Account(func(s *entsql.Selector) {
-		s.Where(entsql.ExprP("NOT EXISTS (SELECT 1 FROM account_lifecycle l WHERE l.account_id = accounts.id AND l.invalidated_at IS NOT NULL)"))
-	})
 }
 
 func (r *accountRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, platform, accountType, status, search string, groupID int64, privacyMode string) ([]service.Account, *pagination.PaginationResult, error) {
@@ -1141,7 +1135,25 @@ func (r *accountRepository) ListWithFilters(ctx context.Context, params paginati
 }
 
 func (r *accountRepository) listWithFilters(ctx context.Context, params pagination.PaginationParams, platform, accountType, status, search string, groupID int64, privacyMode string, excludeInvalidated bool) ([]service.Account, *pagination.PaginationResult, error) {
-	q := r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode, excludeInvalidated)
+	var invalidatedIDs []int64
+	if excludeInvalidated {
+		rows, err := r.sql.QueryContext(ctx, "SELECT account_id FROM account_lifecycle WHERE invalidated_at IS NOT NULL")
+		if err != nil {
+			return nil, nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				return nil, nil, err
+			}
+			invalidatedIDs = append(invalidatedIDs, id)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
+	}
+	q := r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode, invalidatedIDs)
 	// Clone before Count so interceptor-appended predicates (SoftDeleteMixin's
 	// deleted_at IS NULL) don't accumulate on the shared builder and pollute the
 	// subsequent list query. Same pattern used in group_repo/promo_code_repo/user_repo
@@ -1175,7 +1187,7 @@ func (r *accountRepository) ListWithFiltersExcludingInvalidated(ctx context.Cont
 }
 
 func (r *accountRepository) ListAllWithFilters(ctx context.Context, platform, accountType, status, search string, groupID int64, privacyMode string) ([]service.Account, error) {
-	accounts, err := r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode, false).All(ctx)
+	accounts, err := r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode, nil).All(ctx)
 	if err != nil {
 		return nil, err
 	}
