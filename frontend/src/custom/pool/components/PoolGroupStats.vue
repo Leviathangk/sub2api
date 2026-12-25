@@ -2,7 +2,7 @@
   <section class="pool-stats-section" aria-label="分组统计">
     <div class="pool-section-head">
       <h2 class="pool-section-title">分组统计</h2>
-      <span class="pool-section-note">覆盖当前筛选的全部账号，共享账号在各分组分别统计</span>
+      <span class="pool-section-note">覆盖当前筛选的在池账号（不含已下架），共享账号在各分组分别统计</span>
     </div>
 
     <div v-if="stats.length > 0" class="pool-group-grid">

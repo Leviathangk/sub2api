@@ -141,12 +141,14 @@ describe('透明号池页面', () => {
   it('管理员加载账号、分组和批量用量并展示清晰明细', async () => {
     const wrapper = await mountPool()
 
-    expect(mocks.list).toHaveBeenCalledWith(1, 200)
+    expect(mocks.list).toHaveBeenCalledWith(1, 200, { exclude_invalidated: '1' })
     expect(mocks.getAllIncludingInactive).toHaveBeenCalled()
     expect(mocks.getBatchUsage).toHaveBeenCalledWith([1, 2], false)
 
     const text = wrapper.text()
     expect(text).toContain('分组统计')
+    expect(text).toContain('不含已下架')
+    expect(mocks.list).toHaveBeenCalledWith(1, 200, { exclude_invalidated: '1' })
     expect(text).toContain('Codex-Pro')
     expect(text).toContain('0.3x')
     expect(text).toContain('plus@example.com')

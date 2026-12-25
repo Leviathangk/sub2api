@@ -12,7 +12,7 @@ async function fetchAllAccounts(): Promise<AccountListItem[]> {
   let totalPages = 1
 
   do {
-    const response = await adminAPI.accounts.list(page, ACCOUNTS_PAGE_SIZE)
+    const response = await adminAPI.accounts.list(page, ACCOUNTS_PAGE_SIZE, { exclude_invalidated: '1' })
     accounts.push(...(response.items ?? []))
     totalPages =
       typeof response.pages === 'number' && response.pages > 0 ? response.pages : 1
