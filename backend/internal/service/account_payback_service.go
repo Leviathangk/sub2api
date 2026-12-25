@@ -426,8 +426,8 @@ func (s *CostLedgerService) GetAccountPayback(ctx context.Context) (*AccountPayb
 	if err != nil || paybackPreview {
 		return snapshot, err
 	}
-	// 财务只读 Key 仍可读取原账目，但不返回代理选择、分组或操作快照。
-	if adminaccess.FromContext(ctx) != nil {
+	// 财务只读 Key 仍可读取原账目，但不返回代理选择、分组或操作快照；全功能管理 Key 放行生命周期。
+	if adminaccess.RestrictedFromContext(ctx) != nil {
 		for i := range snapshot.Accounts {
 			if l := snapshot.Accounts[i].Lifecycle; l != nil {
 				l.Workflow = nil
