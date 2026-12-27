@@ -82,7 +82,10 @@ export const ADMIN_DOMAIN_GROUPS: DomainNavGroup[] = [
         label: '用量与排行',
         iconName: 'usage',
         defaultPath: '/admin/usage',
-        subTabs: [{ path: WEEKLY_USAGE_PATH, label: '周实际用量' }],
+        subTabs: [
+          { path: '/admin/usage', label: '用量明细' },
+          { path: WEEKLY_USAGE_PATH, label: '周实际用量' },
+        ],
       },
       {
         key: 'admin-capacity',

@@ -22,6 +22,13 @@ describe('双层信息架构分组导航 (domainNav)', () => {
     }
   })
 
+  it('用量与排行默认仍进入原用量明细，周实际用量仅作为二级 Tab', () => {
+    const resolved = resolveResolvedGroups(ADMIN_DOMAIN_GROUPS, {})
+    const usageItem = resolved[0].items.find((i) => i.label === '用量与排行')
+    expect(usageItem?.defaultPath).toBe('/admin/usage')
+    expect(findActiveDomainSubTabs('/admin/usage', resolved).map((t) => t.label)).toEqual(['用量明细', '周实际用量'])
+  })
+
   it('账号池一级入口自动命中号池态势、账号管理与静态代理三条子路由并输出二级 Tab', () => {
     const resolved = resolveResolvedGroups(ADMIN_DOMAIN_GROUPS, {
       pluginManagement: false,
