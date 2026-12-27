@@ -77,12 +77,19 @@ export interface PoolGroupStat {
 }
 
 export const ALL_FILTER_VALUE = 'all'
+export const IN_SERVICE_FILTER_VALUE = 'in_service'
 export const UNGROUPED_FILTER_VALUE = 'ungrouped'
 export const ALL_ACCOUNT_TYPES_LABEL = '全部账号类型'
 export const ALL_GROUPS_LABEL = '全部分组'
 
+// 在役：仍在调度池、未停用/未下架（可用 + 限流中 + 临时不可用）。
+export function isInServiceStatus(kind: PoolStatusKind): boolean {
+  return kind === 'active' || kind === 'rate_limited' || kind === 'temporarily_unavailable'
+}
+
 export const POOL_STATUS_OPTIONS: PoolStatusOption[] = [
   { value: ALL_FILTER_VALUE, label: '全部状态' },
+  { value: IN_SERVICE_FILTER_VALUE, label: '在役' },
   { value: 'active', label: '可用' },
   { value: 'rate_limited', label: '限流中' },
   { value: 'temporarily_unavailable', label: '临时不可用' },
@@ -359,8 +366,12 @@ export function filterPoolRows(rows: PoolRow[], filters: PoolFilterState): PoolR
     if (filters.planLabel !== ALL_FILTER_VALUE && row.planLabel !== filters.planLabel) {
       return false
     }
-    if (filters.status !== ALL_FILTER_VALUE && row.statusKind !== filters.status) {
-      return false
+    if (filters.status !== ALL_FILTER_VALUE) {
+      if (filters.status === IN_SERVICE_FILTER_VALUE) {
+        if (!isInServiceStatus(row.statusKind)) return false
+      } else if (row.statusKind !== filters.status) {
+        return false
+      }
     }
     if (filters.groupId !== ALL_FILTER_VALUE) {
       if (filters.groupId === UNGROUPED_FILTER_VALUE) {
@@ -392,6 +403,7 @@ export function filterPoolRows(rows: PoolRow[], filters: PoolFilterState): PoolR
 export function buildPoolGroupStats(
   rows: PoolRow[],
   groupMap: Map<number, PoolGroupInfo>,
+  status: string = ALL_FILTER_VALUE,
 ): PoolGroupStat[] {
   const stats = new Map<string, PoolGroupStat>()
   const ungroupedInfo: PoolGroupInfo = {
@@ -424,7 +436,11 @@ export function buildPoolGroupStats(
         stats.set(key, stat)
       }
       stat.total += 1
-      if (row.statusKind === 'active') stat.available += 1
+      if (status === IN_SERVICE_FILTER_VALUE || status === ALL_FILTER_VALUE) {
+        if (isInServiceStatus(row.statusKind)) stat.available += 1
+      } else if (row.statusKind === status) {
+        stat.available += 1
+      }
       stat.currentConcurrency += row.concurrency.current
       stat.maxConcurrency += row.concurrency.max
     }

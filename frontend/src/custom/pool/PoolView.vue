@@ -60,7 +60,7 @@
         <button type="button" class="pool-retry-btn" @click="handleRefresh">重试</button>
       </div>
 
-      <PoolGroupStats :stats="groupStats" />
+      <PoolGroupStats :stats="groupStats" :available-label="availableLabel" />
 
       <div v-if="loading && allRows.length === 0" class="pool-card pool-empty">
         正在加载号池数据…
@@ -88,6 +88,7 @@ import PoolCapacityCockpit from './components/PoolCapacityCockpit.vue'
 import { usePoolData } from './usePoolData'
 import {
   ALL_FILTER_VALUE,
+  IN_SERVICE_FILTER_VALUE,
   POOL_STATUS_OPTIONS,
   buildGroupFilterOptions,
   buildPlanFilterOptions,
@@ -120,7 +121,7 @@ const {
 const filters = reactive<PoolFilterState>({
   search: '',
   planLabel: ALL_FILTER_VALUE,
-  status: ALL_FILTER_VALUE,
+  status: IN_SERVICE_FILTER_VALUE,
   groupId: ALL_FILTER_VALUE,
 })
 
@@ -137,20 +138,23 @@ const allRows = computed(() =>
 const planOptions = computed(() => buildPlanFilterOptions(allRows.value))
 const groupOptions = computed(() => buildGroupFilterOptions(allRows.value))
 const rows = computed(() => filterPoolRows(allRows.value, filters))
-const groupStats = computed(() => buildPoolGroupStats(rows.value, groupMap.value))
+const groupStats = computed(() => buildPoolGroupStats(rows.value, groupMap.value, filters.status))
+const availableLabel = computed(() =>
+  filters.status === 'active' ? '可用 / 总账号' : '在役 / 总账号',
+)
 
 const showReset = computed(
   () =>
     filters.search.trim() !== '' ||
     filters.planLabel !== ALL_FILTER_VALUE ||
-    filters.status !== ALL_FILTER_VALUE ||
+    filters.status !== IN_SERVICE_FILTER_VALUE ||
     filters.groupId !== ALL_FILTER_VALUE,
 )
 
 function resetFilters() {
   filters.search = ''
   filters.planLabel = ALL_FILTER_VALUE
-  filters.status = ALL_FILTER_VALUE
+  filters.status = IN_SERVICE_FILTER_VALUE
   filters.groupId = ALL_FILTER_VALUE
 }
 

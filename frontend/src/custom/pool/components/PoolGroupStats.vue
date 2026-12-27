@@ -26,7 +26,7 @@
 
         <div class="pool-group-metrics">
           <div class="pool-metric">
-            <div class="pool-metric-label">可用 / 总账号</div>
+            <div class="pool-metric-label">{{ availableLabel }}</div>
             <div class="pool-metric-value">
               <span class="pool-value-ok">{{ stat.available }}</span>
               <span class="pool-metric-sep">/</span>
@@ -69,5 +69,6 @@ import { formatMultiplier, type PoolGroupStat } from '../poolModel'
 
 defineProps<{
   stats: PoolGroupStat[]
+  availableLabel?: string
 }>()
 </script>

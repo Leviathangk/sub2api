@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountListItem, AccountUsageInfo, AdminGroup } from '@/types'
 import {
   ALL_FILTER_VALUE,
+  IN_SERVICE_FILTER_VALUE,
   buildGroupFilterOptions,
   buildPlanFilterOptions,
   buildPoolGroupMap,
@@ -198,6 +199,18 @@ describe('透明号池筛选与统计', () => {
     expect(filterPoolRows(rows, makeFilters({ planLabel: 'Plus' })).map((row) => row.id)).toEqual([1, 3])
     expect(filterPoolRows(rows, makeFilters({ status: 'error' })).map((row) => row.id)).toEqual([3])
     expect(filterPoolRows(rows, makeFilters({ groupId: '3' })).map((row) => row.id)).toEqual([2])
+  })
+
+  it('在役筛选包含可用、限流中与临时不可用，排除已暂停与错误', () => {
+    const future = '2099-01-01T13:00:00Z'
+    const inService = [
+      buildPoolRow(makeAccount({ id: 1 }), groupMap),
+      buildPoolRow(makeAccount({ id: 4, rate_limit_reset_at: future }), groupMap),
+      buildPoolRow(makeAccount({ id: 5, temp_unschedulable_until: future }), groupMap),
+    ]
+    const stats = buildPoolGroupStats(inService, groupMap, IN_SERVICE_FILTER_VALUE)
+    expect(filterPoolRows([...inService, ...rows.filter(row => row.id === 3)], makeFilters({ status: IN_SERVICE_FILTER_VALUE })).map(row => row.id)).toEqual([1, 4, 5])
+    expect(stats.find(stat => stat.key === '2')).toMatchObject({ total: 3, available: 3 })
   })
 
   it('筛选选项来自账号数据并包含全部选项', () => {
