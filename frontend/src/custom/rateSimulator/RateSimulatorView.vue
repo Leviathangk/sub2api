@@ -75,8 +75,8 @@
             <div class="inv-table-wrap">
               <table class="inv-table">
                 <thead>
-                  <tr><th rowspan="2">销售倍率</th><th colspan="4" scope="colgroup">按历史用量</th><th colspan="3" scope="colgroup">按满额估算</th></tr>
-                  <tr><th>预计计费</th><th>预计毛利</th><th>回本倍数</th><th>样本达标</th><th>预计计费</th><th>预计毛利</th><th>回本倍数</th></tr>
+                  <tr><th rowspan="2">销售倍率</th><th colspan="5" scope="colgroup">按历史用量</th><th colspan="4" scope="colgroup">按满额估算</th></tr>
+                  <tr><th>预计计费</th><th>预计毛利</th><th>回本倍数</th><th>回本周期</th><th>样本达标</th><th>预计计费</th><th>预计毛利</th><th>回本倍数</th><th>回本周期</th></tr>
                 </thead>
                 <tbody>
                   <tr v-for="row in result.rows" :key="row.multiplier" :class="{ chosen: row.multiplier === form.rate }">
@@ -86,9 +86,10 @@
                       <small v-if="row.multiplier === result.current.full?.breakEven">满额保本</small>
                     </td>
                     <template v-for="key in modes" :key="key">
-                      <td class="start">{{ row[key] ? formatCny(row[key].billed) : '—' }}</td>
+                      <td :class="{ start: key === 'full' }">{{ row[key] ? formatCny(row[key].billed) : '—' }}</td>
                       <td><b v-if="row[key]" :class="tone(row[key].profit)">{{ signed(row[key].profit) }}</b><span v-else>—</span></td>
                       <td>{{ row[key] ? row[key].multiple.toFixed(2) + ' 倍' : '—' }}</td>
+                      <td>{{ row[key] ? days(row[key].days) : '—' }}</td>
                       <td v-if="key === 'historical'">{{ sample && row.paid != null ? `${row.paid}/${sample.count} · ${(row.paid / sample.count * 100).toFixed(1)}%` : '—' }}</td>
                     </template>
                   </tr>
@@ -200,7 +201,7 @@ onMounted(load)
 .metrics strong { display: block; font-size: 1.15rem; letter-spacing: -.03em; }
 .metrics div:first-child strong { font-size: 1.4rem; }
 .inv-table th[colspan] { text-align: center; }
-.inv-table :is(th[colspan], .start, thead tr:nth-child(2) th:is(:first-child, :nth-child(5))) { border-left: 1px solid var(--inv-border); }
+.inv-table :is(th[colspan], .start, thead tr:nth-child(2) th:is(:first-child, :nth-child(6))) { border-left: 1px solid var(--inv-border); }
 .inv-table :is(td,th) { padding-block: .65rem; text-align: right; }
 .inv-table :is(td,th[rowspan]):first-child { text-align: left; padding-left: .5rem; }
 .inv-table .chosen { background: var(--inv-accent-soft); }
