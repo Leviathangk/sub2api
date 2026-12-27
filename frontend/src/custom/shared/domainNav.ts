@@ -10,6 +10,7 @@ export const EFFICIENCY_ANALYTICS_PATH = '/admin/efficiency-analytics'
 export const ACCOUNT_PAYBACK_PATH = '/admin/account-payback'
 export const COST_OVERVIEW_PATH = '/admin/cost-overview'
 export const RATE_SIMULATOR_PATH = '/admin/rate-simulator'
+export const WEEKLY_USAGE_PATH = '/admin/weekly-usage'
 
 export interface DomainSubTab {
   path: string
@@ -81,7 +82,7 @@ export const ADMIN_DOMAIN_GROUPS: DomainNavGroup[] = [
         label: '用量与排行',
         iconName: 'usage',
         defaultPath: '/admin/usage',
-        subTabs: [],
+        subTabs: [{ path: WEEKLY_USAGE_PATH, label: '周实际用量' }],
       },
       {
         key: 'admin-capacity',

@@ -15,7 +15,7 @@ export type PoolFilterOption = {
 }
 
 export type PoolStatusOption = PoolFilterOption & {
-  value: PoolStatusKind | typeof ALL_FILTER_VALUE
+  value: PoolStatusKind | typeof ALL_FILTER_VALUE | typeof IN_SERVICE_FILTER_VALUE
 }
 
 export interface PoolGroupInfo {

@@ -20,6 +20,7 @@ import { efficiencyAnalyticsRoute } from '@/custom/efficiency/route'
 import { accountPaybackRoute } from '@/custom/accountPayback/route'
 import { costOverviewRoute } from '@/custom/costOverview/route'
 import { rateSimulatorRoute } from '@/custom/rateSimulator/route'
+import { weeklyUsageRoute } from '@/custom/weeklyUsage/route'
 import {
   docsCodexRoute,
   docsCodexFaqRoute,
@@ -572,6 +573,7 @@ const routes: RouteRecordRaw[] = [
   accountPaybackRoute,
   costOverviewRoute,
   rateSimulatorRoute,
+  weeklyUsageRoute,
   efficiencyAnalyticsRoute,
   {
     path: '/admin/plugins',
