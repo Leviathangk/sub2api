@@ -27,7 +27,7 @@ func (h *OpenAIOAuthHandler) SubscriptionExpiry(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	expiry, err := h.openaiOAuthService.BoundPlusExpiry(ctx, account, pid)
+	expiry, err := h.openaiOAuthService.BoundSubscriptionExpiry(ctx, account, pid)
 	if err != nil {
 		response.Error(c, http.StatusBadGateway, err.Error())
 		return

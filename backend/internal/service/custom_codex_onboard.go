@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-// BoundPlusExpiry 只读个人订阅，不刷新令牌、不修改账号、不尝试其他代理或直连。
-func (s *OpenAIOAuthService) BoundPlusExpiry(ctx context.Context, a *Account, expectedProxyID int64) (time.Time, error) {
-	if a == nil || a.Platform != PlatformOpenAI || a.Type != AccountTypeOAuth || a.GetCredential("plan_type") != "plus" || a.ProxyID == nil || expectedProxyID <= 0 || *a.ProxyID != expectedProxyID {
-		return time.Time{}, errors.New("套餐或绑定代理不匹配")
+// BoundSubscriptionExpiry 只读个人订阅到期时间，不限制套餐类型；不刷新令牌、不修改账号、不尝试其他代理或直连。
+func (s *OpenAIOAuthService) BoundSubscriptionExpiry(ctx context.Context, a *Account, expectedProxyID int64) (time.Time, error) {
+	if a == nil || a.Platform != PlatformOpenAI || a.Type != AccountTypeOAuth || a.ProxyID == nil || expectedProxyID <= 0 || *a.ProxyID != expectedProxyID {
+		return time.Time{}, errors.New("账号或绑定代理不匹配")
 	}
 	proxy, err := s.proxyRepo.GetByID(ctx, expectedProxyID)
 	if err != nil || proxy == nil || proxy.ID != expectedProxyID || !proxy.IsActive() || proxy.IsExpired(time.Now()) || proxy.Host == "" || proxy.Port <= 0 {
@@ -66,9 +66,5 @@ func queryBoundSubscription(ctx context.Context, client *http.Client, a *Account
 		(result.AccountID != "" && result.AccountID != id) || !result.ActiveUntil.After(time.Now()) {
 		return time.Time{}, invalid
 	}
-	switch strings.ToLower(strings.TrimSpace(result.PlanType)) {
-	case "plus", "chatgptplusplan", "chatgpt_plus", "chatgptplus":
-		return result.ActiveUntil, nil
-	}
-	return time.Time{}, invalid
+	return result.ActiveUntil, nil
 }
