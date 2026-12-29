@@ -89,8 +89,10 @@ python3 scripts/dev_sub2api.py frontend
 ```bash
 python3 scripts/dev_sub2api.py stop   # 停止本地 PostgreSQL/Redis 容器
 python3 scripts/dev_sub2api.py reset  # 停止并清空本地库/本地后端数据，下次启动自动重建本地管理员
-podman machine stop                   # 可选：不再使用 Podman 时停止本地虚拟机
+podman machine stop                   # 开发/上线结束且本机无后续开发任务时执行，停止虚拟机释放内存
 ```
+
+开发验收完成并部署到 LisaHost 后，若本机暂无后续开发任务，统一执行 `python3 scripts/dev_sub2api.py stop && podman machine stop` 收尾，不让本地容器和 Podman 虚拟机（默认 4 GiB 内存）常驻占用资源。
 
 不要提交 `deploy/.env.dev.local`、`backend/data/`；不要把本地前端代理到线上后端，也不要往本地塞线上管理员会话。
 
