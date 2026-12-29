@@ -5218,6 +5218,33 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 		ClientIP:        clientIPStr,
 		CreatedAt:       time.Now(),
 	}
+	accountEmail := ""
+	if account != nil {
+		accountEmail = strings.TrimSpace(account.GetCredential("email"))
+	}
+	captureInput := cyberCaptureInput{
+		CreatedAt:       opsMeta.CreatedAt,
+		RequestID:       requestID,
+		ClientRequestID: clientRequestID,
+		UserID:          userID,
+		UserEmail:       userEmail,
+		APIKeyID:        apiKeyID,
+		APIKeyName:      apiKeyName,
+		GroupID:         groupID,
+		GroupName:       groupName,
+		AccountID:       accountID,
+		AccountEmail:    accountEmail,
+		Model:           model,
+		RequestPath:     requestPath,
+		InboundEndpoint: inboundEndpoint,
+		Stream:          stream,
+		ClientIP:        clientIPStr,
+		UserAgent:       userAgent,
+		UpstreamStatus:  mark.UpstreamStatus,
+		UpstreamMessage: mark.Message,
+		UpstreamBody:    mark.Body,
+		RequestBody:     append([]byte(nil), cyberBlockBody...),
+	}
 	cyberLogOnly := h.cyberPolicyLogOnly(c, apiKey)
 	if gwSvc != nil && apiKey != nil && !cyberLogOnly {
 		block := buildCyberSessionBlock(apiKey.ID, c, cyberBlockBody)
@@ -5228,6 +5255,9 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 		}
 	}
 	go func() {
+		if _, err := saveCyberCapture(captureInput); err != nil {
+			logger.LegacyPrintf("handler.openai_gateway", "cyber capture write failed: err=%v", err)
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if cmSvc != nil {
